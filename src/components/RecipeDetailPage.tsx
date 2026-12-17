@@ -662,21 +662,31 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   }, [content]);
 
   useEffect(() => {
-    if (!tocItems.length || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting && (e.target as HTMLElement).offsetParent !== null)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveSection(visible[0].target.id);
-      },
-      { rootMargin: '-120px 0px -55% 0px', threshold: 0 }
-    );
-    tocItems.forEach((item) => {
-      const el = document.getElementById(item.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
+    if (!tocItems.length) return;
+    // The active item is the last section whose top has scrolled past the header line.
+    // This also lights up the last step when the reader reaches the bottom of the page.
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      let current = tocItems[0].id;
+      for (const item of tocItems) {
+        const el = document.getElementById(item.id);
+        if (!el || el.offsetParent === null) continue;
+        if (el.getBoundingClientRect().top <= 140) current = item.id;
+      }
+      setActiveSection(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [tocItems, locked, loading]);
 
   const scrollToSection = (id: string) => {
@@ -1910,7 +1920,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F7F2] border border-[#E2EFE4] text-[14px] font-semibold text-[#1E7B34] hover:bg-[#E3F0E6] cursor-pointer whitespace-nowrap transition-colors"
               >
-                সব {recipe.category} রেসিপি
+                সব দেখুন
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
