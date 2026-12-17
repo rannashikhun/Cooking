@@ -1515,17 +1515,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   const stepImg = content.stepImages?.[idx]?.trim();
                   const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
                   return (
-                    <section key={idx} id={`rd-step-${idx}`} className="scroll-mt-28 space-y-3.5">
-                      <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616] tabular-nums">
-                        <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34] shrink-0" />
-                        <span>
-                          ধাপ {toBengaliDigits(idx + 1)}
-                          {stepTitle && <>: {stepTitle}</>}
-                        </span>
-                      </h2>
-                      <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words max-w-[760px]">
-                        {step}
-                      </p>
+                    <section
+                      key={idx}
+                      id={`rd-step-${idx}`}
+                      className={`scroll-mt-28 ${showStepImg ? 'grid grid-cols-[320px_minmax(0,1fr)] gap-8 items-start' : ''}`}
+                    >
+                      {/* Step photo on the left, in its real proportions */}
                       {showStepImg && (
                         <button
                           type="button"
@@ -1540,9 +1535,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             });
                           }}
                           aria-label={`ধাপ ${toBengaliDigits(idx + 1)} ছবি বড় করে দেখুন`}
-                          className="group relative inline-block max-w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in align-top"
+                          className="group relative justify-self-start max-w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in"
                         >
-                          {/* Real proportions of the photo, kept small */}
                           <img
                             src={stepImg}
                             alt={`${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`}
@@ -1550,14 +1544,28 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             loading="lazy"
                             decoding="async"
                             onError={() => setBrokenStepImages((prev) => ({ ...prev, [idx]: true }))}
-                            className="block w-auto h-auto max-w-[480px] max-h-[340px] transition-transform duration-300 group-hover:scale-[1.015]"
+                            className="block w-auto h-auto max-w-full max-h-[340px] transition-transform duration-300 group-hover:scale-[1.015]"
                           />
-                          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-xs font-semibold transition-colors">
-                            <ZoomIn className="w-3.5 h-3.5" />
+                          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-[11px] font-semibold transition-colors">
+                            <ZoomIn className="w-3 h-3" />
                             <span>বড় করে দেখুন</span>
                           </span>
                         </button>
                       )}
+
+                      {/* Step title and text on the right */}
+                      <div className="min-w-0 space-y-3">
+                        <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616] tabular-nums">
+                          <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34] shrink-0" />
+                          <span>
+                            ধাপ {toBengaliDigits(idx + 1)}
+                            {stepTitle && <>: {stepTitle}</>}
+                          </span>
+                        </h2>
+                        <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words">
+                          {step}
+                        </p>
+                      </div>
                     </section>
                   );
                 })}

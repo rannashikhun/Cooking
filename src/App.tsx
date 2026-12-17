@@ -456,8 +456,11 @@ export default function App() {
     }
     setMobileNavDir(resolveMobileNavDirection(route, nextRoute));
     setRoute(nextRoute);
-    const isMobileViewport = window.matchMedia('(max-width: 767px)').matches;
-    window.scrollTo({ top: 0, behavior: isMobileViewport ? 'auto' : 'smooth' });
+    // Jump straight to the top of the new page. A smooth scroll from far down the home page
+    // could stop part-way while the new page was still loading, so pages opened a little
+    // below the top on desktop. Repeat once after the new page has painted.
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
 
     // Background live sync from server + version check on navigation
     Promise.allSettled([
