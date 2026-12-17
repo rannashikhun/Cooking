@@ -3722,12 +3722,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await moveRecipeToRecycleBinAdmin(r, {
-                            uid: currentUser.uid,
-                            name: currentUser.displayName,
-                          });
+                          let result: 'bin' | 'permanent';
+                          try {
+                            result = await moveRecipeToRecycleBinAdmin(r, {
+                              uid: currentUser.uid,
+                              name: currentUser.displayName,
+                            });
+                          } catch {
+                            notify('রেসিপিটি মুছা যায়নি। আবার চেষ্টা করুন।', 'error');
+                            return;
+                          }
                           if (editingRecipeId === r.id) resetRecipeForm();
-                          notify('রেসিপিটি রিসাইকেল বিনে (৩০ দিনের জন্য) সরানো হয়েছে।');
+                          notify(
+                            result === 'permanent'
+                              ? 'রেসিপিটি বড় হওয়ায় রিসাইকেল বিনে রাখা গেল না, তাই স্থায়ীভাবে মুছে ফেলা হয়েছে।'
+                              : 'রেসিপিটি রিসাইকেল বিনে (৩০ দিনের জন্য) সরানো হয়েছে।'
+                          );
                         }}
                         aria-label="রিসাইকেল বিনে সরান"
                         title="রিসাইকেল বিনে সরান (৩০ দিন থাকবে)"

@@ -1784,7 +1784,7 @@ function buildRecycleBinExpiry(): Timestamp {
 export async function moveRecipeToRecycleBinAdmin(
   recipe: Recipe,
   deletedBy: { uid: string; name: string }
-): Promise<void> {
+): Promise<'bin' | 'permanent'> {
   const trashId = `trash_recipe_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   try {
     const { content } = await fetchRecipeContent(recipe.id, recipe.isPremium, true);
@@ -1808,6 +1808,18 @@ export async function moveRecipeToRecycleBinAdmin(
       content: cleanContentSnapshot,
     });
 
+    // A recipe with many large photos is too big for the recycle bin (the
+    // database caps the bin copy), which made deleting it fail. Such a recipe
+    // is deleted permanently instead of being kept in the bin.
+    const MAX_TRASH_PAYLOAD = 850000;
+    if (payloadJson.length > MAX_TRASH_PAYLOAD) {
+      const permanentBatch = writeBatch(db);
+      permanentBatch.delete(doc(db, 'recipes', recipe.id, 'content', 'detail'));
+      permanentBatch.delete(doc(db, 'recipes', recipe.id));
+      await permanentBatch.commit();
+      return 'permanent';
+    }
+
     const batch = writeBatch(db);
     batch.set(doc(db, 'recycleBin', trashId), {
       itemType: 'recipe',
@@ -1824,6 +1836,7 @@ export async function moveRecipeToRecycleBinAdmin(
     batch.delete(doc(db, 'recipes', recipe.id, 'content', 'detail'));
     batch.delete(doc(db, 'recipes', recipe.id));
     await batch.commit();
+    return 'bin';
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `recycleBin/${trashId}`);
   }
