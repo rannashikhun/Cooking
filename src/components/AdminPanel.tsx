@@ -11,6 +11,7 @@ import {
   CreditCard,
   Crown,
   Edit3,
+  EyeOff,
   ExternalLink,
   Globe,
   HardDrive,
@@ -165,7 +166,12 @@ interface RecipeImportFile {
   ingredients?: string[];
   steps?: { text: string; image?: string }[];
   chefTip?: string;
+  cuisine?: string;
+  dietType?: string;
+  isPremium?: boolean;
 }
+
+const normalizeRecipeTitle = (s?: string): string => (s || '').replace(/\s+/g, ' ').trim();
 
 function extractFontSettingsValues(settings: SiteSettings): FontSettingsValues {
   const checkoutPcFont = resolveFontKey(settings.checkoutFontFamily, 'hind-siliguri');
@@ -365,6 +371,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Recipe import (fills the form from files in public/imports; publishing still uses the normal button)
   const [importList, setImportList] = useState<RecipeImportListItem[] | null>(null);
   const [importLoadingSlug, setImportLoadingSlug] = useState<string | null>(null);
+  // Hidden drafts: import files not yet published. Nobody sees them on the site until
+  // an admin/moderator presses "প্রকাশ করুন" here.
+  const [draftDetails, setDraftDetails] = useState<Record<string, RecipeImportFile>>({});
+  const [draftOpenSlug, setDraftOpenSlug] = useState<string | null>(null);
+  const [draftPublishingSlug, setDraftPublishingSlug] = useState<string | null>(null);
+  const [draftPublishedSlugs, setDraftPublishedSlugs] = useState<string[]>([]);
+  const [draftListLoading, setDraftListLoading] = useState(false);
 
   // Quick Inline Category Creator inside Recipe Form
   const [showQuickCatForm, setShowQuickCatForm] = useState(false);
@@ -1265,19 +1278,49 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const loadImportList = async () => {
+  const fetchImportFile = async (slug: string): Promise<RecipeImportFile> => {
+    const res = await fetch(resolvePublicAsset(`imports/${slug}/recipe.json?t=${Date.now()}`), {
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error('রেসিপির ফাইল পাওয়া যায়নি।');
+    return (await res.json()) as RecipeImportFile;
+  };
+
+  const loadImportList = async (silent = false) => {
+    setDraftListLoading(true);
     try {
       const res = await fetch(resolvePublicAsset(`imports/index.json?t=${Date.now()}`), {
         cache: 'no-store',
       });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as RecipeImportListItem[];
-      setImportList(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setImportList(list);
+      const details: Record<string, RecipeImportFile> = {};
+      await Promise.all(
+        list.map(async (item) => {
+          try {
+            details[item.slug] = await fetchImportFile(item.slug);
+          } catch {
+            // Missing file: the row still shows with its title
+          }
+        })
+      );
+      setDraftDetails(details);
     } catch {
       setImportList([]);
-      notify('ইমপোর্টের তালিকা পাওয়া যায়নি।', 'error');
+      if (!silent) notify('খসড়ার তালিকা পাওয়া যায়নি।', 'error');
+    } finally {
+      setDraftListLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab === 'recipes' && importList === null && !draftListLoading) {
+      void loadImportList(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const importImageAsDataUrl = async (
     slug: string,
@@ -1291,56 +1334,134 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return compressImageFileToDataUrl(file, options);
   };
 
+  const buildImportImages = async (
+    slug: string,
+    data: RecipeImportFile
+  ): Promise<{ cover: string; steps: StepDraft[] }> => {
+    const cover = data.coverImage
+      ? await importImageAsDataUrl(slug, data.coverImage, {
+          maxWidth: 1280,
+          maxHeight: 840,
+          quality: 0.86,
+          maxChars: 280000,
+        })
+      : '';
+    const steps: StepDraft[] = [];
+    for (const step of data.steps || []) {
+      const imageUrl = step.image
+        ? await importImageAsDataUrl(slug, step.image, {
+            maxWidth: 1280,
+            maxHeight: 720,
+            quality: 0.86,
+            maxChars: 175000,
+          })
+        : '';
+      steps.push({ text: step.text || '', imageUrl });
+    }
+    return { cover, steps };
+  };
+
   const handleImportRecipe = async (slug: string) => {
     setImportLoadingSlug(slug);
     try {
-      const res = await fetch(resolvePublicAsset(`imports/${slug}/recipe.json?t=${Date.now()}`), {
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error('রেসিপির ফাইল পাওয়া যায়নি।');
-      const data = (await res.json()) as RecipeImportFile;
-
-      const cover = data.coverImage
-        ? await importImageAsDataUrl(slug, data.coverImage, {
-            maxWidth: 1280,
-            maxHeight: 840,
-            quality: 0.86,
-            maxChars: 280000,
-          })
-        : '';
-      const steps: StepDraft[] = [];
-      for (const step of data.steps || []) {
-        const imageUrl = step.image
-          ? await importImageAsDataUrl(slug, step.image, {
-              maxWidth: 1280,
-              maxHeight: 720,
-              quality: 0.86,
-              maxChars: 175000,
-            })
-          : '';
-        steps.push({ text: step.text || '', imageUrl });
-      }
+      const data = await fetchImportFile(slug);
+      const { cover, steps } = await buildImportImages(slug, data);
 
       resetRecipeForm();
       setRTitle(data.title || '');
       setRSubtitle(data.subtitle || '');
       setRImageUrl(cover);
+      if (data.cuisine) setRCuisine(data.cuisine);
       if (data.category) setRCategory(data.category);
       if (data.cookTime) setRCookTime(data.cookTime);
       if (data.difficulty) setRDifficulty(data.difficulty as DifficultyLevel);
       if (data.servings) setRServings(data.servings);
-      setRIsPremium(false);
+      setRIsPremium(data.isPremium === true);
       setRIsFeatured(false);
       setRIngredientsText((data.ingredients || []).join('\n'));
       setRSteps(steps.length > 0 ? steps : [{ text: '', imageUrl: '' }]);
       setRChefTip(data.chefTip || '');
-      notify('রেসিপি ফর্মে বসানো হয়েছে। দেখে নিয়ে "রেসিপি প্রকাশ করুন" চাপুন।');
+      notify('খসড়াটি ফর্মে বসানো হয়েছে। দরকার মতো বদলে "রেসিপি প্রকাশ করুন" চাপুন।');
+      window.setTimeout(() => {
+        document
+          .getElementById('admin-recipe-form')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'রেসিপি ইমপোর্ট করা যায়নি।', 'error');
     } finally {
       setImportLoadingSlug(null);
     }
   };
+
+  const handlePublishDraft = async (slug: string) => {
+    if (draftPublishingSlug) return;
+    setDraftPublishingSlug(slug);
+    try {
+      const data = await fetchImportFile(slug);
+      const title = normalizeRecipeTitle(data.title);
+      if (title.length < 2) throw new Error('খসড়ার শিরোনাম নেই।');
+      if (recipes.some((r) => normalizeRecipeTitle(r.title) === title)) {
+        setDraftPublishedSlugs((prev) => [...prev, slug]);
+        throw new Error('এই নামের রেসিপি সাইটে আগেই আছে।');
+      }
+      const { cover, steps } = await buildImportImages(slug, data);
+      if (!cover) throw new Error('খসড়ার মূল ছবি নেই।');
+      const validSteps = steps.filter((st) => st.text.trim().length > 0);
+      const difficulty: DifficultyLevel = (['সহজ', 'মাঝারি', 'কঠিন'] as string[]).includes(
+        data.difficulty || ''
+      )
+        ? (data.difficulty as DifficultyLevel)
+        : 'সহজ';
+
+      try {
+        await saveRecipeAdmin(
+          {
+            id: `recipe_${Date.now()}`,
+            title,
+            subtitle: (data.subtitle || '').trim(),
+            imageUrl: cover,
+            cuisine: (data.cuisine || '').trim() || 'বাঙ্গালি',
+            dietType: data.dietType === 'ভেজ' ? 'ভেজ' : 'নন-ভেজ',
+            category: (data.category || '').trim() || categories[0]?.name || 'সাধারণ',
+            cookTime: (data.cookTime || '').trim() || '৩০ মিনিট',
+            difficulty,
+            servings: (data.servings || '').trim() || '৪ জন',
+            rating: 4.8,
+            ratingCount: 1,
+            isPremium: data.isPremium === true,
+            isFeatured: false,
+            orderIndex: recipes.length + 1,
+            createdByUid: currentUser.uid,
+            createdByName: currentUser.displayName,
+          },
+          {
+            ingredients: (data.ingredients || []).map((x) => x.trim()).filter(Boolean),
+            steps: validSteps.map((st) => st.text.trim()),
+            stepImages: validSteps.map((st) => st.imageUrl.trim()),
+            chefTip: (data.chefTip || '').trim(),
+          },
+          true,
+          isFullAdmin
+        );
+      } catch {
+        throw new Error('রেসিপি প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');
+      }
+      setDraftPublishedSlugs((prev) => [...prev, slug]);
+      setDraftOpenSlug(null);
+      notify(`"${title}" প্রকাশ করা হয়েছে। এখন সবাই দেখতে পাবে।`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'রেসিপি প্রকাশ করা যায়নি।', 'error');
+    } finally {
+      setDraftPublishingSlug(null);
+    }
+  };
+
+  const pendingDrafts = (importList || []).filter((item) => {
+    if (draftPublishedSlugs.includes(item.slug)) return false;
+    const title = normalizeRecipeTitle(draftDetails[item.slug]?.title || item.title);
+    return !recipes.some((r) => normalizeRecipeTitle(r.title) === title);
+  });
 
   const handleSaveRecipe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2933,6 +3054,154 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* TAB 2: RECIPES MANAGEMENT */}
       {activeTab === 'recipes' && (
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Hidden drafts (prepared recipes not yet on the site) */}
+          <div className="lg:col-span-12 bg-white rounded-2xl border border-[#1B4D24]/20 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-[#1A1A1A] flex items-center gap-2">
+                  <EyeOff className="w-4 h-4 text-[#1B4D24]" />
+                  খসড়া রেসিপি (লুকানো)
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  এগুলো সাইটে কেউ দেখতে পায় না। "প্রকাশ করুন" চাপলেই সবার জন্য দেখা যাবে।
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={draftListLoading}
+                onClick={() => loadImportList()}
+                className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer disabled:opacity-50"
+              >
+                {draftListLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}
+              </button>
+            </div>
+
+            {importList === null && (
+              <p className="text-xs text-gray-500">খসড়া লোড হচ্ছে...</p>
+            )}
+            {importList !== null && pendingDrafts.length === 0 && (
+              <p className="text-xs text-gray-500">এখন কোনো খসড়া নেই।</p>
+            )}
+
+            {pendingDrafts.length > 0 && (
+              <div className="space-y-3">
+                {pendingDrafts.map((item) => {
+                  const d = draftDetails[item.slug];
+                  const isOpen = draftOpenSlug === item.slug;
+                  const isPublishing = draftPublishingSlug === item.slug;
+                  const coverSrc = d?.coverImage
+                    ? resolvePublicAsset(`imports/${item.slug}/${d.coverImage}`)
+                    : '';
+                  return (
+                    <div
+                      key={item.slug}
+                      className="rounded-xl border border-gray-200 bg-[#F8F8F5] p-3 space-y-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        {coverSrc ? (
+                          <img
+                            src={coverSrc}
+                            alt={d?.title || item.title}
+                            className="w-16 h-16 rounded-lg object-cover shrink-0 border border-gray-200"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 rounded-lg bg-gray-200 shrink-0" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-[#1A1A1A] break-words">
+                            {d?.title || item.title}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {[d?.category, d?.cookTime, d?.isPremium ? 'প্রিমিয়াম' : 'ফ্রি']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                            <EyeOff className="w-3 h-3" />
+                            লুকানো খসড়া
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={draftPublishingSlug !== null}
+                          onClick={() => handlePublishDraft(item.slug)}
+                          className="px-3.5 py-2 rounded-lg text-xs font-bold bg-[#1B4D24] text-white hover:bg-[#143A1B] cursor-pointer disabled:opacity-50"
+                        >
+                          {isPublishing ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDraftOpenSlug(isOpen ? null : item.slug)}
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer"
+                        >
+                          {isOpen ? 'পুরোটা বন্ধ করুন' : 'পুরোটা দেখুন'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={importLoadingSlug !== null || draftPublishingSlug !== null}
+                          onClick={() => handleImportRecipe(item.slug)}
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer disabled:opacity-50"
+                        >
+                          {importLoadingSlug === item.slug ? 'বসানো হচ্ছে...' : 'বদলে প্রকাশ করুন'}
+                        </button>
+                      </div>
+
+                      {isOpen && d && (
+                        <div className="rounded-lg bg-white border border-gray-200 p-3 space-y-3 text-sm text-[#1A1A1A]">
+                          {d.subtitle && <p className="text-gray-600">{d.subtitle}</p>}
+                          {(d.ingredients || []).length > 0 && (
+                            <div>
+                              <p className="font-bold mb-1">উপকরণ</p>
+                              <ul className="list-disc pl-5 space-y-0.5">
+                                {(d.ingredients || []).map((ing, i) => (
+                                  <li key={i}>{ing}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {(d.steps || []).length > 0 && (
+                            <div>
+                              <p className="font-bold mb-1">প্রণালী</p>
+                              <ol className="space-y-3">
+                                {(d.steps || []).map((st, i) => (
+                                  <li key={i} className="space-y-1.5">
+                                    <p>
+                                      <span className="font-semibold">
+                                        {toBengaliDigits(i + 1)}.
+                                      </span>{' '}
+                                      {st.text}
+                                    </p>
+                                    {st.image && (
+                                      <img
+                                        src={resolvePublicAsset(`imports/${item.slug}/${st.image}`)}
+                                        alt={`ধাপ ${toBengaliDigits(i + 1)}`}
+                                        loading="lazy"
+                                        className="w-full max-w-md rounded-lg border border-gray-200"
+                                      />
+                                    )}
+                                  </li>
+                                ))}
+                              </ol>
+                            </div>
+                          )}
+                          {d.chefTip && (
+                            <div>
+                              <p className="font-bold mb-1">শেফের টিপস</p>
+                              <p className="text-gray-700">{d.chefTip}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <div
             className={
               expandedEditor === 'recipe'
@@ -2941,6 +3210,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             }
           >
             <form
+              id="admin-recipe-form"
               onSubmit={handleSaveRecipe}
               className={
                 expandedEditor === 'recipe'
@@ -2994,40 +3264,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              {!editingRecipeId && (
-                <div className="rounded-xl border border-dashed border-[#1B4D24]/30 bg-[#F8F8F5] p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#1B4D24]">রেসিপি ইমপোর্ট</span>
-                    <button
-                      type="button"
-                      onClick={loadImportList}
-                      className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
-                    >
-                      ইমপোর্টের তালিকা দেখুন
-                    </button>
-                  </div>
-                  {importList && importList.length === 0 && (
-                    <p className="text-xs text-gray-500">ইমপোর্টের জন্য কোনো রেসিপি নেই।</p>
-                  )}
-                  {importList && importList.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {importList.map((item) => (
-                        <button
-                          key={item.slug}
-                          type="button"
-                          disabled={importLoadingSlug !== null}
-                          onClick={() => handleImportRecipe(item.slug)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer disabled:opacity-50"
-                        >
-                          {importLoadingSlug === item.slug
-                            ? 'বসানো হচ্ছে...'
-                            : `ফর্মে বসান: ${item.title}`}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
 
               <div
                 className={
