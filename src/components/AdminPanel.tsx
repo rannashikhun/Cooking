@@ -61,6 +61,8 @@ import {
   markMessageStatusAdmin,
   moveBlogToRecycleBinAdmin,
   moveRecipeToRecycleBinAdmin,
+  fetchHiddenDraftSlugs,
+  saveHiddenDraftSlugs,
   moveTipToRecycleBinAdmin,
   permanentlyDeleteRecycleBinItemAdmin,
   purgeRecycleBinItemsAdmin,
@@ -377,6 +379,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draftOpenSlug, setDraftOpenSlug] = useState<string | null>(null);
   const [draftPublishingSlug, setDraftPublishingSlug] = useState<string | null>(null);
   const [draftPublishedSlugs, setDraftPublishedSlugs] = useState<string[]>([]);
+  const [hiddenDraftSlugs, setHiddenDraftSlugs] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('rs_hidden_draft_slugs') || '[]');
+      return Array.isArray(saved) ? saved.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const [draftDeletingSlug, setDraftDeletingSlug] = useState<string | null>(null);
   const [draftListLoading, setDraftListLoading] = useState(false);
 
   // Quick Inline Category Creator inside Recipe Form
@@ -1296,6 +1307,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const data = (await res.json()) as RecipeImportListItem[];
       const list = Array.isArray(data) ? data : [];
       setImportList(list);
+      const savedHidden = await fetchHiddenDraftSlugs();
+      if (savedHidden.length > 0) {
+        setHiddenDraftSlugs((prev) => Array.from(new Set([...prev, ...savedHidden])));
+      }
       const details: Record<string, RecipeImportFile> = {};
       await Promise.all(
         list.map(async (item) => {
@@ -1444,8 +1459,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const handleDeleteDraft = async (slug: string, title: string) => {
+    if (draftDeletingSlug) return;
+    if (!window.confirm(`"${title}" খসড়াটি তালিকা থেকে মুছে ফেলবেন?`)) return;
+    setDraftDeletingSlug(slug);
+    const next = Array.from(new Set([...hiddenDraftSlugs, slug]));
+    setHiddenDraftSlugs(next);
+    try {
+      localStorage.setItem('rs_hidden_draft_slugs', JSON.stringify(next));
+    } catch {
+      // Storage may be unavailable; the database copy below still applies
+    }
+    if (draftOpenSlug === slug) setDraftOpenSlug(null);
+    try {
+      await saveHiddenDraftSlugs(next);
+      notify('খসড়াটি তালিকা থেকে মুছে ফেলা হয়েছে।');
+    } catch {
+      notify('খসড়াটি শুধু এই ডিভাইসে লুকানো হয়েছে, অন্য ডিভাইসে আবার দেখা যেতে পারে।', 'error');
+    } finally {
+      setDraftDeletingSlug(null);
+    }
+  };
+
   const pendingDrafts = (importList || []).filter((item) => {
     if (draftPublishedSlugs.includes(item.slug)) return false;
+    if (hiddenDraftSlugs.includes(item.slug)) return false;
     const title = normalizeRecipeTitle(draftDetails[item.slug]?.title || item.title);
     return !recipes.some((r) => normalizeRecipeTitle(r.title) === title);
   });
@@ -3133,6 +3171,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="px-3 py-2 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer disabled:opacity-50"
                         >
                           {importLoadingSlug === item.slug ? 'বসানো হচ্ছে...' : 'বদলে প্রকাশ করুন'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={draftDeletingSlug !== null || draftPublishingSlug !== null}
+                          onClick={() => handleDeleteDraft(item.slug, d?.title || item.title)}
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                        >
+                          {draftDeletingSlug === item.slug ? 'মুছছে...' : 'ডিলেট'}
                         </button>
                       </div>
 

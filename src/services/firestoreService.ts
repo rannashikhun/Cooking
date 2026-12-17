@@ -2237,6 +2237,47 @@ export async function saveSiteSettingsAdmin(settings: Omit<SiteSettings, 'update
   }
 }
 
+// Drafts in public/imports that the admin removed from the draft list. They are
+// kept in a separate settings document so no database rule change is needed;
+// the slugs are stored as JSON in robotsTxtExtra, which this document doesn't
+// use for anything else. Image files are never touched, since published recipes
+// can link to them.
+const HIDDEN_DRAFTS_DOC = 'draftImports';
+
+export async function fetchHiddenDraftSlugs(): Promise<string[]> {
+  try {
+    const snap = await getDoc(doc(db, 'siteSettings', HIDDEN_DRAFTS_DOC));
+    if (!snap.exists()) return [];
+    const parsed = JSON.parse(String(snap.data()?.robotsTxtExtra || '[]'));
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveHiddenDraftSlugs(slugs: string[]): Promise<void> {
+  const unique = Array.from(new Set(slugs.filter(Boolean)));
+  let json = JSON.stringify(unique);
+  while (json.length > 1000 && unique.length > 0) {
+    unique.shift();
+    json = JSON.stringify(unique);
+  }
+  try {
+    await setDoc(doc(db, 'siteSettings', HIDDEN_DRAFTS_DOC), {
+      siteName: 'draft-imports',
+      tagline: '',
+      showAnnouncement: false,
+      contactEmail: '',
+      contactPhone: '',
+      contactAddress: '',
+      robotsTxtExtra: json,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `siteSettings/${HIDDEN_DRAFTS_DOC}`);
+  }
+}
+
 export async function syncAdminPublicAvatar(adminUser: {
   displayName?: string;
   photoURL?: string;
