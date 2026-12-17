@@ -11,7 +11,6 @@ import { SEED_RECIPES } from '../data/seedData';
 import {
   ArrowLeft,
   CheckCircle2,
-  CalendarDays,
   CheckSquare,
   CircleCheck,
   ChefHat,
@@ -698,7 +697,6 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
     setActiveSection(id);
   };
 
-  const publishedDate = useMemo(() => formatBengaliPublishDate(recipe?.createdAt), [recipe?.createdAt]);
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1293,53 +1291,11 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   {recipe.subtitle}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-x-7 gap-y-2 pt-1 text-[15px] text-[#444]">
-                {recipe.prepTime && (
-                  <span className="inline-flex items-center gap-2">
-                    <Clock className="w-[18px] h-[18px] text-[#555]" />
-                    প্রস্তুত সময়: {recipe.prepTime}
-                  </span>
-                )}
-                {recipe.cookTime && (
-                  <span className="inline-flex items-center gap-2">
-                    <Clock className="w-[18px] h-[18px] text-[#555]" />
-                    রান্নার সময়: {recipe.cookTime}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-2">
-                  <Utensils className="w-[18px] h-[18px] text-[#555]" />
-                  পরিবেশন: {recipe.servings || '৪ জন'}
-                </span>
-                {recipe.difficulty && (
-                  <span className="inline-flex items-center gap-2">
-                    <ChefHat className="w-[18px] h-[18px] text-[#555]" />
-                    কাঠিন্য: {recipe.difficulty}
-                  </span>
-                )}
-                {publishedDate && (
-                  <span className="inline-flex items-center gap-2">
-                    <CalendarDays className="w-[18px] h-[18px] text-[#555]" />
-                    প্রকাশ: {publishedDate}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <Star className="w-4 h-4 fill-[#E5B83B] text-[#E5B83B]" />
-                  {toBengaliDigits(recipe.rating.toFixed(1))} ({toBengaliDigits(recipe.ratingCount)})
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-semibold ${
-                    recipe.isPremium ? 'bg-[#FFF4D6] text-[#A66E00]' : 'bg-[#E8F5EA] text-[#1E7B34]'
-                  }`}
-                >
-                  {recipe.isPremium && <Crown className="w-3.5 h-3.5" />}
-                  {recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
-                </span>
-              </div>
             </header>
 
             {/* Hero image with a quick-info card beside it */}
             <div className="flex items-stretch gap-6">
-              <div className="flex-1 min-w-0 max-w-[600px] rounded-2xl overflow-hidden bg-[#F1F4F1]">
+              <div className="relative flex-1 min-w-0 max-w-[600px] rounded-2xl overflow-hidden bg-[#F1F4F1]">
                 <img
                   src={recipe.imageUrl}
                   alt={recipe.title}
@@ -1348,6 +1304,14 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   decoding="async"
                   className="w-full aspect-video object-cover block"
                 />
+                <span
+                  className={`absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[13px] font-bold shadow-[0_2px_10px_rgba(0,0,0,0.18)] ${
+                    recipe.isPremium ? 'bg-[#E5B83B] text-[#3A2A00]' : 'bg-[#1E7B34] text-white'
+                  }`}
+                >
+                  {recipe.isPremium && <Crown className="w-3.5 h-3.5" />}
+                  {recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
+                </span>
               </div>
               <aside className="w-[230px] shrink-0 flex flex-col rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-5 py-5">
                 <p className="font-display-bn text-[18px] font-bold text-[#1E7B34] pb-3 border-b border-dashed border-[#CFE3D3]">
@@ -1559,15 +1523,26 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   </ul>
                 </section>
 
+                <div className="space-y-5">
+                  <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616]">
+                    <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
+                    রান্নার ধাপ
+                    <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#E8F5EA] text-[#1E7B34] text-[14px] font-semibold tabular-nums">
+                      {toBengaliDigits(content.steps.length)}টি
+                    </span>
+                  </h2>
                 {content.steps.map((rawStep, idx) => {
                   const { title: stepTitle, text: step } = splitStepTitle(rawStep);
                   const stepImg = content.stepImages?.[idx]?.trim();
                   const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
+                  const stepNo = toBengaliDigits(idx + 1);
                   return (
                     <section
                       key={idx}
                       id={`rd-step-${idx}`}
-                      className={`scroll-mt-28 ${showStepImg ? 'grid grid-cols-[320px_minmax(0,1fr)] gap-8 items-start' : ''}`}
+                      className={`scroll-mt-28 rounded-2xl border border-[#E6EEE7] bg-white p-5 transition-shadow duration-300 hover:shadow-[0_8px_28px_rgba(30,123,52,0.09)] ${
+                        showStepImg ? 'grid grid-cols-[280px_minmax(0,1fr)] gap-7 items-start' : ''
+                      }`}
                     >
                       {/* Step photo on the left, in its real proportions */}
                       {showStepImg && (
@@ -1577,47 +1552,59 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             setLightboxDirection('fade');
                             setLightboxImage({
                               src: stepImg!,
-                              alt: `${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`,
-                              label: `ধাপ ${toBengaliDigits(idx + 1)}`,
+                              alt: `${recipe.title} — ধাপ ${stepNo}`,
+                              label: `ধাপ ${stepNo}`,
                               caption: step,
                               stepIdx: idx,
                             });
                           }}
-                          aria-label={`ধাপ ${toBengaliDigits(idx + 1)} ছবি বড় করে দেখুন`}
-                          className="group relative justify-self-start max-w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in"
+                          aria-label={`ধাপ ${stepNo} ছবি বড় করে দেখুন`}
+                          className="group relative justify-self-start max-w-full rounded-xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in"
                         >
                           <img
                             src={stepImg}
-                            alt={`${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`}
+                            alt={`${recipe.title} — ধাপ ${stepNo}`}
                             referrerPolicy="no-referrer"
                             loading="lazy"
                             decoding="async"
                             onError={() => setBrokenStepImages((prev) => ({ ...prev, [idx]: true }))}
-                            className="block w-auto h-auto max-w-full max-h-[340px] transition-transform duration-300 group-hover:scale-[1.015]"
+                            className="block w-auto h-auto max-w-full max-h-[300px] transition-transform duration-300 group-hover:scale-[1.02]"
                           />
-                          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-[11px] font-semibold transition-colors">
+                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-[11px] font-semibold transition-colors">
                             <ZoomIn className="w-3 h-3" />
                             <span>বড় করে দেখুন</span>
                           </span>
                         </button>
                       )}
 
-                      {/* Step title and text on the right */}
-                      <div className="min-w-0 space-y-3">
-                        <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616] tabular-nums">
-                          <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34] shrink-0" />
-                          <span>
-                            ধাপ {toBengaliDigits(idx + 1)}
-                            {stepTitle && <>: {stepTitle}</>}
+                      {/* Number, title and text on the right */}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-3.5">
+                          <span
+                            aria-hidden="true"
+                            className="w-10 h-10 shrink-0 rounded-full bg-[#E8F5EA] text-[#1E7B34] ring-1 ring-[#CFE3D3] flex items-center justify-center font-display-bn text-[18px] font-bold tabular-nums"
+                          >
+                            {stepNo}
                           </span>
-                        </h2>
-                        <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words">
+                          <div className="min-w-0">
+                            {stepTitle && (
+                              <p className="text-[13px] font-semibold text-[#1E7B34] tabular-nums">
+                                ধাপ {stepNo} / {toBengaliDigits(content.steps.length)}
+                              </p>
+                            )}
+                            <h3 className="font-recipe-diary-heading text-[calc(22px*var(--rf-scale,1))] font-bold text-[#161616] leading-snug">
+                              {stepTitle || `ধাপ ${stepNo}`}
+                            </h3>
+                          </div>
+                        </div>
+                        <p className="mt-4 pt-4 border-t border-dashed border-[#DCE9DE] font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words">
                           {step}
                         </p>
                       </div>
                     </section>
                   );
                 })}
+                </div>
 
                 {content.chefTip && (
                   <aside id="rd-tip" className="scroll-mt-28 p-6 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] space-y-2">
