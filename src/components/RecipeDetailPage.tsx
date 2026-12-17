@@ -23,6 +23,8 @@ import {
   Heart,
   House,
   List,
+  ListOrdered,
+  ShoppingBasket,
   MessageSquare,
   Reply,
   Send,
@@ -1335,16 +1337,63 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               </div>
             </header>
 
-            {/* Hero image */}
-            <div className="rounded-2xl overflow-hidden bg-[#F1F4F1] max-w-[600px]">
-              <img
-                src={recipe.imageUrl}
-                alt={recipe.title}
-                referrerPolicy="no-referrer"
-                loading="eager"
-                decoding="async"
-                className="w-full aspect-video object-cover block"
-              />
+            {/* Hero image with a quick-info card beside it */}
+            <div className="flex items-stretch gap-6">
+              <div className="flex-1 min-w-0 max-w-[600px] rounded-2xl overflow-hidden bg-[#F1F4F1]">
+                <img
+                  src={recipe.imageUrl}
+                  alt={recipe.title}
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  decoding="async"
+                  className="w-full aspect-video object-cover block"
+                />
+              </div>
+              <aside className="w-[230px] shrink-0 flex flex-col rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-5 py-5">
+                <p className="font-display-bn text-[18px] font-bold text-[#1E7B34] pb-3 border-b border-dashed border-[#CFE3D3]">
+                  এক নজরে
+                </p>
+                <ul className="flex-1 py-2 space-y-0.5 text-[15px] text-[#2B2B2B]">
+                  {recipe.cookTime && (
+                    <li className="flex items-center gap-2.5 py-1.5">
+                      <Clock className="w-[18px] h-[18px] text-[#1E7B34] shrink-0" />
+                      <span>রান্নার সময়: {recipe.cookTime}</span>
+                    </li>
+                  )}
+                  <li className="flex items-center gap-2.5 py-1.5">
+                    <Utensils className="w-[18px] h-[18px] text-[#1E7B34] shrink-0" />
+                    <span>পরিবেশন: {recipe.servings || '৪ জন'}</span>
+                  </li>
+                  {recipe.difficulty && (
+                    <li className="flex items-center gap-2.5 py-1.5">
+                      <ChefHat className="w-[18px] h-[18px] text-[#1E7B34] shrink-0" />
+                      <span>কাঠিন্য: {recipe.difficulty}</span>
+                    </li>
+                  )}
+                  {!loading && !locked && content && (
+                    <>
+                      <li className="flex items-center gap-2.5 py-1.5">
+                        <ShoppingBasket className="w-[18px] h-[18px] text-[#1E7B34] shrink-0" />
+                        <span>উপকরণ: {toBengaliDigits(content.ingredients.length)}টি</span>
+                      </li>
+                      <li className="flex items-center gap-2.5 py-1.5">
+                        <ListOrdered className="w-[18px] h-[18px] text-[#1E7B34] shrink-0" />
+                        <span>ধাপ: {toBengaliDigits(content.steps.length)}টি</span>
+                      </li>
+                    </>
+                  )}
+                </ul>
+                {!loading && !locked && content && content.steps.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('rd-step-0')}
+                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1E7B34] hover:bg-[#17632A] text-white text-[15px] font-bold cursor-pointer transition-colors"
+                  >
+                    রান্না শুরু করুন
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </aside>
             </div>
 
             {/* Quota status for non-admins */}
