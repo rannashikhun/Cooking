@@ -138,7 +138,7 @@ service cloud.firestore {
         (data.text.size() >= 2 || 'imageUrl' in data) &&
         (!('imageUrl' in data) || (
           data.imageUrl is string && data.imageUrl.size() <= 300000 &&
-          data.imageUrl.matches('data:image/(jpeg|png|webp);base64,.*')
+          data.imageUrl.split(',')[0] in ['data:image/jpeg;base64', 'data:image/png;base64', 'data:image/webp;base64']
         )) &&
         (!('parentCommentId' in data) || isValidId(data.parentCommentId)) &&
         (!('replyToUid' in data) || isValidId(data.replyToUid)) &&
