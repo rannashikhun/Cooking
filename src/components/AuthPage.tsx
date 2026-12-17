@@ -166,15 +166,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
   const inputCls =
-    'w-full h-11 sm:h-12 pl-11 pr-4 text-base text-[#1A1A1A] bg-[#F7F7F4] border border-transparent rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
+    'w-full h-11 sm:h-12 pl-11 pr-4 text-base text-[#1A1A1A] bg-[#F7F7F4] border border-transparent rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:bg-white focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
   const labelCls = 'block text-sm font-semibold text-gray-700 mb-1.5';
   const iconCls = 'w-[18px] h-[18px] text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none';
   const welcomeText = 'ইমেইল ঠিকানা, ফোন নম্বর অথবা Google দিয়ে সহজেই প্রবেশ করুন';
 
   return (
-    <section className="px-4 sm:px-6 py-4 sm:py-8 md:min-h-[calc(100dvh-140px)] flex items-start md:items-center justify-center">
+    <section className="px-5 sm:px-6 pt-5 pb-4 sm:py-8 md:min-h-[calc(100dvh-140px)] flex items-start md:items-center justify-center">
       <div className="w-full max-w-[920px]">
-        <div className="bg-white rounded-3xl sm:border sm:border-gray-100 sm:shadow-[0_10px_40px_rgba(0,0,0,0.06)] overflow-hidden md:grid md:grid-cols-[1fr_1.05fr]">
+        <div className="bg-white sm:rounded-3xl sm:border sm:border-gray-100 sm:shadow-[0_10px_40px_rgba(0,0,0,0.06)] sm:overflow-hidden md:grid md:grid-cols-[1fr_1.05fr]">
           {/* PC-only welcome side */}
           <aside className="hidden md:flex flex-col justify-between bg-[#F3F7F2] p-9 relative overflow-hidden">
             <div>

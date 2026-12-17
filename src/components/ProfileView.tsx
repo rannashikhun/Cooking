@@ -370,13 +370,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     `flex-auto inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 h-9 sm:h-10 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
       active ? `bg-white shadow-sm ${activeText}` : 'text-gray-500 hover:text-gray-800'
     }`;
-  const recipeRowCls =
-    'flex items-center gap-3 p-2.5 rounded-xl bg-[#FAFAF8] hover:bg-[#F2F2EE] cursor-pointer transition-all duration-150 active:scale-[0.985]';
+  const recipeRowBase =
+    'flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-all duration-150 active:scale-[0.985]';
+  const recipeRowCls = `${recipeRowBase} bg-[#F1F7F2] hover:bg-[#E6F1E8]`;
+  const premiumRowCls = `${recipeRowBase} bg-[#FDF7E9] hover:bg-[#FAEFD3]`;
+  const favoriteRowCls = `${recipeRowBase} bg-[#FDF3F2] hover:bg-[#FAE6E4]`;
   const recipeImgCls = 'w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-lg object-cover';
   const numBadgeCls =
     'font-numeral-bn tabular-nums absolute -top-1.5 -left-1.5 min-w-[22px] h-[22px] px-1 rounded-full text-white text-xs font-bold flex items-center justify-center ring-2 ring-white';
-  const noteCls = 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAFAF8] text-xs sm:text-sm text-gray-600';
-  const emptyCls = 'rounded-xl bg-[#FAFAF8] px-4 py-6 text-center';
+  const noteCls = 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm';
+  const emptyCls = 'rounded-xl bg-[#F7F7FA] px-4 py-6 text-center';
 
   return (
     <section className={`${profileScopeClass} max-w-6xl mx-auto px-4 sm:px-6 py-4 md:py-10`}>
@@ -416,7 +419,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       <div className="grid gap-4 md:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
         {/* ── Left: profile card ── */}
-        <aside className={`${cardCls} p-4 sm:p-6 lg:sticky lg:top-24`}>
+        <aside className={`${cardCls} p-4 sm:p-6 lg:sticky lg:top-24 bg-gradient-to-b from-[#EEF6EF] via-white to-white`}>
           <div className="flex items-center gap-4 lg:flex-col lg:text-center">
             <div className="relative shrink-0">
               <button
@@ -531,7 +534,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'pricing' })}
-                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-[#FFF6DF] text-[#7A5605] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FFF6DF] hover:bg-[#FCEBC0] text-[#7A5605] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Crown className="w-4 h-4 text-[#D4A017] shrink-0" />
                 <span>প্ল্যান আপগ্রেড</span>
@@ -539,7 +542,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'edit-profile' })}
-                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-[#EEF5EF] text-[#1B4D24] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#E8F3EA] hover:bg-[#DAECDD] text-[#1B4D24] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
                 <span>প্রোফাইল এডিট</span>
@@ -547,7 +550,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={onLogout}
-                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FDF0EF] hover:bg-[#F9E1DF] text-[#A23A35] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <LogOut className="w-4 h-4 shrink-0" />
                 <span>লগআউট</span>
@@ -573,7 +576,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className={`${cardCls} p-4 sm:p-6 space-y-4 sm:space-y-5`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+                <h2 className="flex items-center gap-2.5 font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+                  <span className="w-8 h-8 rounded-lg bg-[#FFF6DF] text-[#C69214] flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4" />
+                  </span>
                   সাবস্ক্রিপশন লেনদেন ও যাচাই স্ট্যাটাস
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -594,7 +600,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {/* Subscription Duration & Separate Free/Premium Recipe Quota Overview */}
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+              <div className="p-3 sm:p-4 rounded-xl bg-[#EEF4FB]">
                 <p className="text-[11px] sm:text-xs text-gray-500 font-medium">সাবস্ক্রিপশনের মেয়াদ</p>
                 <p className="mt-1 text-sm sm:text-lg font-bold text-[#1A1A1A] tabular-nums leading-snug">
                   {user.role === 'admin'
@@ -609,7 +615,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+              <div className="p-3 sm:p-4 rounded-xl bg-[#EDF6EF]">
                 <p className="text-[11px] sm:text-xs text-gray-500 font-medium">ফ্রি রেসিপি কোটা</p>
                 <p className="mt-1 text-sm sm:text-lg font-bold text-[#1B4D24] tabular-nums leading-snug">
                   {user.role === 'admin'
@@ -623,7 +629,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 )}
               </div>
 
-              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+              <div className="p-3 sm:p-4 rounded-xl bg-[#FDF1EF]">
                 <p className="text-[11px] sm:text-xs text-gray-500 font-medium">প্রিমিয়াম রেসিপি কোটা</p>
                 <p className="mt-1 text-sm sm:text-lg font-bold text-[#B92B27] tabular-nums leading-snug">
                   {user.role === 'admin'
@@ -679,14 +685,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             )}
 
             {/* Orders List */}
-            <div className="pt-4 border-t border-gray-100">
-              <p className="text-sm sm:text-base font-bold text-[#1A1A1A] mb-2">লেনদেনের ইতিহাস</p>
+            <div className="rounded-xl bg-[#F7F7FA] px-3.5 sm:px-4 py-3">
+              <p className="text-sm sm:text-base font-bold text-[#1A1A1A] mb-1">লেনদেনের ইতিহাস</p>
               {orders.length === 0 ? (
                 <p className="text-xs sm:text-sm text-gray-500 py-1 leading-relaxed">
                   এখনো কোনো পেমেন্ট লেনদেন জমা দেওয়া হয়নি। প্রিমিয়াম রেসিপি ও বেশি কোটা পেতে স্ট্যান্ডার্ড বা প্রো প্ল্যানে আপগ্রেড করুন।
                 </p>
               ) : (
-                <div className="divide-y divide-gray-100 text-sm">
+                <div className="divide-y divide-gray-200/70 text-sm">
                   {orders.map((ord) => (
                     <div key={ord.id} className="py-3 flex items-center justify-between gap-4">
                       <div className="min-w-0">
@@ -721,7 +727,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {/* Tabbed Free Recipes, Permanently Unlocked Premium Recipes & Favorite Recipes */}
           <div className={`${cardCls} p-4 sm:p-6`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <h2 className="font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+              <h2 className="flex items-center gap-2.5 font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+                <span className="w-8 h-8 rounded-lg bg-[#E8F3EA] text-[#1B4D24] flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </span>
                 আপনার দেখা রেসিপি গুলো
               </h2>
 
@@ -758,7 +767,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             {activeRecipeTab === 'free' ? (
               <div className="space-y-3">
                 {user.role !== 'admin' && (
-                  <div className={noteCls}>
+                  <div className={`${noteCls} bg-[#EEF6EF] text-[#2F5A37]`}>
                     <span className="leading-relaxed">
                       ফ্রি কোটা ব্যবহৃত: {toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / {toBengaliDigits(FREE_RECIPE_LIMIT)} টি (সব প্ল্যানে সর্বোচ্চ ১০টি ফ্রি রেসিপি; প্ল্যান আপগ্রেডে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে)
                     </span>
@@ -811,7 +820,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             ) : activeRecipeTab === 'premium' ? (
               <div className="space-y-3">
-                <div className={noteCls}>
+                <div className={`${noteCls} bg-[#FFF6DF] text-[#6B5319]`}>
                   <span className="leading-relaxed">
                     যে প্রিমিয়াম রেসিপি একবার আনলক করবেন, ১ মাসের প্ল্যান শেষ হওয়ার পরও সেটি আপনার জন্য সবসময় আনলক থাকবে।
                   </span>
@@ -844,7 +853,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         <div
                           key={recipe.id}
                           onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
-                          className={recipeRowCls}
+                          className={premiumRowCls}
                         >
                           <div className="relative shrink-0">
                             <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
@@ -897,7 +906,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <div
                     key={recipe.id}
                     onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
-                    className={recipeRowCls}
+                    className={favoriteRowCls}
                   >
                     <div className="relative shrink-0">
                       <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />

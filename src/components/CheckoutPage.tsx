@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Clock, Copy, Crown, Phone, ShieldCheck, Smartphone } from 'lucide-react';
 import { submitSubscriptionOrder } from '../services/firestoreService';
 import { getResponsiveTypographyClass } from '../utils/typography';
 import type { PageRoute, SiteSettings, SubscriptionPlan, UserProfile } from '../types';
@@ -27,6 +27,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<'active' | 'pending' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   const checkoutTypoClass = getResponsiveTypographyClass(
     siteSettings.checkoutFontFamily,
@@ -109,19 +110,43 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const planDisplayName = plan.name === 'Basic' ? 'বেসিক' : plan.name;
   const inputCls =
-    'w-full h-11 pr-3 text-base text-[#1A1A1A] bg-[#F7F7F4] border border-transparent rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
-  const labelCls = 'block text-sm font-semibold text-gray-700 mb-1.5';
-  const stepTitleCls = 'flex items-center gap-2 text-sm sm:text-base font-bold text-[#1A1A1A]';
-  const stepNumCls = 'w-6 h-6 rounded-full bg-[#1B4D24] text-white text-xs flex items-center justify-center shrink-0';
+    'w-full h-11 pr-3 text-base text-[#1A1A1A] bg-white border border-gray-200 rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
+  const labelCls = 'block text-xs sm:text-sm font-semibold text-gray-600 mb-1.5';
   const showPaymentSteps = !submittedStatus && !!user && !isFree;
   const noteText = isFree
     ? 'বাটনে ক্লিক করলেই আপনার ফ্রি প্ল্যান সাথে সাথে চালু হয়ে যাবে।'
     : 'তথ্য জমা দিয়ে অনুগ্রহ করে অল্প সময় অপেক্ষা করুন—যাচাই শেষেই আপনার প্ল্যান চালু হয়ে যাবে।';
+  const paymentNumbers = [
+    { label: 'বিকাশ (bKash)', color: '#E2136E', tint: 'bg-[#FDEEF5]', number: siteSettings.paymentBkashNumber || '০১৭১১-০০০০০০ (পার্সোনাল)' },
+    { label: 'নগদ (Nagad)', color: '#EC6A1C', tint: 'bg-[#FEF1E8]', number: siteSettings.paymentNagadNumber || '০১৭১১-০০০০০০ (পার্সোনাল)' },
+  ];
+  const copyNumber = (value: string) => {
+    const clean = value.replace(/\s*\(.*\)\s*/g, '').trim();
+    navigator.clipboard?.writeText(clean).then(
+      () => {
+        setCopied(value);
+        window.setTimeout(() => setCopied((cur) => (cur === value ? null : cur)), 1500);
+      },
+      () => {}
+    );
+  };
+
+  const StepHead = ({ num, title, hint }: { num: string; title: string; hint?: string }) => (
+    <div className="flex items-center gap-2.5 mb-3">
+      <span className="w-7 h-7 rounded-full bg-white text-[#1B4D24] text-sm font-bold flex items-center justify-center shadow-sm ring-1 ring-black/5 shrink-0">
+        {num}
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-sm sm:text-base font-bold text-[#1A1A1A] leading-tight">{title}</h2>
+        {hint && <p className="text-xs text-gray-500 mt-0.5">{hint}</p>}
+      </div>
+    </div>
+  );
 
   return (
-    <section className={`${checkoutTypoClass} max-w-[1000px] mx-auto px-4 sm:px-6 py-3 md:py-8`}>
-      {/* Top row: back link + title */}
-      <div className="flex items-center gap-2 mb-3 md:mb-5">
+    <section className={`${checkoutTypoClass} max-w-[1000px] mx-auto px-4 sm:px-6 py-4 md:py-8`}>
+      {/* Top row */}
+      <div className="flex items-center gap-2 mb-4 md:mb-6">
         <button
           type="button"
           onClick={() => onNavigate({ page: 'pricing' })}
@@ -131,9 +156,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="font-display-bn text-lg md:text-2xl font-bold text-[#1A1A1A] leading-snug">
-          {planDisplayName} প্ল্যান — পেমেন্ট ও ভেরিফিকেশন
-        </h1>
+        <div className="min-w-0">
+          <h1 className="font-display-bn text-lg md:text-2xl font-bold text-[#1A1A1A] leading-snug">
+            {planDisplayName} প্ল্যান — পেমেন্ট ও ভেরিফিকেশন
+          </h1>
+        </div>
         <button
           type="button"
           onClick={() => onNavigate({ page: 'pricing' })}
@@ -143,59 +170,40 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         </button>
       </div>
 
-      <div className="flex flex-col md:grid md:grid-cols-[320px_1fr] gap-3 md:gap-6 items-stretch">
-        {/* Left: plan summary + where to send money */}
-        <aside className="w-full space-y-3 md:space-y-4">
-          <div className="rounded-2xl bg-[#F3F7F2] px-4 py-3 md:p-5">
-            <div className="flex items-center justify-between gap-3 md:block">
+      <div className="flex flex-col md:grid md:grid-cols-[300px_1fr] gap-4 md:gap-6 items-start">
+        {/* Left: order summary */}
+        <aside className="w-full md:sticky md:top-24 rounded-2xl overflow-hidden bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_28px_rgba(16,24,40,0.07)]">
+          <div className="relative bg-gradient-to-br from-[#1B4D24] to-[#2D6A3A] text-white px-5 py-4 md:py-6 overflow-hidden">
+            <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10" aria-hidden="true" />
+            <span className="absolute right-10 -bottom-10 w-20 h-20 rounded-full bg-white/5" aria-hidden="true" />
+            <div className="relative flex items-center justify-between gap-3 md:block">
               <div>
-                <p className="hidden md:block text-xs font-semibold text-gray-500">নির্বাচিত প্ল্যান</p>
-                <p className="font-display-bn text-base md:text-xl font-bold text-[#1B4D24] md:mt-0.5">{planDisplayName}</p>
-                <p className="text-xs md:text-sm text-gray-500">{plan.durationLabel}</p>
+                <p className="hidden md:block text-xs font-medium text-white/70">নির্বাচিত প্ল্যান</p>
+                <p className="flex items-center gap-1.5 font-display-bn text-lg md:text-2xl font-bold md:mt-1">
+                  <Crown className="w-4 h-4 md:w-5 md:h-5 text-[#F4C430]" />
+                  {planDisplayName}
+                </p>
+                <p className="text-xs md:text-sm text-white/75">{plan.durationLabel}</p>
               </div>
-              <div className="text-right md:text-left md:mt-4 md:pt-4 md:border-t md:border-[#1B4D24]/10 md:flex md:items-baseline md:justify-between">
-                <span className="hidden md:inline text-sm text-gray-600">মোট মূল্য</span>
-                <span className="text-xl md:text-2xl font-bold text-[#1B4D24] tabular-nums">{plan.priceLabel}</span>
-              </div>
+              <p className="text-2xl md:text-3xl font-bold tabular-nums md:mt-4">{plan.priceLabel}</p>
             </div>
-            <p className="hidden md:flex items-start gap-2 text-xs text-gray-500 leading-relaxed mt-4">
+          </div>
+          <div className="hidden md:block px-5 py-4 space-y-3 text-sm">
+            <div className="flex items-center justify-between text-gray-600">
+              <span>মোট মূল্য</span>
+              <span className="font-bold text-[#1A1A1A] tabular-nums">{plan.priceLabel}</span>
+            </div>
+            <p className="flex items-start gap-2 text-xs text-gray-500 leading-relaxed pt-3 border-t border-dashed border-gray-200">
               <ShieldCheck className="w-4 h-4 text-[#1B4D24] shrink-0" />
               <span>{noteText}</span>
             </p>
           </div>
-
-          {showPaymentSteps && (
-            <div className="space-y-2.5 md:rounded-2xl md:border md:border-gray-100 md:p-5">
-              <h2 className={stepTitleCls}>
-                <span className={stepNumCls}>১</span>
-                পেমেন্ট পাঠানোর নম্বরসমূহ:
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
-                <div className="px-3 py-2 rounded-xl bg-white border border-gray-200">
-                  <p className="text-xs font-semibold text-[#E2136E]">বিকাশ (bKash)</p>
-                  <p className="text-sm md:text-base font-bold text-[#1A1A1A] tabular-nums">
-                    {siteSettings.paymentBkashNumber || '০১৭১১-০০০০০০ (পার্সোনাল)'}
-                  </p>
-                </div>
-                <div className="px-3 py-2 rounded-xl bg-white border border-gray-200">
-                  <p className="text-xs font-semibold text-[#EC1C24]">নগদ (Nagad)</p>
-                  <p className="text-sm md:text-base font-bold text-[#1A1A1A] tabular-nums">
-                    {siteSettings.paymentNagadNumber || '০১৭১১-০০০০০০ (পার্সোনাল)'}
-                  </p>
-                </div>
-              </div>
-              <p className="text-xs md:text-sm text-gray-500 leading-relaxed">
-                {siteSettings.paymentInstructions ||
-                  'উপরের বিকাশ বা নগদ নম্বরে নির্ধারিত টাকা Send Money করে নিচের ফর্মে আপনার প্রেরক নম্বর অথবা ট্রানজেকশন আইডি (TxID) জমা দিন।'}
-              </p>
-            </div>
-          )}
         </aside>
 
-        {/* Right: form / status */}
-        <div className="w-full md:rounded-2xl md:border md:border-gray-100 md:shadow-[0_10px_40px_rgba(0,0,0,0.05)] md:p-6">
+        {/* Right: steps / status */}
+        <div className="w-full space-y-3 md:space-y-4">
           {submittedStatus === 'pending' && (
-            <div className="p-5 rounded-2xl bg-[#FFFBEB] border border-[#D4A017]/40 text-center space-y-3">
+            <div className="p-6 rounded-2xl bg-[#FFFBEB] border border-dashed border-[#D4A017]/50 text-center space-y-3">
               <div className="w-12 h-12 mx-auto rounded-full bg-[#D4A017]/20 text-[#9A7209] flex items-center justify-center">
                 <Clock className="w-6 h-6" />
               </div>
@@ -226,7 +234,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           )}
 
           {submittedStatus === 'active' && (
-            <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
+            <div className="p-6 rounded-2xl bg-[#F1F8F2] border border-dashed border-[#1B4D24]/30 text-center space-y-3">
               <CheckCircle2 className="w-12 h-12 mx-auto text-[#1B4D24]" />
               <h2 className="text-lg font-bold text-[#1B4D24]">{planDisplayName} প্ল্যান সক্রিয় হয়েছে!</h2>
               <button
@@ -240,8 +248,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           )}
 
           {!submittedStatus && !user && (
-            <div className="p-5 rounded-2xl bg-[#FAFAF8] border border-gray-200 text-center space-y-4">
-              <p className="text-sm sm:text-base font-medium text-gray-800 leading-relaxed">
+            <div className="p-6 rounded-2xl bg-[#F7F7FA] border border-dashed border-gray-300 text-center space-y-4">
+              <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
                 সাবস্ক্রিপশন আবেদন করার আগে অনুগ্রহ করে আপনার অ্যাকাউন্টে লগইন বা নিবন্ধন করুন। লগইন করলেই আবার এই পেমেন্ট পেজে ফিরে আসবেন।
               </p>
               <button
@@ -254,26 +262,56 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </div>
           )}
 
+          {showPaymentSteps && (
+            <div className="rounded-2xl bg-[#FDF8FB] border border-dashed border-[#E9C9DA] p-3.5 sm:p-5">
+              <StepHead num="১" title="এই নম্বরে টাকা পাঠান" hint="Send Money করুন" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {paymentNumbers.map((pm) => (
+                  <div key={pm.label} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <span className={`w-9 h-9 rounded-lg ${pm.tint} flex items-center justify-center shrink-0`}>
+                      <Smartphone className="w-4 h-4" style={{ color: pm.color }} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold" style={{ color: pm.color }}>
+                        {pm.label}
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-[#1A1A1A] tabular-nums truncate">{pm.number}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyNumber(pm.number)}
+                      aria-label={`${pm.label} নম্বর কপি করুন`}
+                      className="h-8 px-2.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-[#1B4D24] hover:bg-gray-50 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                    >
+                      {copied === pm.number ? <Check className="w-3.5 h-3.5 text-[#1B4D24]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied === pm.number ? 'কপি হয়েছে' : 'কপি'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {siteSettings.paymentInstructions && (
+                <p className="mt-2.5 text-xs text-gray-500 leading-relaxed">{siteSettings.paymentInstructions}</p>
+              )}
+            </div>
+          )}
+
           {!submittedStatus && user && (
-            <form onSubmit={handleSubmit} className="space-y-4 md:space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-3 md:space-y-4">
               {!isFree && (
                 <>
                   {/* Step 2: Method */}
-                  <div className="space-y-2.5">
-                    <h2 className={stepTitleCls}>
-                      <span className={stepNumCls}>২</span>
-                      যে মাধ্যমে টাকা পাঠিয়েছেন
-                    </h2>
+                  <div className="rounded-2xl bg-[#F5F8FC] border border-dashed border-[#CFDCEB] p-3.5 sm:p-5">
+                    <StepHead num="২" title="যে মাধ্যমে টাকা পাঠিয়েছেন" />
                     <div className="grid grid-cols-4 gap-2">
                       {(['বিকাশ', 'নগদ', 'রকেট', 'ব্যাংক'] as const).map((method) => (
                         <button
                           key={method}
                           type="button"
                           onClick={() => setPaymentMethod(method)}
-                          className={`h-10 px-1 rounded-xl border text-sm font-semibold cursor-pointer transition-colors flex items-center justify-center gap-1 ${
+                          className={`h-10 px-1 rounded-xl text-sm font-semibold cursor-pointer transition-all flex items-center justify-center gap-1 ${
                             paymentMethod === method
-                              ? 'border-[#1B4D24] bg-[#1B4D24] text-white'
-                              : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+                              ? 'bg-[#1B4D24] text-white shadow-sm'
+                              : 'bg-white text-gray-700 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:text-[#1B4D24]'
                           }`}
                         >
                           {paymentMethod === method && <CheckCircle2 className="hidden sm:block w-4 h-4" />}
@@ -284,20 +322,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
 
                   {/* Step 3: Proof */}
-                  <div className="space-y-2.5">
-                    <h2 className={stepTitleCls}>
-                      <span className={stepNumCls}>৩</span>
-                      টাকা পাঠানোর প্রমাণ
-                    </h2>
-                    <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">
-                      প্রমাণ হিসেবে যে নম্বর থেকে টাকা পাঠিয়েছেন সেই নম্বর অথবা ট্রানজেকশন আইডি (TxID)—যেকোনো একটি বা দুটিই দিতে পারেন।
-                    </p>
-
+                  <div className="rounded-2xl bg-[#F4F9F5] border border-dashed border-[#C9DFCD] p-3.5 sm:p-5">
+                    <StepHead num="৩" title="টাকা পাঠানোর প্রমাণ" hint="নিচের যেকোনো একটি দিলেই হবে" />
                     <div className="grid grid-cols-2 items-end gap-2.5 md:gap-4">
                       <div className="min-w-0">
-                        <label className={labelCls}>
-                          আপনার {paymentMethod} নম্বর <span className="text-gray-400 font-normal text-xs">(ঐচ্ছিক)</span>
-                        </label>
+                        <label className={labelCls}>আপনার {paymentMethod} নম্বর</label>
                         <div className="relative">
                           <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
@@ -311,9 +340,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </div>
 
                       <div className="min-w-0">
-                        <label className={labelCls}>
-                          ট্রানজেকশন আইডি (TxID) <span className="text-gray-400 font-normal text-xs">(ঐচ্ছিক)</span>
-                        </label>
+                        <label className={labelCls}>ট্রানজেকশন আইডি (TxID)</label>
                         <input
                           type="text"
                           value={txId}
@@ -328,15 +355,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               )}
 
               {error && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 leading-relaxed">
-                  {error}
-                </div>
+                <div className="px-3.5 py-2.5 rounded-xl bg-red-50 text-sm text-red-700 leading-relaxed">{error}</div>
               )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] active:scale-[0.99] text-white text-base font-bold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-60"
+                className="w-full h-12 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] active:scale-[0.99] text-white text-base font-bold flex items-center justify-center gap-2 shadow-[0_6px_16px_rgba(27,77,36,0.25)] cursor-pointer transition-all disabled:opacity-60"
               >
                 <CheckCircle2 className="w-5 h-5" />
                 {loading
@@ -345,7 +370,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     ? 'ফ্রি প্ল্যান অ্যাক্টিভেট করুন'
                     : 'ভেরিফিকেশনের জন্য জমা দিন'}
               </button>
-              <p className="md:hidden flex items-start gap-1.5 text-xs text-gray-500 leading-relaxed">
+              <p className="md:hidden flex items-start justify-center gap-1.5 text-xs text-gray-500 leading-relaxed text-center">
                 <ShieldCheck className="w-4 h-4 text-[#1B4D24] shrink-0" />
                 <span>{noteText}</span>
               </p>
