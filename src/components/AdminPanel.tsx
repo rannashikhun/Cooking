@@ -75,6 +75,7 @@ import {
 } from '../services/firestoreService';
 import { CATEGORY_ICON_PRESETS, CategoryIcon, PresetFoodSvg } from './CategoryIcon';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import { resolvePublicAsset } from '../utils/appBase';
 import {
   DEFAULT_SEO_DESCRIPTION,
   DEFAULT_SEO_KEYWORDS,
@@ -145,6 +146,25 @@ const toBengaliDigits = (val: string | number): string => {
 interface StepDraft {
   text: string;
   imageUrl: string;
+}
+
+// Recipes prepared as files in public/imports/<slug>/ and listed in public/imports/index.json
+interface RecipeImportListItem {
+  slug: string;
+  title: string;
+}
+
+interface RecipeImportFile {
+  title: string;
+  subtitle?: string;
+  category?: string;
+  cookTime?: string;
+  difficulty?: string;
+  servings?: string;
+  coverImage?: string;
+  ingredients?: string[];
+  steps?: { text: string; image?: string }[];
+  chefTip?: string;
 }
 
 function extractFontSettingsValues(settings: SiteSettings): FontSettingsValues {
@@ -341,6 +361,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [rChefTip, setRChefTip] = useState('');
   const [rImageUploading, setRImageUploading] = useState(false);
   const [rStepUploadingIdx, setRStepUploadingIdx] = useState<number | null>(null);
+
+  // Recipe import (fills the form from files in public/imports; publishing still uses the normal button)
+  const [importList, setImportList] = useState<RecipeImportListItem[] | null>(null);
+  const [importLoadingSlug, setImportLoadingSlug] = useState<string | null>(null);
 
   // Quick Inline Category Creator inside Recipe Form
   const [showQuickCatForm, setShowQuickCatForm] = useState(false);
@@ -1238,6 +1262,83 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       notify(err instanceof Error ? err.message : 'ধাপের ছবি আপলোড করা যায়নি।');
     } finally {
       setRStepUploadingIdx(null);
+    }
+  };
+
+  const loadImportList = async () => {
+    try {
+      const res = await fetch(resolvePublicAsset(`imports/index.json?t=${Date.now()}`), {
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as RecipeImportListItem[];
+      setImportList(Array.isArray(data) ? data : []);
+    } catch {
+      setImportList([]);
+      notify('ইমপোর্টের তালিকা পাওয়া যায়নি।', 'error');
+    }
+  };
+
+  const importImageAsDataUrl = async (
+    slug: string,
+    fileName: string,
+    options: { maxWidth: number; maxHeight: number; quality: number; maxChars: number }
+  ): Promise<string> => {
+    const res = await fetch(resolvePublicAsset(`imports/${slug}/${fileName}`));
+    if (!res.ok) throw new Error(`ছবি পাওয়া যায়নি: ${fileName}`);
+    const blob = await res.blob();
+    const file = new File([blob], fileName, { type: blob.type || 'image/jpeg' });
+    return compressImageFileToDataUrl(file, options);
+  };
+
+  const handleImportRecipe = async (slug: string) => {
+    setImportLoadingSlug(slug);
+    try {
+      const res = await fetch(resolvePublicAsset(`imports/${slug}/recipe.json?t=${Date.now()}`), {
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error('রেসিপির ফাইল পাওয়া যায়নি।');
+      const data = (await res.json()) as RecipeImportFile;
+
+      const cover = data.coverImage
+        ? await importImageAsDataUrl(slug, data.coverImage, {
+            maxWidth: 1280,
+            maxHeight: 840,
+            quality: 0.86,
+            maxChars: 280000,
+          })
+        : '';
+      const steps: StepDraft[] = [];
+      for (const step of data.steps || []) {
+        const imageUrl = step.image
+          ? await importImageAsDataUrl(slug, step.image, {
+              maxWidth: 1280,
+              maxHeight: 720,
+              quality: 0.86,
+              maxChars: 175000,
+            })
+          : '';
+        steps.push({ text: step.text || '', imageUrl });
+      }
+
+      resetRecipeForm();
+      setRTitle(data.title || '');
+      setRSubtitle(data.subtitle || '');
+      setRImageUrl(cover);
+      if (data.category) setRCategory(data.category);
+      if (data.cookTime) setRCookTime(data.cookTime);
+      if (data.difficulty) setRDifficulty(data.difficulty as DifficultyLevel);
+      if (data.servings) setRServings(data.servings);
+      setRIsPremium(false);
+      setRIsFeatured(false);
+      setRIngredientsText((data.ingredients || []).join('\n'));
+      setRSteps(steps.length > 0 ? steps : [{ text: '', imageUrl: '' }]);
+      setRChefTip(data.chefTip || '');
+      notify('রেসিপি ফর্মে বসানো হয়েছে। দেখে নিয়ে "রেসিপি প্রকাশ করুন" চাপুন।');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'রেসিপি ইমপোর্ট করা যায়নি।', 'error');
+    } finally {
+      setImportLoadingSlug(null);
     }
   };
 
@@ -2892,6 +2993,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
               </div>
+
+              {!editingRecipeId && (
+                <div className="rounded-xl border border-dashed border-[#1B4D24]/30 bg-[#F8F8F5] p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1B4D24]">রেসিপি ইমপোর্ট</span>
+                    <button
+                      type="button"
+                      onClick={loadImportList}
+                      className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                    >
+                      ইমপোর্টের তালিকা দেখুন
+                    </button>
+                  </div>
+                  {importList && importList.length === 0 && (
+                    <p className="text-xs text-gray-500">ইমপোর্টের জন্য কোনো রেসিপি নেই।</p>
+                  )}
+                  {importList && importList.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {importList.map((item) => (
+                        <button
+                          key={item.slug}
+                          type="button"
+                          disabled={importLoadingSlug !== null}
+                          onClick={() => handleImportRecipe(item.slug)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer disabled:opacity-50"
+                        >
+                          {importLoadingSlug === item.slug
+                            ? 'বসানো হচ্ছে...'
+                            : `ফর্মে বসান: ${item.title}`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div
                 className={
