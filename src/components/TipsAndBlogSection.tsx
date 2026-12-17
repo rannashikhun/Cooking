@@ -2,8 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Lightbulb,
   Mail,
@@ -13,6 +11,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { submitContactMessage } from '../services/firestoreService';
+import { Pagination } from './Pagination';
 import { shareCurrentPage } from '../utils/seoMeta';
 import type { BlogPost, CookingTip, PageRoute, SiteSettings } from '../types';
 
@@ -195,39 +194,15 @@ export const BlogSection: React.FC<{
         ))}
       </div>
 
-      {/* Minimal Back / Next Pagination Bar (9 blogs per page) */}
+      {/* Back / Next Pagination Bar (9 blogs per page) */}
       {published.length > 0 && (
-        <nav
-          aria-label="ব্লগ পেজিনেশন"
-          className="mt-8 pt-5 border-t border-gray-100 flex items-center justify-between gap-3"
-        >
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => handlePageChange(safePage - 1)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 bg-white text-xs sm:text-sm font-semibold text-[#1A1A1A] hover:border-[#1B4D24] hover:text-[#1B4D24] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>ব্যাক পেজ</span>
-          </button>
-
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAFAF8] border border-gray-200/80 text-xs font-semibold text-gray-600 tabular-nums">
-            <span>পৃষ্ঠা</span>
-            <span className="text-[#1B4D24] font-bold">{toBengaliDigits(safePage)}</span>
-            <span>/</span>
-            <span>{toBengaliDigits(totalPages)}</span>
-          </div>
-
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => handlePageChange(safePage + 1)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 bg-white text-xs sm:text-sm font-semibold text-[#1A1A1A] hover:border-[#1B4D24] hover:text-[#1B4D24] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
-          >
-            <span>নেক্সট পেজ</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </nav>
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          ariaLabel="ব্লগ পেজিনেশন"
+          className="mt-10 pt-6 border-t border-gray-100"
+        />
       )}
     </section>
   );

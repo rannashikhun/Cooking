@@ -91,6 +91,7 @@ import { AdminBackupTab } from './AdminBackupTab';
 import { AdminFontSettingsTab, type FontSettingsValues } from './AdminFontSettingsTab';
 import { AdminRecycleBinTab } from './AdminRecycleBinTab';
 import { AdminMemberPreviewModal } from './AdminMemberPreviewModal';
+import { Pagination } from './Pagination';
 import {
   getResponsiveTypographyClass,
   resolveFontKey,
@@ -2585,37 +2586,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     জন দেখানো হচ্ছে (প্রতি পেজে ২০ জন)
                   </p>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={safeMembersPage <= 1}
-                      onClick={() => {
-                        setMembersPage((p) => Math.max(1, p - 1));
-                        membersTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-gray-700 cursor-pointer transition-colors"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                      আগের
-                    </button>
-
-                    <span className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-[#1A1A1A] font-numeral-bn tabular-nums">
-                      পেজ {toBengaliDigits(safeMembersPage)} / {toBengaliDigits(totalMemberPages)}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={safeMembersPage >= totalMemberPages}
-                      onClick={() => {
-                        setMembersPage((p) => Math.min(totalMemberPages, p + 1));
-                        membersTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#1B4D24] hover:bg-[#143A1B] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition-colors"
-                    >
-                      নেক্সট
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  <Pagination
+                    compact
+                    page={safeMembersPage}
+                    totalPages={totalMemberPages}
+                    ariaLabel="সদস্য তালিকার পেজিনেশন"
+                    className="w-full sm:w-auto"
+                    onPageChange={(p) => {
+                      setMembersPage(Math.max(1, Math.min(totalMemberPages, p)));
+                      membersTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                  />
                 </div>
               </>
             )}
@@ -3042,35 +3023,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </strong>{' '}
                   জন দেখানো হচ্ছে (প্রতি পেজে ২০ জন)
                 </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safePaidHistoryPage <= 1}
-                    onClick={() => {
-                      setPaidHistoryPage((p) => Math.max(1, p - 1));
-                      paidHistoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-gray-700 cursor-pointer transition-colors"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    আগের
-                  </button>
-                  <span className="px-2.5 py-1.5 rounded-lg bg-[#FAFAF8] border border-gray-200 text-xs font-bold text-[#1A1A1A] font-numeral-bn tabular-nums">
-                    পেজ {toBengaliDigits(safePaidHistoryPage)} / {toBengaliDigits(totalPaidHistoryPages)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={safePaidHistoryPage >= totalPaidHistoryPages}
-                    onClick={() => {
-                      setPaidHistoryPage((p) => Math.min(totalPaidHistoryPages, p + 1));
-                      paidHistoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#1B4D24] hover:bg-[#143A1B] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition-colors"
-                  >
-                    নেক্সট
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <Pagination
+                  compact
+                  page={safePaidHistoryPage}
+                  totalPages={totalPaidHistoryPages}
+                  ariaLabel="পেইড অর্ডার ইতিহাসের পেজিনেশন"
+                  className="w-full sm:w-auto"
+                  onPageChange={(p) => {
+                    setPaidHistoryPage(Math.max(1, Math.min(totalPaidHistoryPages, p)));
+                    paidHistoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                />
               </div>
               </>
             )}

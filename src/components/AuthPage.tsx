@@ -165,189 +165,220 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   };
 
+  const inputCls =
+    'w-full h-13 pl-12 pr-4 text-base text-[#1A1A1A] bg-[#FAFAF8] border-2 border-gray-200 rounded-2xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#1B4D24] transition-colors';
+  const labelCls = 'block text-base font-bold text-[#1A1A1A] mb-2';
+  const iconCls = 'w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none';
+
   return (
-    <section className="max-w-lg mx-auto px-4 py-8 sm:py-12">
+    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
       <button
         type="button"
         onClick={() => onNavigate({ page: 'home' })}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[#1B4D24] mb-6 cursor-pointer"
+        className="inline-flex items-center gap-2 h-11 px-4 -ml-2 rounded-xl text-base font-semibold text-gray-600 hover:text-[#1B4D24] hover:bg-[#1B4D24]/5 mb-4 sm:mb-6 cursor-pointer transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-5 h-5" />
         হোমে ফিরে যান
       </button>
 
-      <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-6 sm:p-8">
-        <div className="flex flex-col items-center text-center mb-6">
-          <BrandMark siteName={siteName} compact />
-          <h1 className="font-display-bn text-2xl font-bold text-[#1A1A1A] mt-3">
-            {mode === 'login' ? 'অ্যাকাউন্টে লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}
-          </h1>
-          <p className="text-xs text-gray-500 mt-1">
-            ইমেইল ঠিকানা, ফোন নম্বর অথবা Google দিয়ে সহজেই প্রবেশ করুন
-          </p>
-        </div>
-
-        {pendingPlan && (
-          <div className="mb-4 p-3 rounded-xl bg-[#F3F8F4] border border-[#1B4D24]/20 text-xs text-[#1B4D24] text-center font-medium leading-relaxed">
-            <span className="font-bold">
-              {pendingPlan.name === 'Basic' ? 'বেসিক' : pendingPlan.name} প্ল্যান ({pendingPlan.priceLabel})
-            </span>{' '}
-            অ্যাক্টিভেট করতে লগইন বা নিবন্ধন করুন—সম্পন্ন হলেই সরাসরি পেমেন্ট পেজে নিয়ে যাওয়া হবে।
+      <div className="bg-white rounded-[28px] border border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.05)] overflow-hidden lg:grid lg:grid-cols-[0.9fr_1.1fr]">
+        {/* PC-only welcome side */}
+        <aside className="hidden lg:flex flex-col justify-between bg-[#1B4D24] text-white p-10 relative overflow-hidden">
+          <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-white/5" aria-hidden="true" />
+          <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-white/5" aria-hidden="true" />
+          <div className="relative">
+            <p className="text-sm font-semibold text-white/70">{siteName}</p>
+            <h2 className="font-display-bn text-3xl font-bold leading-snug mt-3">
+              {mode === 'login' ? 'আবার স্বাগতম!' : 'আমাদের সাথে যুক্ত হোন'}
+            </h2>
+            <p className="text-base text-white/80 leading-relaxed mt-4">
+              ইমেইল ঠিকানা, ফোন নম্বর অথবা Google দিয়ে সহজেই প্রবেশ করুন
+            </p>
           </div>
-        )}
+          <ul className="relative space-y-3 text-base text-white/90">
+            <li className="flex items-center gap-3">
+              <span className="w-2 h-2 rounded-full bg-[#9BD3A6]" /> পছন্দের রেসিপি সেভ করে রাখুন
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="w-2 h-2 rounded-full bg-[#9BD3A6]" /> রেসিপিতে মন্তব্য করুন
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="w-2 h-2 rounded-full bg-[#9BD3A6]" /> প্রিমিয়াম রেসিপি দেখুন
+            </li>
+          </ul>
+        </aside>
 
-        {/* One-Click Google Sign-In */}
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={loading}
-          className="w-full py-3 px-4 rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center justify-center gap-3 text-sm font-semibold text-[#1A1A1A] transition-colors cursor-pointer disabled:opacity-60"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-            />
-          </svg>
-          Google দিয়ে {mode === 'login' ? 'লগইন করুন' : 'নিবন্ধন করুন'}
-        </button>
-
-        <div className="my-5 flex items-center gap-3 text-xs text-gray-400">
-          <span className="flex-1 h-px bg-gray-200" />
-          <span>অথবা ইমেইল / ফোন নম্বর</span>
-          <span className="flex-1 h-px bg-gray-200" />
-        </div>
-
-        {/* Toggle Login / Sign Up */}
-        <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setError(null);
-            }}
-            className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-              mode === 'login' ? 'bg-white text-[#1A1A1A] shadow-xs' : 'text-gray-600'
-            }`}
-          >
-            লগইন
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signup');
-              setError(null);
-            }}
-            className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-              mode === 'signup' ? 'bg-white text-[#1A1A1A] shadow-xs' : 'text-gray-600'
-            }`}
-          >
-            নিবন্ধন (Sign Up)
-          </button>
-        </div>
-
-        {error && (
-          <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed space-y-2">
-            <p>{error}</p>
-            {needsConsoleEnable && (
-              <div className="pt-2 border-t border-red-200/70 text-gray-800 space-y-1">
-                <p className="font-bold">Email/Password চালু করার নিয়ম:</p>
-                <p>১. Firebase Console → Authentication → Sign-in method-এ যান</p>
-                <p>২. Email/Password এডিট করে Enable করুন এবং Save দিন</p>
-                <p>৩. এরপর ইমেইল বা ফোন নম্বর দিয়ে সরাসরি লগইন করতে পারবেন।</p>
-              </div>
-            )}
+        <div className="p-6 sm:p-10">
+          <div className="flex flex-col items-center text-center mb-7">
+            <BrandMark siteName={siteName} compact />
+            <h1 className="font-display-bn text-2xl sm:text-3xl font-bold text-[#1A1A1A] mt-4 leading-snug">
+              {mode === 'login' ? 'অ্যাকাউন্টে লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}
+            </h1>
+            <p className="text-base text-gray-500 mt-2 lg:hidden">
+              ইমেইল ঠিকানা, ফোন নম্বর অথবা Google দিয়ে সহজেই প্রবেশ করুন
+            </p>
           </div>
-        )}
 
-        {infoMsg && (
-          <div className="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 leading-relaxed">
-            {infoMsg}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode === 'signup' && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">আপনার নাম</label>
-              <div className="relative">
-                <UserIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="যেমন: নুসরাত জাহান"
-                  className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
-                />
-              </div>
+          {pendingPlan && (
+            <div className="mb-5 p-4 rounded-2xl bg-[#F3F8F4] border border-[#1B4D24]/20 text-base text-[#1B4D24] text-center font-medium leading-relaxed">
+              <span className="font-bold">
+                {pendingPlan.name === 'Basic' ? 'বেসিক' : pendingPlan.name} প্ল্যান ({pendingPlan.priceLabel})
+              </span>{' '}
+              অ্যাক্টিভেট করতে লগইন বা নিবন্ধন করুন—সম্পন্ন হলেই সরাসরি পেমেন্ট পেজে নিয়ে যাওয়া হবে।
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              ইমেইল ঠিকানা অথবা ফোন নম্বর
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                required
-                autoComplete="username"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="you@example.com অথবা 017XXXXXXXX"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
-              />
-            </div>
+          {/* Toggle Login / Sign Up */}
+          <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#F1F1EE] rounded-2xl mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+              }}
+              className={`h-12 text-base font-bold rounded-xl transition-all cursor-pointer ${
+                mode === 'login' ? 'bg-white text-[#1B4D24] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              লগইন
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setError(null);
+              }}
+              className={`h-12 text-base font-bold rounded-xl transition-all cursor-pointer ${
+                mode === 'signup' ? 'bg-white text-[#1B4D24] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              নিবন্ধন (Sign Up)
+            </button>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">পাসওয়ার্ড</label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
-              />
-            </div>
-          </div>
-
+          {/* One-Click Google Sign-In */}
           <button
-            type="submit"
+            type="button"
+            onClick={handleGoogleSignIn}
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full h-13 px-4 rounded-2xl border-2 border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 flex items-center justify-center gap-3 text-base font-bold text-[#1A1A1A] transition-colors cursor-pointer disabled:opacity-60"
           >
-            {loading
-              ? 'অপেক্ষা করুন...'
-              : mode === 'login'
-                ? pendingPlan
-                  ? 'লগইন করে পেমেন্ট পেজে যান'
-                  : 'লগইন করুন'
-                : pendingPlan
-                  ? 'অ্যাকাউন্ট তৈরি করে পেমেন্ট পেজে যান'
-                  : returnRoute && returnRoute.page !== 'profile' && returnRoute.page !== 'home'
-                    ? 'অ্যাকাউন্ট তৈরি করুন'
-                    : 'অ্যাকাউন্ট তৈরি করুন ও প্রোফাইলে যান'}
+            <svg className="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            Google দিয়ে {mode === 'login' ? 'লগইন করুন' : 'নিবন্ধন করুন'}
           </button>
-        </form>
+
+          <div className="my-6 flex items-center gap-3 text-sm text-gray-400">
+            <span className="flex-1 h-px bg-gray-200" />
+            <span>অথবা ইমেইল / ফোন নম্বর</span>
+            <span className="flex-1 h-px bg-gray-200" />
+          </div>
+
+          {error && (
+            <div className="mb-5 p-4 rounded-2xl bg-red-50 border border-red-200 text-base text-red-700 leading-relaxed space-y-2">
+              <p>{error}</p>
+              {needsConsoleEnable && (
+                <div className="pt-2 border-t border-red-200/70 text-gray-800 space-y-1 text-sm">
+                  <p className="font-bold">Email/Password চালু করার নিয়ম:</p>
+                  <p>১. Firebase Console → Authentication → Sign-in method-এ যান</p>
+                  <p>২. Email/Password এডিট করে Enable করুন এবং Save দিন</p>
+                  <p>৩. এরপর ইমেইল বা ফোন নম্বর দিয়ে সরাসরি লগইন করতে পারবেন।</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {infoMsg && (
+            <div className="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-base text-emerald-800 leading-relaxed">
+              {infoMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {mode === 'signup' && (
+              <div>
+                <label className={labelCls}>আপনার নাম</label>
+                <div className="relative">
+                  <UserIcon className={iconCls} />
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="যেমন: নুসরাত জাহান"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className={labelCls}>ইমেইল ঠিকানা অথবা ফোন নম্বর</label>
+              <div className="relative">
+                <Phone className={iconCls} />
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="you@example.com অথবা 017XXXXXXXX"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>পাসওয়ার্ড</label>
+              <div className="relative">
+                <Lock className={iconCls} />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-14 mt-2 rounded-2xl bg-[#1B4D24] hover:bg-[#143A1B] active:scale-[0.99] text-white text-base sm:text-lg font-bold shadow-md shadow-[#1B4D24]/20 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {loading
+                ? 'অপেক্ষা করুন...'
+                : mode === 'login'
+                  ? pendingPlan
+                    ? 'লগইন করে পেমেন্ট পেজে যান'
+                    : 'লগইন করুন'
+                  : pendingPlan
+                    ? 'অ্যাকাউন্ট তৈরি করে পেমেন্ট পেজে যান'
+                    : returnRoute && returnRoute.page !== 'profile' && returnRoute.page !== 'home'
+                      ? 'অ্যাকাউন্ট তৈরি করুন'
+                      : 'অ্যাকাউন্ট তৈরি করুন ও প্রোফাইলে যান'}
+            </button>
+          </form>
+        </div>
       </div>
     </section>
   );
