@@ -113,6 +113,7 @@ import type {
   SubscriptionPlan,
   UserProfile,
 } from '../types';
+import { joinStepTitle, splitStepTitle } from '../utils/stepTitle';
 
 interface AdminPanelProps {
   currentUser: UserProfile;
@@ -147,6 +148,8 @@ const toBengaliDigits = (val: string | number): string => {
 };
 
 interface StepDraft {
+  /** Short step title, shown in the desktop table of contents (optional). */
+  title?: string;
   text: string;
   imageUrl: string;
 }
@@ -166,7 +169,7 @@ interface RecipeImportFile {
   servings?: string;
   coverImage?: string;
   ingredients?: string[];
-  steps?: { text: string; image?: string }[];
+  steps?: { title?: string; text: string; image?: string }[];
   chefTip?: string;
   cuisine?: string;
   dietType?: string;
@@ -1116,10 +1119,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setRIngredientsText(content?.ingredients.join('\n') || '');
     if (content?.steps && content.steps.length > 0) {
       setRSteps(
-        content.steps.map((text, idx) => ({
-          text,
-          imageUrl: content.stepImages?.[idx] || '',
-        }))
+        content.steps.map((raw, idx) => {
+          const { title, text } = splitStepTitle(raw);
+          return { title, text, imageUrl: content.stepImages?.[idx] || '' };
+        })
       );
     } else {
       setRSteps([{ text: '', imageUrl: '' }]);
@@ -1358,7 +1361,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const steps: StepDraft[] = [];
     for (const step of data.steps || []) {
       const imageUrl = step.image ? await importImageUrl(slug, step.image) : '';
-      steps.push({ text: step.text || '', imageUrl });
+      steps.push({ title: step.title || '', text: step.text || '', imageUrl });
     }
     return { cover, steps };
   };
@@ -1439,7 +1442,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           },
           {
             ingredients: (data.ingredients || []).map((x) => x.trim()).filter(Boolean),
-            steps: validSteps.map((st) => st.text.trim()),
+            steps: validSteps.map((st) => joinStepTitle(st.title || '', st.text)),
             stepImages: validSteps.map((st) => st.imageUrl.trim()),
             chefTip: (data.chefTip || '').trim(),
           },
@@ -1528,7 +1531,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           .split('\n')
           .map((s) => s.trim())
           .filter(Boolean),
-        steps: validSteps.map((s) => s.text.trim()),
+        steps: validSteps.map((s) => joinStepTitle(s.title || '', s.text)),
         stepImages: validSteps.map((s) => s.imageUrl.trim()),
         chefTip: rChefTip.trim(),
       },
@@ -3204,6 +3207,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <p>
                                       <span className="font-semibold">
                                         {toBengaliDigits(i + 1)}.
+                                        {st.title ? ` ${st.title}:` : ''}
                                       </span>{' '}
                                       {st.text}
                                     </p>
@@ -3615,6 +3619,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </button>
                             )}
                           </div>
+
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={stepItem.title || ''}
+                            onChange={(e) =>
+                              setRSteps((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, title: e.target.value } : item
+                                )
+                              )
+                            }
+                            placeholder={`ধাপ ${toBengaliDigits(idx + 1)}-এর টাইটেল (যেমন: চাল প্রস্তুত করুন) — সূচিপত্রে দেখাবে`}
+                            className={`w-full px-3 py-2 border border-gray-200 rounded-lg bg-white font-semibold ${
+                              expandedEditor === 'recipe' ? 'text-sm' : 'text-xs'
+                            }`}
+                          />
 
                           <textarea
                             rows={expandedEditor === 'recipe' ? 4 : 2}

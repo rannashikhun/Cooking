@@ -56,6 +56,7 @@ import {
 } from '../services/firestoreService';
 import { shareCurrentPage } from '../utils/seoMeta';
 import { getRecipeTypographyClass } from '../utils/typography';
+import { splitStepTitle } from '../utils/stepTitle';
 import type {
   PageRoute,
   Recipe,
@@ -122,14 +123,6 @@ function formatBengaliPublishDate(ts: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-/** Short label for a step in the desktop table of contents: the opening words of the step text. */
-function getStepShortTitle(step: string, maxWords = 5): string {
-  const firstClause = step.split(/[।\n|,]/)[0].trim();
-  const words = firstClause.split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return firstClause;
-  return `${words.slice(0, maxWords).join(' ')}…`;
 }
 
 export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
@@ -591,7 +584,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
           src: stepImg,
           alt: `${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`,
           label: `ধাপ ${toBengaliDigits(idx + 1)}`,
-          caption: step,
+          caption: splitStepTitle(step).text,
           stepIdx: idx,
         });
       }
@@ -659,13 +652,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
     if (!content) return [] as { id: string; label: string }[];
     const items: { id: string; label: string }[] = [{ id: 'rd-ingredients', label: 'উপকরণ' }];
     content.steps.forEach((step, idx) => {
+      const { title } = splitStepTitle(step);
       items.push({
         id: `rd-step-${idx}`,
-        label: `ধাপ ${toBengaliDigits(idx + 1)}: ${getStepShortTitle(step)}`,
+        label: title ? `ধাপ ${toBengaliDigits(idx + 1)}: ${title}` : `ধাপ ${toBengaliDigits(idx + 1)}`,
       });
     });
-    if (content.chefTip) items.push({ id: 'rd-tip', label: 'শেফের বিশেষ টিপস' });
-    items.push({ id: 'rd-comments', label: 'মন্তব্য ও মতামত' });
     return items;
   }, [content]);
 
@@ -761,6 +753,123 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
   return (
     <article className={`font-book-bn ${recipeFontScopeClass} max-w-4xl lg:max-w-[1240px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 lg:pt-7 lg:pb-12 space-y-6 lg:space-y-10`}>
+      {/* ===== DESKTOP (lg and up): breadcrumb ===== */}
+      <div className="hidden lg:block">
+        {/* Breadcrumb + actions */}
+        <div className="flex items-center justify-between gap-6">
+          <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-2.5 text-[15px] text-[#3F3F3F] min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'home' })}
+              className="inline-flex items-center gap-2 hover:text-[#1E7B34] transition-colors cursor-pointer"
+            >
+              <House className="w-[18px] h-[18px] text-[#1E7B34]" />
+              <span>হোম</span>
+            </button>
+            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'recipes' })}
+              className="hover:text-[#1E7B34] transition-colors cursor-pointer"
+            >
+              রেসিপি
+            </button>
+            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
+              className="hover:text-[#1E7B34] transition-colors cursor-pointer truncate"
+            >
+              {recipe.category}
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {siteSettings?.showRecipeShareButton !== false && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await shareCurrentPage({
+                    title: recipe.title,
+                    text: recipe.subtitle,
+                  });
+                  if (res === 'copied') {
+                    setShareCopied(true);
+                    setTimeout(() => setShareCopied(false), 2400);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B] text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <Share2 className="w-4 h-4 text-[#1E7B34]" />
+                <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(recipe.id)}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-sm font-semibold cursor-pointer transition-colors ${
+                isFavorite
+                  ? 'border-[#B92B27]/40 bg-[#B92B27]/8 text-[#B92B27]'
+                  : 'border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B]'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[#B92B27] text-[#B92B27]' : 'text-[#1E7B34]'}`} />
+              <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop: sticky table of contents beside one column that holds the recipe, comments and related recipes */}
+      <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10 lg:items-start">
+          {/* Sticky table of contents */}
+          <aside className="hidden lg:block sticky top-28 self-start">
+            <div className="rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-6 py-6 max-h-[calc(100vh-8.5rem)] overflow-y-auto">
+              <div className="flex items-center gap-2.5 pb-4">
+                <List className="w-6 h-6 text-[#1E7B34]" />
+                <p className="font-display-bn text-[22px] font-bold text-[#1E7B34]">সূচিপত্র</p>
+              </div>
+              {!loading && !locked && content ? (
+                <ol className="relative">
+                  {/* Soft vertical line that joins the bullets, like the reference design */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[11px] top-5 bottom-5 w-px bg-[#C9DDCC]"
+                  />
+                  {tocItems.map((item) => {
+                    const active = activeSection === item.id;
+                    return (
+                      <li key={item.id} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => scrollToSection(item.id)}
+                          className={`w-full flex items-start gap-3.5 text-left pl-[7px] pr-2 py-2 rounded-lg text-[16px] leading-snug transition-colors cursor-pointer ${
+                            active
+                              ? 'text-[#1E7B34] font-semibold'
+                              : 'text-[#2B2B2B] hover:text-[#1E7B34]'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`relative z-[1] mt-[7px] w-[9px] h-[9px] rounded-full shrink-0 ring-4 ring-[#F1F7F2] transition-colors ${
+                              active ? 'bg-[#1E7B34]' : 'bg-[#4A4A4A]'
+                            }`}
+                          />
+                          <span>{item.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="text-sm text-[#5B6B5E] leading-relaxed">
+                  {loading ? 'লোড হচ্ছে...' : 'রেসিপি খোলা হলে এখানে উপকরণ ও ধাপগুলো দেখা যাবে।'}
+                </p>
+              )}
+            </div>
+          </aside>
+
+        <div className="min-w-0 space-y-6 lg:space-y-12">
       {/* ===== MOBILE / TABLET (below lg) RECIPE LAYOUT: unchanged ===== */}
       <div className="lg:hidden space-y-6">
       {/* Top Quiet Diary Navigation Row */}
@@ -1086,7 +1195,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 </div>
 
                 <ol className="divide-y divide-dashed divide-[#E3DBC6]">
-                  {content.steps.map((step, idx) => {
+                  {content.steps.map((rawStep, idx) => {
+                    const step = splitStepTitle(rawStep).text;
                     const stepImg = content.stepImages?.[idx]?.trim();
                     const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
 
@@ -1160,115 +1270,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
       </div>
 
-      {/* ===== DESKTOP (lg and up) RECIPE LAYOUT: breadcrumb + sticky table of contents + main column ===== */}
-      <div className="hidden lg:block space-y-7">
-        {/* Breadcrumb + actions */}
-        <div className="flex items-center justify-between gap-6">
-          <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-2.5 text-[15px] text-[#3F3F3F] min-w-0">
-            <button
-              type="button"
-              onClick={() => onNavigate({ page: 'home' })}
-              className="inline-flex items-center gap-2 hover:text-[#1E7B34] transition-colors cursor-pointer"
-            >
-              <House className="w-[18px] h-[18px] text-[#1E7B34]" />
-              <span>হোম</span>
-            </button>
-            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
-            <button
-              type="button"
-              onClick={() => onNavigate({ page: 'recipes' })}
-              className="hover:text-[#1E7B34] transition-colors cursor-pointer"
-            >
-              রেসিপি
-            </button>
-            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
-            <button
-              type="button"
-              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
-              className="hover:text-[#1E7B34] transition-colors cursor-pointer truncate"
-            >
-              {recipe.category}
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {siteSettings?.showRecipeShareButton !== false && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await shareCurrentPage({
-                    title: recipe.title,
-                    text: recipe.subtitle,
-                  });
-                  if (res === 'copied') {
-                    setShareCopied(true);
-                    setTimeout(() => setShareCopied(false), 2400);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B] text-sm font-semibold cursor-pointer transition-colors"
-              >
-                <Share2 className="w-4 h-4 text-[#1E7B34]" />
-                <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onToggleFavorite(recipe.id)}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-sm font-semibold cursor-pointer transition-colors ${
-                isFavorite
-                  ? 'border-[#B92B27]/40 bg-[#B92B27]/8 text-[#B92B27]'
-                  : 'border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B]'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[#B92B27] text-[#B92B27]' : 'text-[#1E7B34]'}`} />
-              <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-10 items-start">
-          {/* Sticky table of contents */}
-          <aside className="sticky top-28 self-start">
-            <div className="rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-6 py-6">
-              <div className="flex items-center gap-2.5 pb-4">
-                <List className="w-6 h-6 text-[#1E7B34]" />
-                <p className="font-display-bn text-[22px] font-bold text-[#1E7B34]">সূচিপত্র</p>
-              </div>
-              {!loading && !locked && content ? (
-                <ol className="space-y-1">
-                  {tocItems.map((item) => {
-                    const active = activeSection === item.id;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => scrollToSection(item.id)}
-                          className={`w-full flex items-start gap-3 text-left px-2 py-2 rounded-lg text-[16px] leading-snug transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white text-[#1E7B34] font-semibold'
-                              : 'text-[#2B2B2B] hover:text-[#1E7B34] hover:bg-white/60'
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`mt-[9px] w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-[#1E7B34]' : 'bg-[#3A3A3A]'}`}
-                          />
-                          <span>{item.label}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <p className="text-sm text-[#5B6B5E] leading-relaxed">
-                  {loading ? 'লোড হচ্ছে...' : 'রেসিপি খোলা হলে এখানে উপকরণ ও ধাপগুলো দেখা যাবে।'}
-                </p>
-              )}
-            </div>
-          </aside>
-
-          {/* Main column */}
-          <div className="min-w-0 space-y-7">
+      {/* ===== DESKTOP (lg and up) main column ===== */}
+      <div className="hidden lg:block min-w-0 space-y-7">
             <header className="space-y-3.5">
               <h1 className="font-recipe-diary-heading text-[calc(46px*var(--rf-scale,1))] font-bold text-[#161616] leading-[1.3] text-balance">
                 {recipe.title}
@@ -1323,14 +1326,14 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             </header>
 
             {/* Hero image */}
-            <div className="rounded-2xl overflow-hidden bg-[#F1F4F1]">
+            <div className="rounded-2xl overflow-hidden bg-[#F1F4F1] max-w-[600px]">
               <img
                 src={recipe.imageUrl}
                 alt={recipe.title}
                 referrerPolicy="no-referrer"
                 loading="eager"
                 decoding="async"
-                className="w-full h-[400px] xl:h-[440px] object-cover block"
+                className="w-full aspect-video object-cover block"
               />
             </div>
 
@@ -1454,18 +1457,18 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               </div>
             )}
 
-            {/* Ingredients + steps in a two-column grid */}
+            {/* Ingredients under the photo, then the steps one below the other */}
             {!loading && !locked && content && (
-              <div className="grid grid-cols-2 gap-x-10 gap-y-12 items-start pt-2">
-                <section id="rd-ingredients" className="scroll-mt-28 space-y-3.5">
+              <div className="space-y-12 pt-1">
+                <section id="rd-ingredients" className="scroll-mt-28 space-y-4">
                   <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616]">
                     <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
                     উপকরণ
+                    <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#E8F5EA] text-[#1E7B34] text-[14px] font-semibold tabular-nums">
+                      {toBengaliDigits(content.ingredients.length)}টি
+                    </span>
                   </h2>
-                  <p className="text-[16px] text-[#3A3A3A]">
-                    এই রেসিপির জন্য লাগবে মোট {toBengaliDigits(content.ingredients.length)}টি উপকরণ —
-                  </p>
-                  <ul className="rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-5 py-4 space-y-1">
+                  <ul className="grid grid-cols-2 gap-x-10 gap-y-0.5 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-6 py-4">
                     {content.ingredients.map((item, idx) => {
                       const checked = Boolean(checkedIngredients[idx]);
                       return (
@@ -1476,7 +1479,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                               setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
                             }
                             title={checked ? 'আবার না-নেওয়া হিসেবে দেখান' : 'নেওয়া হয়েছে হিসেবে দাগ দিন'}
-                            className="w-full flex items-start gap-3 text-left py-1.5 cursor-pointer group"
+                            className="w-full flex items-start gap-3 text-left py-2.5 cursor-pointer group"
                           >
                             <CircleCheck
                               className={`w-[22px] h-[22px] shrink-0 mt-0.5 transition-colors ${
@@ -1497,16 +1500,20 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   </ul>
                 </section>
 
-                {content.steps.map((step, idx) => {
+                {content.steps.map((rawStep, idx) => {
+                  const { title: stepTitle, text: step } = splitStepTitle(rawStep);
                   const stepImg = content.stepImages?.[idx]?.trim();
                   const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
                   return (
                     <section key={idx} id={`rd-step-${idx}`} className="scroll-mt-28 space-y-3.5">
                       <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616] tabular-nums">
-                        <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
-                        ধাপ {toBengaliDigits(idx + 1)}
+                        <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34] shrink-0" />
+                        <span>
+                          ধাপ {toBengaliDigits(idx + 1)}
+                          {stepTitle && <>: {stepTitle}</>}
+                        </span>
                       </h2>
-                      <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words">
+                      <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words max-w-[760px]">
                         {step}
                       </p>
                       {showStepImg && (
@@ -1523,8 +1530,9 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             });
                           }}
                           aria-label={`ধাপ ${toBengaliDigits(idx + 1)} ছবি বড় করে দেখুন`}
-                          className="group relative block w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in"
+                          className="group relative inline-block max-w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in align-top"
                         >
+                          {/* Real proportions of the photo, kept small */}
                           <img
                             src={stepImg}
                             alt={`${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`}
@@ -1532,7 +1540,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             loading="lazy"
                             decoding="async"
                             onError={() => setBrokenStepImages((prev) => ({ ...prev, [idx]: true }))}
-                            className="w-full aspect-[4/3] object-cover block transition-transform duration-300 group-hover:scale-[1.015]"
+                            className="block w-auto h-auto max-w-[480px] max-h-[340px] transition-transform duration-300 group-hover:scale-[1.015]"
                           />
                           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-xs font-semibold transition-colors">
                             <ZoomIn className="w-3.5 h-3.5" />
@@ -1545,7 +1553,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 })}
 
                 {content.chefTip && (
-                  <aside id="rd-tip" className="scroll-mt-28 col-span-2 p-6 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] space-y-2">
+                  <aside id="rd-tip" className="scroll-mt-28 p-6 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] space-y-2">
                     <p className="flex items-center gap-3 font-recipe-diary-heading text-[calc(22px*var(--rf-scale,1))] font-bold text-[#1E7B34]">
                       <span aria-hidden="true" className="w-[5px] h-6 rounded-full bg-[#1E7B34]" />
                       শেফের বিশেষ টিপস
@@ -1557,12 +1565,10 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 )}
               </div>
             )}
-          </div>
-        </div>
       </div>
 
       {/* COMMENTS SECTION BELOW DIARY SHEET */}
-      <section id="rd-comments" className="scroll-mt-28 bg-[#FCF9F2] rounded-2xl sm:rounded-3xl border border-[#E4DCC8] p-5 sm:p-7 space-y-5 lg:ml-[340px] lg:bg-white lg:border-[#E2EFE4]">
+      <section id="rd-comments" className="scroll-mt-28 bg-[#FCF9F2] rounded-2xl sm:rounded-3xl border border-[#E4DCC8] p-5 sm:p-7 space-y-5 lg:bg-white lg:border-[#E2EFE4]">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#E4DCC8]">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4.5 h-4.5 text-[#1B4D24]" />
@@ -1846,7 +1852,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
       {/* 4 RELATED CATEGORY SUGGESTIONS WITH SMALL THUMBNAILS */}
       {relatedRecipes.length > 0 && (
-        <section className="space-y-4 pt-2 lg:ml-[340px]">
+        <>
+        <section className="space-y-4 pt-2 lg:hidden">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#DFD6C0]">
             <h2 className="font-display-bn text-lg sm:text-xl font-bold text-[#1F1A14]">
               এই ক্যাটাগরির আরও রেসিপি ({recipe.category})
@@ -1890,7 +1897,67 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             ))}
           </div>
         </section>
+
+          {/* Desktop: related recipes as photo cards in the page's green style */}
+          <section className="hidden lg:block space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616]">
+                <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
+                এই ক্যাটাগরির আরও রেসিপি
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F7F2] border border-[#E2EFE4] text-[14px] font-semibold text-[#1E7B34] hover:bg-[#E3F0E6] cursor-pointer whitespace-nowrap transition-colors"
+              >
+                সব {recipe.category} রেসিপি
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-5">
+              {relatedRecipes.map((rel) => (
+                <button
+                  key={rel.id}
+                  type="button"
+                  onClick={() => onNavigate({ page: 'recipe-detail', id: rel.id })}
+                  className="group text-left rounded-2xl bg-white border border-[#E2EFE4] overflow-hidden hover:border-[#BFDCC5] hover:shadow-[0_6px_20px_rgba(30,123,52,0.10)] transition-all cursor-pointer"
+                >
+                  <div className="relative aspect-[4/3] bg-[#F1F4F1] overflow-hidden">
+                    <img
+                      src={rel.imageUrl}
+                      alt={rel.title}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <span
+                      className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold ${
+                        rel.isPremium ? 'bg-[#FFF4D6] text-[#A66E00]' : 'bg-[#E8F5EA] text-[#1E7B34]'
+                      }`}
+                    >
+                      {rel.isPremium && <Crown className="w-3 h-3" />}
+                      {rel.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-3 space-y-1.5">
+                    <h3 className="font-recipe-diary-heading text-[16px] font-bold text-[#1F1F1F] group-hover:text-[#1E7B34] line-clamp-2 leading-snug">
+                      {rel.title}
+                    </h3>
+                    {rel.cookTime && (
+                      <p className="inline-flex items-center gap-1.5 text-[13px] text-[#5B5B5B]">
+                        <Clock className="w-3.5 h-3.5" />
+                        {rel.cookTime}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
       )}
+        </div>
+      </div>
 
       {/* Minimal Diary-Page 16:9 Image Viewer */}
       {lightboxImage && (
