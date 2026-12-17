@@ -8,7 +8,7 @@
   "coverImage": "00-cover.jpg",
   "cuisine": "বাংলা",
   "dietType": "ভেজ",
-  "isPremium": false,
+  "isPremium": true,
   "ingredients": [
     "ময়দা",
     "আলু",
