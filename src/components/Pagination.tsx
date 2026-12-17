@@ -29,7 +29,7 @@ interface PaginationProps {
 
 /**
  * Shared back / next page bar used everywhere on the site.
- * Mobile: page numbers on top, two large equal buttons below.
+ * Mobile: one slim row with small back / next pills and the page count.
  * PC: back button left, page numbers centre, next button right.
  */
 export const Pagination: React.FC<PaginationProps> = ({
@@ -104,19 +104,31 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   return (
     <nav aria-label={ariaLabel} className={className}>
-      {/* Mobile: numbers on top, two big buttons below */}
-      <div className="sm:hidden flex flex-col gap-3">
-        {total > 1 ? (
-          numbers
-        ) : (
-          <p className="text-center text-sm font-semibold text-gray-500 font-numeral-bn">
-            পৃষ্ঠা {bn(current)} / {bn(total)}
-          </p>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          {backBtn}
-          {nextBtn}
-        </div>
+      {/* Mobile: one slim row — small back pill, page count, small next pill */}
+      <div className="sm:hidden flex items-center justify-between gap-2">
+        <button
+          type="button"
+          disabled={isFirst}
+          onClick={() => onPageChange(current - 1)}
+          aria-label="ব্যাক পেজ"
+          className="h-9 pl-2 pr-3.5 inline-flex items-center gap-1 rounded-full bg-[#1B4D24]/[0.07] text-[#1B4D24] text-sm font-semibold active:scale-95 disabled:bg-gray-50 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
+        >
+          <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
+          ব্যাক
+        </button>
+        <span className="text-sm text-gray-500 font-numeral-bn tabular-nums">
+          পৃষ্ঠা <span className="font-bold text-[#1A1A1A]">{bn(current)}</span> / {bn(total)}
+        </span>
+        <button
+          type="button"
+          disabled={isLast}
+          onClick={() => onPageChange(current + 1)}
+          aria-label="নেক্সট পেজ"
+          className="h-9 pl-3.5 pr-2 inline-flex items-center gap-1 rounded-full bg-[#1B4D24] text-white text-sm font-semibold active:scale-95 disabled:bg-gray-100 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
+        >
+          নেক্সট
+          <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
+        </button>
       </div>
 
       {/* PC: back left, numbers centre, next right */}

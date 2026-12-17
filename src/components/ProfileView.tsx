@@ -361,28 +361,45 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     getRemainingSubscriptionDays(user);
   const displayContact = formatUserContact(user.email, user.phoneNumber);
 
+  const cardCls =
+    'bg-white rounded-2xl shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_28px_rgba(16,24,40,0.06)]';
+  const planLabel = PLAN_LABELS[user.subscriptionPlan] || user.subscriptionPlan;
+  const statusOk = !isExpired && (paidActive || !isPaidTier);
+  const statusLabel = isPaidTier ? (paidActive ? 'সক্রিয় সদস্যপদ (১ মাস)' : 'মেয়াদোত্তীর্ণ') : 'ফ্রি সদস্যপদ';
+  const tabBtnCls = (active: boolean, activeText: string) =>
+    `flex-auto inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 h-9 sm:h-10 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+      active ? `bg-white shadow-sm ${activeText}` : 'text-gray-500 hover:text-gray-800'
+    }`;
+  const recipeRowCls =
+    'flex items-center gap-3 p-2.5 rounded-xl bg-[#FAFAF8] hover:bg-[#F2F2EE] cursor-pointer transition-all duration-150 active:scale-[0.985]';
+  const recipeImgCls = 'w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-lg object-cover';
+  const numBadgeCls =
+    'font-numeral-bn tabular-nums absolute -top-1.5 -left-1.5 min-w-[22px] h-[22px] px-1 rounded-full text-white text-xs font-bold flex items-center justify-center ring-2 ring-white';
+  const noteCls = 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAFAF8] text-xs sm:text-sm text-gray-600';
+  const emptyCls = 'rounded-xl bg-[#FAFAF8] px-4 py-6 text-center';
+
   return (
-    <section className={`${profileScopeClass} max-w-5xl mx-auto px-4 sm:px-6 py-6 md:py-12 space-y-6 md:space-y-8`}>
+    <section className={`${profileScopeClass} max-w-6xl mx-auto px-4 sm:px-6 py-4 md:py-10`}>
       {/* Plan Expiry / Renewal Warning Banner for Paid Users (<= 1 day left or expired) */}
       {user.role !== 'admin' && isPaidTier && (isExpiringSoon || isExpired) && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mb-4 md:mb-6 rounded-2xl bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-full bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4.5 h-4.5" />
             </div>
             <div>
-              <p className="text-base font-bold text-amber-950">
+              <p className="text-sm sm:text-base font-bold text-amber-950">
                 {isExpired
-                  ? 'আপনার ১ মাসের প্ল্যানের মেয়াদ শেষ হয়ে গেছে!'
+                  ? 'আপনার ১ মাসের প্ল্যানের মেয়াদ শেষ হয়ে গেছে!'
                   : `আপনার প্ল্যানের মেয়াদ আর মাত্র ${
                       hoursLeft && hoursLeft <= 24
                         ? `${toBengaliDigits(hoursLeft)} ঘণ্টা`
                         : '১ দিন'
                     } বাকি!`}
               </p>
-              <p className="text-sm text-amber-900/90 mt-0.5 leading-relaxed">
+              <p className="text-xs sm:text-sm text-amber-900/90 mt-0.5 leading-relaxed">
                 {isExpired
-                  ? 'নতুন প্রিমিয়াম রেসিপি আনলক করতে প্ল্যান রিনিউ করুন। তবে আপনার আগে আনলক করা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।'
+                  ? 'নতুন প্রিমিয়াম রেসিপি আনলক করতে প্ল্যান রিনিউ করুন। তবে আপনার আগে আনলক করা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।'
                   : `আগামী ১ দিনের মধ্যে (${expiresDateLabel || 'শীঘ্রই'}) আপনার মেয়াদ শেষ হবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`}
               </p>
             </div>
@@ -390,453 +407,506 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'pricing' })}
-            className="px-4 py-3 rounded-xl bg-[#B92B27] hover:bg-[#9C221F] text-white text-sm font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
+            className="h-10 px-4 rounded-xl bg-[#B92B27] hover:bg-[#9C221F] text-white text-sm font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
           >
             এখনই রিনিউ করুন →
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden">
-        {/* Soft green cover band */}
-        <div className="h-20 sm:h-24 bg-gradient-to-r from-[#1B4D24] to-[#2E6B39]" aria-hidden="true" />
-
-        <div className="px-5 sm:px-8 pb-6 sm:pb-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 md:gap-6">
-            <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-left">
-              <div className="relative shrink-0 -mt-12 sm:-mt-14">
-                <button
-                  type="button"
-                  disabled={uploadingPhoto || preparingPhoto}
-                  onClick={() => setShowPhotoMenu(true)}
-                  aria-label="প্রোফাইল পিক অপশন খুলুন"
-                  className="relative block rounded-full ring-4 ring-white focus:outline-none focus:ring-[#1B4D24]/35 cursor-pointer group disabled:opacity-60"
-                >
-                  {user.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={user.displayName}
-                      referrerPolicy="no-referrer"
-                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover bg-white group-hover:opacity-90 transition-opacity"
-                    />
-                  ) : (
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1B4D24] text-white flex items-center justify-center text-4xl font-bold group-hover:opacity-90 transition-opacity">
-                      {user.displayName.charAt(0)}
-                    </div>
-                  )}
-
-                  <span className="absolute bottom-0.5 right-0.5 w-9 h-9 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center text-[#1B4D24] group-hover:bg-gray-50">
-                    {uploadingPhoto || preparingPhoto ? (
-                      <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                    ) : (
-                      <Camera className="w-4.5 h-4.5" />
-                    )}
-                  </span>
-                </button>
-
-                <input
-                  id={photoInputId}
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onClick={(e) => {
-                    e.currentTarget.value = '';
-                  }}
-                  onChange={handleAvatarFileSelected}
-                  className="sr-only"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <h1 className="font-display-bn text-2xl sm:text-3xl font-bold text-[#1A1A1A] leading-snug">
-                  {user.displayName}
-                </h1>
-                {displayContact && (
-                  <p className="font-numeral-bn text-base text-gray-600 mt-1 inline-flex items-center gap-1.5 break-all">
-                    {displayContact.includes('@') ? (
-                      <Mail className="w-4 h-4 text-[#1B4D24] shrink-0" />
-                    ) : (
-                      <Phone className="w-4 h-4 text-[#1B4D24] shrink-0" />
-                    )}
-                    <span>{displayContact}</span>
-                  </p>
-                )}
-                {(user.address || user.age) && (
-                  <div className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5 text-base text-gray-600">
-                    {user.age && (
-                      <span className="font-numeral-bn">বয়স: {toBengaliDigits(user.age)} বছর</span>
-                    )}
-                    {user.age && user.address && <span aria-hidden="true">·</span>}
-                    {user.address && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-4 h-4 text-[#1B4D24] shrink-0" />
-                        <span>{user.address}</span>
-                      </span>
-                    )}
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
+        {/* ── Left: profile card ── */}
+        <aside className={`${cardCls} p-4 sm:p-6 lg:sticky lg:top-24`}>
+          <div className="flex items-center gap-4 lg:flex-col lg:text-center">
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                disabled={uploadingPhoto || preparingPhoto}
+                onClick={() => setShowPhotoMenu(true)}
+                aria-label="প্রোফাইল পিক অপশন খুলুন"
+                className="relative block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1B4D24]/25 cursor-pointer group disabled:opacity-60"
+              >
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName}
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full object-cover bg-gray-100 group-hover:opacity-90 transition-opacity"
+                  />
+                ) : (
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-[#EAF2EB] text-[#1B4D24] flex items-center justify-center text-2xl lg:text-3xl font-bold group-hover:opacity-90 transition-opacity">
+                    {user.displayName.charAt(0)}
                   </div>
                 )}
-              </div>
+
+                <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 lg:w-8 lg:h-8 rounded-full bg-white shadow-md flex items-center justify-center text-[#1B4D24] group-hover:bg-gray-50">
+                  {uploadingPhoto || preparingPhoto ? (
+                    <Loader2 className="w-3.5 h-3.5 lg:w-4 lg:h-4 animate-spin" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+                  )}
+                </span>
+              </button>
+
+              <input
+                id={photoInputId}
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onClick={(e) => {
+                  e.currentTarget.value = '';
+                }}
+                onChange={handleAvatarFileSelected}
+                className="sr-only"
+              />
             </div>
 
-            {/* Action buttons: 3 equal tiles on mobile, a row on PC */}
-            <div className="w-full md:w-auto space-y-2.5">
-              {(user.role === 'admin' || user.role === 'moderator') && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'admin' })}
-                  className="w-full h-12 px-5 rounded-2xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-base font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <ShieldCheck className="w-5 h-5 shrink-0" />
-                  {user.role === 'admin' ? 'এডমিন প্যানেল' : 'মোডারেটর প্যানেল'}
-                </button>
+            <div className="min-w-0 flex-1 lg:w-full">
+              <h1 className="font-display-bn text-lg sm:text-xl font-bold text-[#1A1A1A] leading-snug truncate lg:whitespace-normal">
+                {user.displayName}
+              </h1>
+              {displayContact && (
+                <p className="font-numeral-bn text-sm text-gray-500 mt-0.5 flex items-center lg:justify-center gap-1.5 break-all">
+                  {displayContact.includes('@') ? (
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{displayContact}</span>
+                </p>
               )}
-              <div className="grid grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'pricing' })}
-                  className="min-h-16 md:min-h-0 md:h-12 px-2 md:px-4 rounded-2xl border-2 border-[#D4A017]/60 text-[#9A7209] hover:bg-[#FFFBEB] text-sm md:text-base font-bold flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <Crown className="w-5 h-5 text-[#D4A017] shrink-0" />
-                  <span>প্ল্যান আপগ্রেড</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'edit-profile' })}
-                  className="min-h-16 md:min-h-0 md:h-12 px-2 md:px-4 rounded-2xl border-2 border-[#1B4D24]/30 text-[#1B4D24] hover:bg-[#EEF6EF] text-sm md:text-base font-bold flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <Pencil className="w-5 h-5 shrink-0" />
-                  <span>প্রোফাইল এডিট</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="min-h-16 md:min-h-0 md:h-12 px-2 md:px-4 rounded-2xl border-2 border-gray-200 hover:bg-gray-50 text-sm md:text-base font-bold text-gray-700 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <LogOut className="w-5 h-5 shrink-0" />
-                  <span>লগআউট</span>
-                </button>
-              </div>
+              {(user.address || user.age) && (
+                <div className="mt-0.5 flex flex-wrap items-center lg:justify-center gap-x-2 gap-y-0.5 text-sm text-gray-500">
+                  {user.age && (
+                    <span className="font-numeral-bn">বয়স: {toBengaliDigits(user.age)} বছর</span>
+                  )}
+                  {user.age && user.address && <span aria-hidden="true">·</span>}
+                  {user.address && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      <span>{user.address}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Plan, status and quota as clear chips */}
-          <div className="mt-6 pt-5 border-t border-gray-100 flex flex-wrap items-center justify-center md:justify-start gap-2.5 text-sm sm:text-base font-semibold">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FFF8E6] text-[#7A5605]">
-              <Crown className="w-4 h-4 text-[#D4A017]" />
-              {PLAN_LABELS[user.subscriptionPlan] || user.subscriptionPlan}
+          {/* Plan + status chips */}
+          <div className="mt-4 flex flex-wrap items-center lg:justify-center gap-1.5 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF6DF] text-[#7A5605]">
+              <Crown className="w-3.5 h-3.5 text-[#D4A017]" />
+              {planLabel}
             </span>
             <span
-              className={`inline-flex items-center px-3.5 py-2 rounded-full ${
-                !isExpired && (paidActive || !isPaidTier) ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${
+                statusOk ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'
               }`}
             >
-              {isPaidTier ? (paidActive ? 'সক্রিয় সদস্যপদ (১ মাস)' : 'মেয়াদোত্তীর্ণ') : 'ফ্রি সদস্যপদ'}
+              <span className={`w-1.5 h-1.5 rounded-full ${statusOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
+              {statusLabel}
             </span>
-            {user.role !== 'admin' && (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F5F4F0] text-[#1A1A1A] tabular-nums">
-                <BookOpen className="w-4 h-4 text-[#1B4D24]" />
-                {paidActive
-                  ? `প্রিমিয়াম: ${toBengaliDigits(premiumUnlockedIds.length)}/${toBengaliDigits(premiumQuotaTotal)} টি (বাকি ${toBengaliDigits(remainingNewPremium)}) · ফ্রি: ${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))}/${toBengaliDigits(FREE_RECIPE_LIMIT)} টি`
-                  : `ফ্রি কোটা: ${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / ${toBengaliDigits(FREE_RECIPE_LIMIT)} টি (বাকি ${toBengaliDigits(freeRemainingCount)} টি)`}
-              </span>
+          </div>
+          {user.role !== 'admin' && (
+            <p className="mt-2 text-xs text-gray-500 leading-relaxed lg:text-center tabular-nums font-numeral-bn">
+              {paidActive
+                ? `প্রিমিয়াম: ${toBengaliDigits(premiumUnlockedIds.length)}/${toBengaliDigits(premiumQuotaTotal)} টি (বাকি ${toBengaliDigits(remainingNewPremium)}) · ফ্রি: ${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))}/${toBengaliDigits(FREE_RECIPE_LIMIT)} টি`
+                : `ফ্রি কোটা: ${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / ${toBengaliDigits(FREE_RECIPE_LIMIT)} টি (বাকি ${toBengaliDigits(freeRemainingCount)} টি)`}
+            </p>
+          )}
+
+          {/* Actions */}
+          <div className="mt-4 pt-4 border-t border-gray-100 space-y-2">
+            {(user.role === 'admin' || user.role === 'moderator') && (
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'admin' })}
+                className="w-full h-10 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                {user.role === 'admin' ? 'এডমিন প্যানেল' : 'মোডারেটর প্যানেল'}
+              </button>
             )}
+            <div className="grid grid-cols-3 lg:grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'pricing' })}
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-[#FFF6DF] text-[#7A5605] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Crown className="w-4 h-4 text-[#D4A017] shrink-0" />
+                <span>প্ল্যান আপগ্রেড</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'edit-profile' })}
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-[#EEF5EF] text-[#1B4D24] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Pencil className="w-4 h-4 shrink-0" />
+                <span>প্রোফাইল এডিট</span>
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FAFAF8] hover:bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>লগআউট</span>
+              </button>
+            </div>
           </div>
 
           {photoMsg && (
-            <div className="mt-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-base font-semibold text-[#1B4D24]">
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-sm font-semibold text-[#1B4D24]">
               {photoMsg}
             </div>
           )}
           {photoErr && (
-            <div className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-200 text-base font-semibold text-red-700">
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-red-50 text-sm font-semibold text-red-700">
               {photoErr}
             </div>
           )}
-        </div>
-      </div>
+        </aside>
 
-      {/* Subscription Summary, Remaining Days, Quota, Upgrade & Orders History */}
-      <div className="bg-white rounded-3xl border border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] p-5 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display-bn text-xl sm:text-2xl font-bold text-[#1A1A1A]">
-              সাবস্ক্রিপশন লেনদেন ও যাচাই স্ট্যাটাস
-            </h2>
-            <p className="text-sm text-gray-500 mt-0.5">
-              বর্তমান প্ল্যান: <span className="font-bold text-[#1B4D24]">{PLAN_LABELS[user.subscriptionPlan] || user.subscriptionPlan}</span>
-              {isPaidTier && expiresDateLabel ? ` · মেয়াদ শেষ: ${expiresDateLabel}` : ''}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate({ page: 'pricing' })}
-            className="w-full sm:w-auto h-12 inline-flex items-center justify-center gap-2 px-5 rounded-2xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-base font-bold whitespace-nowrap cursor-pointer transition-colors"
-          >
-            <Crown className="w-5 h-5 text-[#F4C430]" />
-            {paidActive ? 'প্ল্যান আপগ্রেড / কোটা বাড়ান' : 'প্রো প্ল্যান কিনুন / রিনিউ'}
-          </button>
-        </div>
-
-        {/* Subscription Duration & Separate Free/Premium Recipe Quota Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="p-4 rounded-2xl bg-[#FAFAF8] border border-gray-100">
-            <p className="text-sm text-gray-500 font-medium">সাবস্ক্রিপশনের মেয়াদ</p>
-            <p className="mt-1.5 text-2xl font-bold text-[#1A1A1A] tabular-nums">
-              {user.role === 'admin'
-                ? 'সীমাহীন (এডমিন)'
-                : !isPaidTier
-                  ? 'ফ্রি অ্যাকাউন্ট'
-                  : isExpired
-                    ? 'মেয়াদ শেষ'
-                    : isExpiringSoon && hoursLeft !== null
-                      ? `বাকি ${toBengaliDigits(hoursLeft)} ঘণ্টা`
-                      : `বাকি ${toBengaliDigits(daysLeft ?? 30)} দিন`}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[#FAFAF8] border border-gray-100">
-            <p className="text-sm text-gray-500 font-medium">ফ্রি রেসিপি কোটা</p>
-            <p className="mt-1.5 text-2xl font-bold text-[#1B4D24] tabular-nums">
-              {user.role === 'admin'
-                ? 'সীমাহীন'
-                : `${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / ${toBengaliDigits(FREE_RECIPE_LIMIT)} টি`}
-            </p>
-            {user.role !== 'admin' && (
-              <p className="text-sm text-gray-500 mt-0.5 tabular-nums">
-                সর্বোচ্চ {toBengaliDigits(FREE_RECIPE_LIMIT)}টি ফ্রি রেসিপি (বাকি {toBengaliDigits(freeRemainingCount)} টি)
-              </p>
-            )}
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[#FAFAF8] border border-gray-100">
-            <p className="text-sm text-gray-500 font-medium">প্রিমিয়াম রেসিপি কোটা</p>
-            <p className="mt-1.5 text-2xl font-bold text-[#B92B27] tabular-nums">
-              {user.role === 'admin'
-                ? 'সীমাহীন'
-                : `${toBengaliDigits(premiumUnlockedIds.length)} / ${toBengaliDigits(premiumQuotaTotal)} টি`}
-            </p>
-            {user.role !== 'admin' && (
-              <p className="text-sm text-gray-500 mt-0.5 tabular-nums">
-                {paidActive
-                  ? `নতুন আনলক বাকি: ${toBengaliDigits(remainingNewPremium)} টি`
-                  : 'আগে দেখাগুলো চিরস্থায়ী আনলকড'}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {user.role !== 'admin' && (
-          <div className="space-y-1.5">
-            {paidActive ? (
-              <>
-                <div className="h-2.5 w-full rounded-full bg-gray-100 overflow-hidden">
-                  <div
-                    className="h-full bg-[#C69214] rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round((premiumUnlockedIds.length / Math.max(1, premiumQuotaTotal)) * 100)
-                      )}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-sm text-gray-500 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    প্রিমিয়াম কোটা ব্যবহৃত ({toBengaliDigits(premiumUnlockedIds.length)}/
-                    {toBengaliDigits(premiumQuotaTotal)}) · নতুন বাকি {toBengaliDigits(remainingNewPremium)} টি
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ page: 'pricing' })}
-                    className="font-bold text-[#B92B27] hover:underline cursor-pointer"
-                  >
-                    একাধিকবার আপগ্রেড করে কোটা বাড়ান →
-                  </button>
+        {/* ── Right: subscription + recipes ── */}
+        <div className="space-y-4 md:space-y-6 min-w-0">
+          {/* Subscription Summary, Remaining Days, Quota, Upgrade & Orders History */}
+          <div className={`${cardCls} p-4 sm:p-6 space-y-4 sm:space-y-5`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+                  সাবস্ক্রিপশন লেনদেন ও যাচাই স্ট্যাটাস
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                  বর্তমান প্ল্যান: <span className="font-bold text-[#1B4D24]">{planLabel}</span>
+                  {isPaidTier && expiresDateLabel ? ` · মেয়াদ শেষ: ${expiresDateLabel}` : ''}
                 </p>
-              </>
-            ) : (
-              <>
-                <div className="h-2.5 w-full rounded-full bg-gray-100 overflow-hidden">
-                  <div
-                    className="h-full bg-[#1B4D24] rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round((Math.min(freeUsedCount, FREE_RECIPE_LIMIT) / FREE_RECIPE_LIMIT) * 100)
-                      )}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-sm text-gray-500 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    ফ্রি রেসিপি ব্যবহৃত ({toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))}/
-                    {toBengaliDigits(FREE_RECIPE_LIMIT)}) · বাকি {toBengaliDigits(freeRemainingCount)} টি
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ page: 'pricing' })}
-                    className="font-bold text-[#B92B27] hover:underline cursor-pointer"
-                  >
-                    প্রো প্ল্যান কিনে আনলক করুন →
-                  </button>
-                </p>
-              </>
-            )}
-          </div>
-        )}
+              </div>
 
-        {/* Orders List */}
-        <div className="pt-5 border-t border-gray-100">
-          <p className="text-lg font-bold text-[#1A1A1A] mb-3">লেনদেনের ইতিহাস</p>
-          {orders.length === 0 ? (
-            <p className="text-base text-gray-500 py-2">
-              এখনো কোনো পেমেন্ট লেনদেন জমা দেওয়া হয়নি। প্রিমিয়াম রেসিপি ও বেশি কোটা পেতে স্ট্যান্ডার্ড বা প্রো প্ল্যানে আপগ্রেড করুন।
-            </p>
-          ) : (
-            <div className="divide-y divide-gray-100 text-base">
-              {orders.map((ord) => (
-                <div key={ord.id} className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-semibold text-[#1A1A1A]">
-                      {ord.planName === 'Basic' ? 'বেসিক' : ord.planName} প্ল্যান
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      মাধ্যম: {ord.paymentMethod} · প্রেরক: {ord.senderNumber || '-'} · TxID: {ord.transactionId || '-'}
-                    </p>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    <p className="font-bold text-[#1B4D24]">{toBengaliDigits(ord.amount)} টাকা</p>
-                    <p
-                      className={`text-sm font-semibold ${
-                        ord.status === 'active'
-                          ? 'text-emerald-700'
-                          : ord.status === 'pending'
-                            ? 'text-[#B8860B]'
-                            : 'text-red-600'
-                      }`}
-                    >
-                      {STATUS_LABELS[ord.status] || ord.status}
-                    </p>
-                  </div>
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'pricing' })}
+                className="w-full sm:w-auto h-10 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Crown className="w-4 h-4 text-[#F4C430]" />
+                {paidActive ? 'প্ল্যান আপগ্রেড / কোটা বাড়ান' : 'প্রো প্ল্যান কিনুন / রিনিউ'}
+              </button>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* Tabbed Free Recipes, Permanently Unlocked Premium Recipes & Favorite Recipes */}
-      <div
-        className={`bg-white rounded-3xl border shadow-[0_8px_30px_rgba(0,0,0,0.04)] p-5 sm:p-8 transition-colors ${
-          activeRecipeTab === 'premium'
-            ? 'border-[#C69214]/40'
-            : activeRecipeTab === 'favorites'
-              ? 'border-[#B92B27]/30'
-              : 'border-[#1B4D24]/25'
-        }`}
-      >
-        <div className="mb-3.5 text-center">
-          <h2 className="font-display-bn text-xl sm:text-2xl font-bold text-[#1A1A1A]">
-            আপনার দেখা রেসিপি গুলো
-          </h2>
-        </div>
+            {/* Subscription Duration & Separate Free/Premium Recipe Quota Overview */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+                <p className="text-[11px] sm:text-xs text-gray-500 font-medium">সাবস্ক্রিপশনের মেয়াদ</p>
+                <p className="mt-1 text-sm sm:text-lg font-bold text-[#1A1A1A] tabular-nums leading-snug">
+                  {user.role === 'admin'
+                    ? 'সীমাহীন (এডমিন)'
+                    : !isPaidTier
+                      ? 'ফ্রি অ্যাকাউন্ট'
+                      : isExpired
+                        ? 'মেয়াদ শেষ'
+                        : isExpiringSoon && hoursLeft !== null
+                          ? `বাকি ${toBengaliDigits(hoursLeft)} ঘণ্টা`
+                          : `বাকি ${toBengaliDigits(daysLeft ?? 30)} দিন`}
+                </p>
+              </div>
 
-        <div className="flex flex-nowrap items-stretch w-full gap-1.5 p-1.5 rounded-2xl bg-[#F5F4F0] border border-gray-200/70 mb-5">
-          <button
-            type="button"
-            onClick={() => setActiveRecipeTab('free')}
-            className={`flex-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 h-11 sm:h-12 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeRecipeTab === 'free'
-                ? 'bg-[#1B4D24] text-white shadow-sm'
-                : 'bg-white/80 text-gray-700 hover:bg-white'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>ফ্রি রেসিপি ({toBengaliDigits(freeRecipeItems.length)})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveRecipeTab('premium')}
-            className={`flex-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 h-11 sm:h-12 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeRecipeTab === 'premium'
-                ? 'bg-[#C69214] text-white shadow-sm'
-                : 'bg-amber-50/90 text-[#9A6E04] hover:bg-amber-100/70'
-            }`}
-          >
-            <Crown className="w-3.5 h-3.5 shrink-0" />
-            <span>প্রিমিয়াম রেসিপি ({toBengaliDigits(premiumRecipeItems.length)})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveRecipeTab('favorites')}
-            className={`hidden md:inline-flex flex-auto items-center justify-center gap-1.5 px-4 h-12 rounded-xl text-base font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeRecipeTab === 'favorites'
-                ? 'bg-[#B92B27] text-white shadow-sm'
-                : 'bg-white/80 text-gray-700 hover:bg-white'
-            }`}
-          >
-            <Heart className="w-3.5 h-3.5 shrink-0" />
-            <span>প্রিয় রেসিপি ({toBengaliDigits(favoriteRecipes.length)})</span>
-          </button>
-        </div>
-
-        {activeRecipeTab === 'free' ? (
-          <div className="space-y-3.5">
-            {user.role !== 'admin' && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-[#EEF6EF] border border-[#1B4D24]/20 text-sm text-[#1B4D24]">
-                <span className="font-medium leading-relaxed">
-                  ফ্রি কোটা ব্যবহৃত: {toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / {toBengaliDigits(FREE_RECIPE_LIMIT)} টি (সব প্ল্যানে সর্বোচ্চ ১০টি ফ্রি রেসিপি; প্ল্যান আপগ্রেডে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে)
-                </span>
-                {freeRemainingCount === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ page: 'pricing' })}
-                    className="font-bold text-[#B92B27] hover:underline cursor-pointer"
-                  >
-                    {paidActive ? 'প্রিমিয়াম কোটা বাড়ান →' : 'প্রো প্ল্যান কিনুন →'}
-                  </button>
+              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+                <p className="text-[11px] sm:text-xs text-gray-500 font-medium">ফ্রি রেসিপি কোটা</p>
+                <p className="mt-1 text-sm sm:text-lg font-bold text-[#1B4D24] tabular-nums leading-snug">
+                  {user.role === 'admin'
+                    ? 'সীমাহীন'
+                    : `${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / ${toBengaliDigits(FREE_RECIPE_LIMIT)} টি`}
+                </p>
+                {user.role !== 'admin' && (
+                  <p className="hidden sm:block text-xs text-gray-500 mt-0.5 tabular-nums">
+                    সর্বোচ্চ {toBengaliDigits(FREE_RECIPE_LIMIT)}টি ফ্রি রেসিপি (বাকি {toBengaliDigits(freeRemainingCount)} টি)
+                  </p>
                 )}
               </div>
+
+              <div className="p-3 sm:p-4 rounded-xl bg-[#FAFAF8]">
+                <p className="text-[11px] sm:text-xs text-gray-500 font-medium">প্রিমিয়াম রেসিপি কোটা</p>
+                <p className="mt-1 text-sm sm:text-lg font-bold text-[#B92B27] tabular-nums leading-snug">
+                  {user.role === 'admin'
+                    ? 'সীমাহীন'
+                    : `${toBengaliDigits(premiumUnlockedIds.length)} / ${toBengaliDigits(premiumQuotaTotal)} টি`}
+                </p>
+                {user.role !== 'admin' && (
+                  <p className="hidden sm:block text-xs text-gray-500 mt-0.5 tabular-nums">
+                    {paidActive
+                      ? `নতুন আনলক বাকি: ${toBengaliDigits(remainingNewPremium)} টি`
+                      : 'আগে দেখাগুলো চিরস্থায়ী আনলকড'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {user.role !== 'admin' && (
+              <div className="space-y-1.5">
+                <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${paidActive ? 'bg-[#C69214]' : 'bg-[#1B4D24]'}`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        paidActive
+                          ? Math.round((premiumUnlockedIds.length / Math.max(1, premiumQuotaTotal)) * 100)
+                          : Math.round((Math.min(freeUsedCount, FREE_RECIPE_LIMIT) / FREE_RECIPE_LIMIT) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-xs sm:text-sm text-gray-500 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  {paidActive ? (
+                    <span>
+                      প্রিমিয়াম কোটা ব্যবহৃত ({toBengaliDigits(premiumUnlockedIds.length)}/
+                      {toBengaliDigits(premiumQuotaTotal)}) · নতুন বাকি {toBengaliDigits(remainingNewPremium)} টি
+                    </span>
+                  ) : (
+                    <span>
+                      ফ্রি রেসিপি ব্যবহৃত ({toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))}/
+                      {toBengaliDigits(FREE_RECIPE_LIMIT)}) · বাকি {toBengaliDigits(freeRemainingCount)} টি
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ page: 'pricing' })}
+                    className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                  >
+                    {paidActive ? 'একাধিকবার আপগ্রেড করে কোটা বাড়ান →' : 'প্রো প্ল্যান কিনে আনলক করুন →'}
+                  </button>
+                </p>
+              </div>
             )}
 
-            {freeRecipeItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#1B4D24]/25 bg-[#F7FAF7] px-4 py-6 text-center">
-                <p className="text-base text-[#3A4D3D]">
-                  আপনি এখনো কোনো ফ্রি রেসিপি ওপেন করেননি। যেকোনো ফ্রি রেসিপি দেখলে তা এখানে সংরক্ষিত হবে।
+            {/* Orders List */}
+            <div className="pt-4 border-t border-gray-100">
+              <p className="text-sm sm:text-base font-bold text-[#1A1A1A] mb-2">লেনদেনের ইতিহাস</p>
+              {orders.length === 0 ? (
+                <p className="text-xs sm:text-sm text-gray-500 py-1 leading-relaxed">
+                  এখনো কোনো পেমেন্ট লেনদেন জমা দেওয়া হয়নি। প্রিমিয়াম রেসিপি ও বেশি কোটা পেতে স্ট্যান্ডার্ড বা প্রো প্ল্যানে আপগ্রেড করুন।
+                </p>
+              ) : (
+                <div className="divide-y divide-gray-100 text-sm">
+                  {orders.map((ord) => (
+                    <div key={ord.id} className="py-3 flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#1A1A1A]">
+                          {ord.planName === 'Basic' ? 'বেসিক' : ord.planName} প্ল্যান
+                        </p>
+                        <p className="text-xs text-gray-500 break-all">
+                          মাধ্যম: {ord.paymentMethod} · প্রেরক: {ord.senderNumber || '-'} · TxID: {ord.transactionId || '-'}
+                        </p>
+                      </div>
+                      <div className="text-right tabular-nums shrink-0">
+                        <p className="font-bold text-[#1B4D24]">{toBengaliDigits(ord.amount)} টাকা</p>
+                        <p
+                          className={`text-xs font-semibold ${
+                            ord.status === 'active'
+                              ? 'text-emerald-700'
+                              : ord.status === 'pending'
+                                ? 'text-[#B8860B]'
+                                : 'text-red-600'
+                          }`}
+                        >
+                          {STATUS_LABELS[ord.status] || ord.status}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tabbed Free Recipes, Permanently Unlocked Premium Recipes & Favorite Recipes */}
+          <div className={`${cardCls} p-4 sm:p-6`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <h2 className="font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
+                আপনার দেখা রেসিপি গুলো
+              </h2>
+
+              <div className="flex flex-nowrap items-stretch gap-1 p-1 rounded-xl bg-[#F3F3EF]">
+                <button
+                  type="button"
+                  onClick={() => setActiveRecipeTab('free')}
+                  className={tabBtnCls(activeRecipeTab === 'free', 'text-[#1B4D24]')}
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>ফ্রি রেসিপি ({toBengaliDigits(freeRecipeItems.length)})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveRecipeTab('premium')}
+                  className={tabBtnCls(activeRecipeTab === 'premium', 'text-[#9A6E04]')}
+                >
+                  <Crown className="w-3.5 h-3.5 shrink-0" />
+                  <span>প্রিমিয়াম রেসিপি ({toBengaliDigits(premiumRecipeItems.length)})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveRecipeTab('favorites')}
+                  className={`hidden md:inline-flex ${tabBtnCls(activeRecipeTab === 'favorites', 'text-[#B92B27]')}`}
+                >
+                  <Heart className="w-3.5 h-3.5 shrink-0" />
+                  <span>প্রিয় রেসিপি ({toBengaliDigits(favoriteRecipes.length)})</span>
+                </button>
+              </div>
+            </div>
+
+            {activeRecipeTab === 'free' ? (
+              <div className="space-y-3">
+                {user.role !== 'admin' && (
+                  <div className={noteCls}>
+                    <span className="leading-relaxed">
+                      ফ্রি কোটা ব্যবহৃত: {toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / {toBengaliDigits(FREE_RECIPE_LIMIT)} টি (সব প্ল্যানে সর্বোচ্চ ১০টি ফ্রি রেসিপি; প্ল্যান আপগ্রেডে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে)
+                    </span>
+                    {freeRemainingCount === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate({ page: 'pricing' })}
+                        className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                      >
+                        {paidActive ? 'প্রিমিয়াম কোটা বাড়ান →' : 'প্রো প্ল্যান কিনুন →'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {freeRecipeItems.length === 0 ? (
+                  <div className={emptyCls}>
+                    <p className="text-sm text-gray-500">
+                      আপনি এখনো কোনো ফ্রি রেসিপি ওপেন করেননি। যেকোনো ফ্রি রেসিপি দেখলে তা এখানে সংরক্ষিত হবে।
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {freeRecipeItems.map(({ recipe, viewedAt }, idx) => (
+                      <div
+                        key={recipe.id}
+                        onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
+                        className={recipeRowCls}
+                      >
+                        <div className="relative shrink-0">
+                          <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
+                          <span className={`${numBadgeCls} bg-[#1B4D24]`}>{toBengaliDigits(idx + 1)}</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm sm:text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] text-[11px] font-bold">
+                              ফ্রি রেসিপি
+                            </span>
+                            <span className="text-xs text-gray-500">{recipe.cookTime}</span>
+                          </div>
+                          <p className="font-numeral-bn text-xs text-gray-500 mt-1">
+                            {viewedAt ? `দেখা হয়েছে: ${formatTimestampBn(viewedAt)}` : 'আনলক করা ফ্রি রেসিপি'}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : activeRecipeTab === 'premium' ? (
+              <div className="space-y-3">
+                <div className={noteCls}>
+                  <span className="leading-relaxed">
+                    যে প্রিমিয়াম রেসিপি একবার আনলক করবেন, ১ মাসের প্ল্যান শেষ হওয়ার পরও সেটি আপনার জন্য সবসময় আনলক থাকবে।
+                  </span>
+                  {user.role !== 'admin' && (
+                    <span className="font-numeral-bn font-bold tabular-nums text-[#9A6E04]">
+                      আনলকড: {toBengaliDigits(premiumUnlockedIds.length)} / {toBengaliDigits(premiumQuotaTotal)} টি
+                    </span>
+                  )}
+                </div>
+
+                {premiumRecipeItems.length === 0 ? (
+                  <div className={`${emptyCls} space-y-3`}>
+                    <p className="text-sm text-gray-500">
+                      আপনি এখনো কোনো প্রিমিয়াম রেসিপি আনলক করেননি। প্রো বা স্ট্যান্ডার্ড প্ল্যান নিয়ে প্রিমিয়াম রেসিপি দেখলে তা এখানে চিরস্থায়ীভাবে সংরক্ষিত থাকবে।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate({ page: 'pricing' })}
+                      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#C69214] hover:bg-[#AE7F0E] text-white text-sm font-bold cursor-pointer"
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      প্রো প্ল্যান দেখুন
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {premiumRecipeItems.map(({ recipe, viewedAt }, idx) => {
+                      const seenDateLabel = viewedAt ? formatDayMonthBn(viewedAt) : null;
+                      return (
+                        <div
+                          key={recipe.id}
+                          onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
+                          className={recipeRowCls}
+                        >
+                          <div className="relative shrink-0">
+                            <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
+                            <span className={`${numBadgeCls} bg-[#C69214]`}>{toBengaliDigits(idx + 1)}</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm sm:text-base font-bold text-[#1A1A1A] truncate leading-snug">
+                              {recipe.title}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C69214]/15 text-[#9A6E04] text-[11px] font-bold shrink-0">
+                                <Crown className="w-3 h-3 shrink-0" />
+                                প্রিমিয়াম
+                              </span>
+                              {recipe.cookTime && (
+                                <span className="inline-flex items-center gap-1 font-numeral-bn text-xs text-gray-500">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>{recipe.cookTime}</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                              <span className="inline-flex items-center gap-1 text-emerald-700 text-[11px] font-bold shrink-0">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                চিরস্থায়ী আনলকড
+                              </span>
+                              {seenDateLabel && (
+                                <span className="inline-flex items-center gap-1 font-numeral-bn text-xs text-gray-500 whitespace-nowrap">
+                                  <Eye className="w-3 h-3 shrink-0" />
+                                  <span>{seenDateLabel}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : favoriteRecipes.length === 0 ? (
+              <div className={emptyCls}>
+                <p className="text-sm text-gray-500">
+                  এখনো কোনো রেসিপি প্রিয় তালিকায় যোগ করা হয়নি। রেসিপির ছবির ওপর লাভ চিহ্নে ক্লিক করে সংরক্ষণ করুন।
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {freeRecipeItems.map(({ recipe, viewedAt }, idx) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {favoriteRecipes.map((recipe, idx) => (
                   <div
                     key={recipe.id}
                     onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
-                    className="flex items-center gap-3.5 p-3 rounded-2xl border border-[#1B4D24]/18 bg-[#F8FBF8] hover:border-[#1B4D24]/45 hover:bg-[#F0F7F1] cursor-pointer transition-all duration-150 active:scale-[0.985]"
+                    className={recipeRowCls}
                   >
                     <div className="relative shrink-0">
-                      <img
-                        src={recipe.imageUrl}
-                        alt={recipe.title}
-                        referrerPolicy="no-referrer"
-                        className="w-20 h-20 rounded-xl object-cover border border-[#1B4D24]/15"
-                      />
-                      <span className="font-numeral-bn tabular-nums absolute -top-1.5 -left-1.5 min-w-[26px] h-[26px] px-1 rounded-full bg-[#1B4D24] text-white text-sm font-bold flex items-center justify-center shadow-xs ring-2 ring-white">
-                        {toBengaliDigits(idx + 1)}
-                      </span>
+                      <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
+                      <span className={`${numBadgeCls} bg-[#B92B27]`}>{toBengaliDigits(idx + 1)}</span>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] text-xs font-bold">
-                          ফ্রি রেসিপি
-                        </span>
-                        <span className="text-sm text-gray-500">{recipe.cookTime}</span>
-                      </div>
-                      <p className="font-numeral-bn text-sm text-[#1B4D24] font-medium mt-1">
-                        {viewedAt ? `দেখা হয়েছে: ${formatTimestampBn(viewedAt)}` : 'আনলক করা ফ্রি রেসিপি'}
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {recipe.cookTime} · {recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
                       </p>
                     </div>
                   </div>
@@ -844,124 +914,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             )}
           </div>
-        ) : activeRecipeTab === 'premium' ? (
-          <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-[#FFF8E6] border border-[#C69214]/30 text-sm text-[#7A5605]">
-              <span className="font-medium leading-relaxed">
-                যে প্রিমিয়াম রেসিপি একবার আনলক করবেন, ১ মাসের প্ল্যান শেষ হওয়ার পরও সেটি আপনার জন্য সবসময় আনলক থাকবে।
-              </span>
-              {user.role !== 'admin' && (
-                <span className="font-numeral-bn font-bold tabular-nums text-[#9A6E04]">
-                  আনলকড: {toBengaliDigits(premiumUnlockedIds.length)} / {toBengaliDigits(premiumQuotaTotal)} টি
-                </span>
-              )}
-            </div>
-
-            {premiumRecipeItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#C69214]/35 bg-[#FFFDF5] px-4 py-6 text-center space-y-3">
-                <p className="text-base text-[#6B5319]">
-                  আপনি এখনো কোনো প্রিমিয়াম রেসিপি আনলক করেননি। প্রো বা স্ট্যান্ডার্ড প্ল্যান নিয়ে প্রিমিয়াম রেসিপি দেখলে তা এখানে চিরস্থায়ীভাবে সংরক্ষিত থাকবে।
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'pricing' })}
-                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-[#C69214] hover:bg-[#AE7F0E] text-white text-sm font-bold cursor-pointer"
-                >
-                  <Crown className="w-3.5 h-3.5" />
-                  প্রো প্ল্যান দেখুন
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {premiumRecipeItems.map(({ recipe, viewedAt }, idx) => {
-                  const seenDateLabel = viewedAt ? formatDayMonthBn(viewedAt) : null;
-                  return (
-                    <div
-                      key={recipe.id}
-                      onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
-                      className="flex items-center gap-3 p-3 rounded-2xl border border-[#C69214]/35 bg-gradient-to-br from-[#FFFDF7] to-[#FFF8E6] hover:border-[#C69214]/75 hover:shadow-xs cursor-pointer transition-all duration-150 active:scale-[0.985]"
-                    >
-                      <div className="relative shrink-0">
-                        <img
-                          src={recipe.imageUrl}
-                          alt={recipe.title}
-                          referrerPolicy="no-referrer"
-                          className="w-20 h-20 rounded-xl object-cover ring-1 ring-[#C69214]/30"
-                        />
-                        <span className="font-numeral-bn tabular-nums absolute -top-1.5 -left-1.5 min-w-[26px] h-[26px] px-1 rounded-full bg-[#C69214] text-white text-sm font-bold flex items-center justify-center shadow-xs ring-2 ring-white">
-                          {toBengaliDigits(idx + 1)}
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-base font-bold text-[#1A1A1A] truncate leading-snug">
-                          {recipe.title}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#C69214]/15 text-[#9A6E04] text-xs font-bold shrink-0">
-                            <Crown className="w-3 h-3 shrink-0" />
-                            প্রিমিয়াম
-                          </span>
-                          {recipe.cookTime && (
-                            <span className="inline-flex items-center gap-1 font-numeral-bn text-sm font-medium text-[#6B5319]">
-                              <Clock className="w-3.5 h-3.5 text-[#B8860B] shrink-0" />
-                              <span>{recipe.cookTime}</span>
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 pt-1.5 border-t border-[#C69214]/15">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#1B4D24] text-xs font-bold shrink-0">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            চিরস্থায়ী আনলকড
-                          </span>
-                          {seenDateLabel && (
-                            <span className="inline-flex items-center gap-1 font-numeral-bn text-sm font-medium text-[#7A5A12] whitespace-nowrap">
-                              <Eye className="w-3.5 h-3.5 text-[#B8860B] shrink-0" />
-                              <span>{seenDateLabel}</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : favoriteRecipes.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#B92B27]/25 bg-[#FDF7F6] px-4 py-6 text-center">
-            <p className="text-base text-gray-600">
-              এখনো কোনো রেসিপি প্রিয় তালিকায় যোগ করা হয়নি। রেসিপির ছবির ওপর লাভ চিহ্নে ক্লিক করে সংরক্ষণ করুন।
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {favoriteRecipes.map((recipe, idx) => (
-              <div
-                key={recipe.id}
-                onClick={() => onNavigate({ page: 'recipe-detail', id: recipe.id })}
-                className="flex items-center gap-3.5 p-3 rounded-2xl border border-[#B92B27]/18 bg-[#FDF8F7] hover:border-[#B92B27]/45 cursor-pointer transition-all duration-150 active:scale-[0.985]"
-              >
-                <div className="relative shrink-0">
-                  <img
-                    src={recipe.imageUrl}
-                    alt={recipe.title}
-                    referrerPolicy="no-referrer"
-                    className="w-20 h-20 rounded-xl object-cover border border-[#B92B27]/15"
-                  />
-                  <span className="font-numeral-bn tabular-nums absolute -top-1.5 -left-1.5 min-w-[26px] h-[26px] px-1 rounded-full bg-[#B92B27] text-white text-sm font-bold flex items-center justify-center shadow-xs ring-2 ring-white">
-                    {toBengaliDigits(idx + 1)}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
-                  <p className="text-sm text-gray-500 mt-0.5">
-                    {recipe.cookTime} · {recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Portaled Modals: Always centered on the exact visible mobile/desktop screen */}
