@@ -10,9 +10,9 @@ import {
 import { SEED_RECIPES } from '../data/seedData';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   CheckSquare,
-  CircleCheck,
   ChefHat,
   ChevronLeft,
   ChevronRight,
@@ -1491,31 +1491,50 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                       {toBengaliDigits(content.ingredients.length)}টি
                     </span>
                   </h2>
-                  <ul className="grid grid-cols-2 gap-x-10 gap-y-0.5 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-6 py-4">
+                  <ul className="grid grid-cols-2 gap-x-10 rounded-2xl border border-[#E6EEE7] bg-white px-6 py-1.5">
                     {content.ingredients.map((item, idx) => {
                       const checked = Boolean(checkedIngredients[idx]);
+                      const total = content.ingredients.length;
+                      const inLastRow = idx >= total - (total % 2 === 0 ? 2 : 1);
+                      const sepAt = item.search(/\s[—–-]\s/);
+                      const name = sepAt > 0 ? item.slice(0, sepAt).trim() : item;
+                      const qty = sepAt > 0 ? item.slice(sepAt).replace(/^\s[—–-]\s/, '').trim() : '';
                       return (
-                        <li key={idx}>
+                        <li key={idx} className={inLastRow ? '' : 'border-b border-dashed border-[#E3ECE5]'}>
                           <button
                             type="button"
                             onClick={() =>
                               setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
                             }
                             title={checked ? 'আবার না-নেওয়া হিসেবে দেখান' : 'নেওয়া হয়েছে হিসেবে দাগ দিন'}
-                            className="w-full flex items-start gap-3 text-left py-2.5 cursor-pointer group"
+                            className="w-full flex items-center gap-3 text-left py-3 cursor-pointer group"
                           >
-                            <CircleCheck
-                              className={`w-[22px] h-[22px] shrink-0 mt-0.5 transition-colors ${
-                                checked ? 'text-[#A7B8AA]' : 'text-white fill-[#1E8A3A]'
-                              }`}
-                            />
                             <span
-                              className={`font-recipe-diary text-[calc(17px*var(--rf-scale,1))] leading-snug ${
-                                checked ? 'line-through text-[#8A948C]' : 'text-[#222] group-hover:text-[#1E7B34]'
+                              aria-hidden="true"
+                              className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center border-[1.5px] transition-colors ${
+                                checked
+                                  ? 'bg-[#1E7B34] border-[#1E7B34] text-white'
+                                  : 'border-[#B9D3BF] text-transparent group-hover:border-[#1E7B34]'
                               }`}
                             >
-                              {item}
+                              <Check className="w-3 h-3" strokeWidth={3} />
                             </span>
+                            <span
+                              className={`flex-1 min-w-0 font-recipe-diary text-[calc(17px*var(--rf-scale,1))] leading-snug ${
+                                checked ? 'line-through text-[#9AA39C]' : 'text-[#222] group-hover:text-[#1E7B34]'
+                              }`}
+                            >
+                              {name}
+                            </span>
+                            {qty && (
+                              <span
+                                className={`shrink-0 max-w-[45%] text-right font-recipe-diary text-[calc(15px*var(--rf-scale,1))] leading-snug ${
+                                  checked ? 'line-through text-[#B3BAB4]' : 'text-[#6B7A6E]'
+                                }`}
+                              >
+                                {qty}
+                              </span>
+                            )}
                           </button>
                         </li>
                       );
@@ -1587,11 +1606,6 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             {stepNo}
                           </span>
                           <div className="min-w-0">
-                            {stepTitle && (
-                              <p className="text-[13px] font-semibold text-[#1E7B34] tabular-nums">
-                                ধাপ {stepNo} / {toBengaliDigits(content.steps.length)}
-                              </p>
-                            )}
                             <h3 className="font-recipe-diary-heading text-[calc(22px*var(--rf-scale,1))] font-bold text-[#161616] leading-snug">
                               {stepTitle || `ধাপ ${stepNo}`}
                             </h3>
