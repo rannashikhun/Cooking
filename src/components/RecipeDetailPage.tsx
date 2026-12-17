@@ -11,7 +11,9 @@ import { SEED_RECIPES } from '../data/seedData';
 import {
   ArrowLeft,
   CheckCircle2,
+  CalendarDays,
   CheckSquare,
+  CircleCheck,
   ChefHat,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +21,8 @@ import {
   CornerDownRight,
   Crown,
   Heart,
+  House,
+  List,
   MessageSquare,
   Reply,
   Send,
@@ -27,6 +31,7 @@ import {
   Star,
   Trash2,
   Users,
+  Utensils,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -101,6 +106,30 @@ function formatBengaliCommentDate(ts: unknown): string {
   } catch {
     return 'সাম্প্রতিক';
   }
+}
+
+/** Long Bengali date for the desktop meta row; null when the recipe has no real date. */
+function formatBengaliPublishDate(ts: unknown): string | null {
+  try {
+    let date: Date | null = null;
+    if (ts instanceof Timestamp) {
+      date = ts.toDate();
+    } else if (ts && typeof (ts as { toDate?: () => Date }).toDate === 'function') {
+      date = (ts as { toDate: () => Date }).toDate();
+    }
+    if (!date || Number.isNaN(date.getTime())) return null;
+    return date.toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch {
+    return null;
+  }
+}
+
+/** Short label for a step in the desktop table of contents: the opening words of the step text. */
+function getStepShortTitle(step: string, maxWords = 5): string {
+  const firstClause = step.split(/[।\n|,]/)[0].trim();
+  const words = firstClause.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return firstClause;
+  return `${words.slice(0, maxWords).join(' ')}…`;
 }
 
 export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
@@ -623,6 +652,50 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [lightboxImage, stepImageGallery]);
 
+  // ===== Desktop (lg+) table of contents =====
+  const [activeSection, setActiveSection] = useState<string>('rd-ingredients');
+
+  const tocItems = useMemo(() => {
+    if (!content) return [] as { id: string; label: string }[];
+    const items: { id: string; label: string }[] = [{ id: 'rd-ingredients', label: 'উপকরণ' }];
+    content.steps.forEach((step, idx) => {
+      items.push({
+        id: `rd-step-${idx}`,
+        label: `ধাপ ${toBengaliDigits(idx + 1)}: ${getStepShortTitle(step)}`,
+      });
+    });
+    if (content.chefTip) items.push({ id: 'rd-tip', label: 'শেফের বিশেষ টিপস' });
+    items.push({ id: 'rd-comments', label: 'মন্তব্য ও মতামত' });
+    return items;
+  }, [content]);
+
+  useEffect(() => {
+    if (!tocItems.length || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting && (e.target as HTMLElement).offsetParent !== null)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveSection(visible[0].target.id);
+      },
+      { rootMargin: '-120px 0px -55% 0px', threshold: 0 }
+    );
+    tocItems.forEach((item) => {
+      const el = document.getElementById(item.id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [tocItems, locked, loading]);
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveSection(id);
+  };
+
+  const publishedDate = useMemo(() => formatBengaliPublishDate(recipe?.createdAt), [recipe?.createdAt]);
+
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipe || !user) return;
@@ -687,7 +760,9 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   const paidPlans = plans.filter((p) => p.tier !== 'basic' && p.isActive);
 
   return (
-    <article className={`font-book-bn ${recipeFontScopeClass} max-w-4xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-6`}>
+    <article className={`font-book-bn ${recipeFontScopeClass} max-w-4xl lg:max-w-[1240px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 lg:pt-7 lg:pb-12 space-y-6 lg:space-y-10`}>
+      {/* ===== MOBILE / TABLET (below lg) RECIPE LAYOUT: unchanged ===== */}
+      <div className="lg:hidden space-y-6">
       {/* Top Quiet Diary Navigation Row */}
       <div className="flex items-center justify-between gap-4">
         <button
@@ -1083,8 +1158,411 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         </div>
       </div>
 
+      </div>
+
+      {/* ===== DESKTOP (lg and up) RECIPE LAYOUT: breadcrumb + sticky table of contents + main column ===== */}
+      <div className="hidden lg:block space-y-7">
+        {/* Breadcrumb + actions */}
+        <div className="flex items-center justify-between gap-6">
+          <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-2.5 text-[15px] text-[#3F3F3F] min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'home' })}
+              className="inline-flex items-center gap-2 hover:text-[#1E7B34] transition-colors cursor-pointer"
+            >
+              <House className="w-[18px] h-[18px] text-[#1E7B34]" />
+              <span>হোম</span>
+            </button>
+            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'recipes' })}
+              className="hover:text-[#1E7B34] transition-colors cursor-pointer"
+            >
+              রেসিপি
+            </button>
+            <ChevronRight className="w-4 h-4 text-[#555] shrink-0" />
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
+              className="hover:text-[#1E7B34] transition-colors cursor-pointer truncate"
+            >
+              {recipe.category}
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {siteSettings?.showRecipeShareButton !== false && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await shareCurrentPage({
+                    title: recipe.title,
+                    text: recipe.subtitle,
+                  });
+                  if (res === 'copied') {
+                    setShareCopied(true);
+                    setTimeout(() => setShareCopied(false), 2400);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B] text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <Share2 className="w-4 h-4 text-[#1E7B34]" />
+                <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(recipe.id)}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-sm font-semibold cursor-pointer transition-colors ${
+                isFavorite
+                  ? 'border-[#B92B27]/40 bg-[#B92B27]/8 text-[#B92B27]'
+                  : 'border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B]'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[#B92B27] text-[#B92B27]' : 'text-[#1E7B34]'}`} />
+              <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-10 items-start">
+          {/* Sticky table of contents */}
+          <aside className="sticky top-28 self-start">
+            <div className="rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-6 py-6">
+              <div className="flex items-center gap-2.5 pb-4">
+                <List className="w-6 h-6 text-[#1E7B34]" />
+                <p className="font-display-bn text-[22px] font-bold text-[#1E7B34]">সূচিপত্র</p>
+              </div>
+              {!loading && !locked && content ? (
+                <ol className="space-y-1">
+                  {tocItems.map((item) => {
+                    const active = activeSection === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => scrollToSection(item.id)}
+                          className={`w-full flex items-start gap-3 text-left px-2 py-2 rounded-lg text-[16px] leading-snug transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white text-[#1E7B34] font-semibold'
+                              : 'text-[#2B2B2B] hover:text-[#1E7B34] hover:bg-white/60'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`mt-[9px] w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-[#1E7B34]' : 'bg-[#3A3A3A]'}`}
+                          />
+                          <span>{item.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="text-sm text-[#5B6B5E] leading-relaxed">
+                  {loading ? 'লোড হচ্ছে...' : 'রেসিপি খোলা হলে এখানে উপকরণ ও ধাপগুলো দেখা যাবে।'}
+                </p>
+              )}
+            </div>
+          </aside>
+
+          {/* Main column */}
+          <div className="min-w-0 space-y-7">
+            <header className="space-y-3.5">
+              <h1 className="font-recipe-diary-heading text-[calc(46px*var(--rf-scale,1))] font-bold text-[#161616] leading-[1.3] text-balance">
+                {recipe.title}
+              </h1>
+              {recipe.subtitle && (
+                <p className="font-recipe-diary text-[calc(19px*var(--rf-scale,1))] text-[#3A3A3A] leading-[1.8] whitespace-pre-wrap break-words">
+                  {recipe.subtitle}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-7 gap-y-2 pt-1 text-[15px] text-[#444]">
+                {recipe.prepTime && (
+                  <span className="inline-flex items-center gap-2">
+                    <Clock className="w-[18px] h-[18px] text-[#555]" />
+                    প্রস্তুত সময়: {recipe.prepTime}
+                  </span>
+                )}
+                {recipe.cookTime && (
+                  <span className="inline-flex items-center gap-2">
+                    <Clock className="w-[18px] h-[18px] text-[#555]" />
+                    রান্নার সময়: {recipe.cookTime}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-2">
+                  <Utensils className="w-[18px] h-[18px] text-[#555]" />
+                  পরিবেশন: {recipe.servings || '৪ জন'}
+                </span>
+                {recipe.difficulty && (
+                  <span className="inline-flex items-center gap-2">
+                    <ChefHat className="w-[18px] h-[18px] text-[#555]" />
+                    কাঠিন্য: {recipe.difficulty}
+                  </span>
+                )}
+                {publishedDate && (
+                  <span className="inline-flex items-center gap-2">
+                    <CalendarDays className="w-[18px] h-[18px] text-[#555]" />
+                    প্রকাশ: {publishedDate}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Star className="w-4 h-4 fill-[#E5B83B] text-[#E5B83B]" />
+                  {toBengaliDigits(recipe.rating.toFixed(1))} ({toBengaliDigits(recipe.ratingCount)})
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-semibold ${
+                    recipe.isPremium ? 'bg-[#FFF4D6] text-[#A66E00]' : 'bg-[#E8F5EA] text-[#1E7B34]'
+                  }`}
+                >
+                  {recipe.isPremium && <Crown className="w-3.5 h-3.5" />}
+                  {recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
+                </span>
+              </div>
+            </header>
+
+            {/* Hero image */}
+            <div className="rounded-2xl overflow-hidden bg-[#F1F4F1]">
+              <img
+                src={recipe.imageUrl}
+                alt={recipe.title}
+                referrerPolicy="no-referrer"
+                loading="eager"
+                decoding="async"
+                className="w-full h-[400px] xl:h-[440px] object-cover block"
+              />
+            </div>
+
+            {/* Quota status for non-admins */}
+            {!isAdmin && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 rounded-xl bg-[#F6FAF6] border border-[#E2EFE4] text-sm text-[#3F3F3F]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {recipe.isPremium ? (
+                    <>
+                      <span>
+                        প্রিমিয়াম কোটা:{' '}
+                        <strong className="text-[#1E7B34] tabular-nums">
+                          {toBengaliDigits(premiumUnlockedIds.length)} / {toBengaliDigits(premiumQuota)}টি
+                        </strong>{' '}
+                        আনলকড
+                        {paidActive && <> (বাকি {toBengaliDigits(remainingNewPremium)}টি)</>}
+                      </span>
+                      {isPermanentlyUnlockedPremium && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-[#1E7B34] font-bold text-xs">
+                          <CheckCircle2 className="w-3 h-3" />
+                          চিরস্থায়ী আনলকড
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>
+                      ফ্রি রেসিপি কোটা:{' '}
+                      <strong className="text-[#1E7B34] tabular-nums">
+                        {toBengaliDigits(Math.min(freeUnlockedIds.length, FREE_RECIPE_LIMIT))} /{' '}
+                        {toBengaliDigits(FREE_RECIPE_LIMIT)}টি
+                      </strong>{' '}
+                      দেখা হয়েছে
+                      {paidActive ? (
+                        <>
+                          {' '}· প্রিমিয়াম বাকি{' '}
+                          <strong className="text-[#B92B27] tabular-nums">
+                            {toBengaliDigits(remainingNewPremium)}টি
+                          </strong>
+                        </>
+                      ) : (
+                        ' (একই রেসিপি বারবার দেখলেও ১ বারই গণনা হয়)'
+                      )}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'pricing' })}
+                  className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                >
+                  {paidActive ? 'কোটা বাড়ান / আপগ্রেড →' : 'প্রো প্ল্যান নিন →'}
+                </button>
+              </div>
+            )}
+
+            {loading && (
+              <div className="py-12 text-center text-sm text-[#666]">রেসিপি লোড হচ্ছে...</div>
+            )}
+
+            {/* Lock screen */}
+            {!loading && locked && (
+              <div className="rounded-2xl border border-[#D4A017]/50 bg-[#FFFDF6] p-9 text-center space-y-4">
+                <div className="w-12 h-12 mx-auto rounded-full bg-[#E5B83B]/20 text-[#9A6E04] flex items-center justify-center">
+                  <Crown className="w-6 h-6" />
+                </div>
+                <h2 className="font-display-bn text-2xl font-bold text-[#1F1A14]">
+                  {lockReason === 'quota_basic'
+                    ? 'আপনার ১০টি ফ্রি রেসিপির লিমিট শেষ হয়েছে'
+                    : lockReason === 'quota_paid'
+                      ? 'আপনার প্রো প্ল্যানের প্রিমিয়াম রেসিপি লিমিট পূর্ণ হয়েছে'
+                      : lockReason === 'plan_expired'
+                        ? 'আপনার ১ মাসের প্ল্যানের মেয়াদ শেষ হয়েছে'
+                        : 'এটি একটি প্রিমিয়াম রেসিপি'}
+                </h2>
+                <p className="text-sm text-[#5A5044] max-w-md mx-auto leading-relaxed">
+                  {lockReason === 'quota_basic'
+                    ? 'প্রতিটি অ্যাকাউন্ট থেকে সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখা যায় (আগে দেখা ফ্রি রেসিপিগুলো সবসময় খোলা থাকবে)। প্ল্যান আপগ্রেড করলে শুধু প্রিমিয়াম রেসিপির কোটা বৃদ্ধি পায়—নতুন প্রিমিয়াম রেসিপি দেখতে স্ট্যান্ডার্ড বা প্রো প্ল্যান বেছে নিন।'
+                    : lockReason === 'quota_paid'
+                      ? 'আপনার কেনা প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখা হয়ে গেছে। আরও নতুন প্রিমিয়াম রেসিপি আনলক করতে একাধিকবার প্ল্যান আপগ্রেড করতে পারবেন। আগে দেখা প্রিমিয়াম রেসিপিগুলো আপনার প্রোফাইলে সবসময় আনলক থাকবে!'
+                      : lockReason === 'plan_expired'
+                        ? 'আপনার ১ মাসের প্ল্যানের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি আনলক করতে প্ল্যান রিনিউ করুন। তবে আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।'
+                        : 'এই প্রিমিয়াম রেসিপিটি আনলক করতে স্ট্যান্ডার্ড বা প্রো প্ল্যান নিন। একবার যে প্রিমিয়াম রেসিপি দেখবেন সেটি ১ মাসের মেয়াদ শেষ হলেও আপনার জন্য সবসময় আনলক থাকবে!'}
+                </p>
+                {lockReason === 'quota_basic' && paidActive && remainingNewPremium > 0 && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate({ page: 'recipes' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+                    >
+                      আপনার বাকি {toBengaliDigits(remainingNewPremium)}টি প্রিমিয়াম রেসিপি দেখুন →
+                    </button>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-3 pt-2 max-w-lg mx-auto">
+                  {paidPlans.map((plan) => (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => onNavigate({ page: 'checkout', planId: plan.id })}
+                      className={`p-4 rounded-xl text-left border transition-all cursor-pointer ${
+                        plan.tier === 'pro'
+                          ? 'border-[#B92B27] bg-[#B92B27] text-white hover:bg-[#9E221F]'
+                          : 'border-[#D4A017] bg-[#D4A017] text-[#1A1A1A] hover:bg-[#C39212]'
+                      }`}
+                    >
+                      <p className="text-base font-bold">{plan.name} প্ল্যান (১ মাস)</p>
+                      <p className="text-xs opacity-90 mt-0.5 tabular-nums">
+                        {plan.priceLabel} · {toBengaliDigits(plan.recipeLimit || (plan.tier === 'pro' ? 25 : 10))}টি প্রিমিয়াম রেসিপি
+                      </p>
+                      <p className="text-xs font-bold underline mt-2">
+                        {lockReason === 'plan_expired'
+                          ? 'প্ল্যান রিনিউ করুন →'
+                          : lockReason === 'quota_paid'
+                            ? 'প্ল্যান আপগ্রেড করুন →'
+                            : 'প্ল্যান কিনুন →'}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Ingredients + steps in a two-column grid */}
+            {!loading && !locked && content && (
+              <div className="grid grid-cols-2 gap-x-10 gap-y-12 items-start pt-2">
+                <section id="rd-ingredients" className="scroll-mt-28 space-y-3.5">
+                  <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616]">
+                    <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
+                    উপকরণ
+                  </h2>
+                  <p className="text-[16px] text-[#3A3A3A]">
+                    এই রেসিপির জন্য লাগবে মোট {toBengaliDigits(content.ingredients.length)}টি উপকরণ —
+                  </p>
+                  <ul className="rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] px-5 py-4 space-y-1">
+                    {content.ingredients.map((item, idx) => {
+                      const checked = Boolean(checkedIngredients[idx]);
+                      return (
+                        <li key={idx}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                            }
+                            title={checked ? 'আবার না-নেওয়া হিসেবে দেখান' : 'নেওয়া হয়েছে হিসেবে দাগ দিন'}
+                            className="w-full flex items-start gap-3 text-left py-1.5 cursor-pointer group"
+                          >
+                            <CircleCheck
+                              className={`w-[22px] h-[22px] shrink-0 mt-0.5 transition-colors ${
+                                checked ? 'text-[#A7B8AA]' : 'text-white fill-[#1E8A3A]'
+                              }`}
+                            />
+                            <span
+                              className={`font-recipe-diary text-[calc(17px*var(--rf-scale,1))] leading-snug ${
+                                checked ? 'line-through text-[#8A948C]' : 'text-[#222] group-hover:text-[#1E7B34]'
+                              }`}
+                            >
+                              {item}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+
+                {content.steps.map((step, idx) => {
+                  const stepImg = content.stepImages?.[idx]?.trim();
+                  const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
+                  return (
+                    <section key={idx} id={`rd-step-${idx}`} className="scroll-mt-28 space-y-3.5">
+                      <h2 className="flex items-center gap-3 font-recipe-diary-heading text-[calc(26px*var(--rf-scale,1))] font-bold text-[#161616] tabular-nums">
+                        <span aria-hidden="true" className="w-[5px] h-7 rounded-full bg-[#1E7B34]" />
+                        ধাপ {toBengaliDigits(idx + 1)}
+                      </h2>
+                      <p className="font-recipe-diary text-[calc(17.5px*var(--rf-scale,1))] leading-[1.85] text-[#2A2A2A] whitespace-pre-wrap break-words">
+                        {step}
+                      </p>
+                      {showStepImg && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLightboxDirection('fade');
+                            setLightboxImage({
+                              src: stepImg!,
+                              alt: `${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`,
+                              label: `ধাপ ${toBengaliDigits(idx + 1)}`,
+                              caption: step,
+                              stepIdx: idx,
+                            });
+                          }}
+                          aria-label={`ধাপ ${toBengaliDigits(idx + 1)} ছবি বড় করে দেখুন`}
+                          className="group relative block w-full rounded-2xl overflow-hidden bg-[#F1F4F1] cursor-zoom-in"
+                        >
+                          <img
+                            src={stepImg}
+                            alt={`${recipe.title} — ধাপ ${toBengaliDigits(idx + 1)}`}
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            decoding="async"
+                            onError={() => setBrokenStepImages((prev) => ({ ...prev, [idx]: true }))}
+                            className="w-full aspect-[4/3] object-cover block transition-transform duration-300 group-hover:scale-[1.015]"
+                          />
+                          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 group-hover:bg-black/75 text-white text-xs font-semibold transition-colors">
+                            <ZoomIn className="w-3.5 h-3.5" />
+                            <span>বড় করে দেখুন</span>
+                          </span>
+                        </button>
+                      )}
+                    </section>
+                  );
+                })}
+
+                {content.chefTip && (
+                  <aside id="rd-tip" className="scroll-mt-28 col-span-2 p-6 rounded-2xl bg-[#F1F7F2] border border-[#E2EFE4] space-y-2">
+                    <p className="flex items-center gap-3 font-recipe-diary-heading text-[calc(22px*var(--rf-scale,1))] font-bold text-[#1E7B34]">
+                      <span aria-hidden="true" className="w-[5px] h-6 rounded-full bg-[#1E7B34]" />
+                      শেফের বিশেষ টিপস
+                    </p>
+                    <p className="font-recipe-diary text-[calc(17px*var(--rf-scale,1))] text-[#222] leading-[1.85] whitespace-pre-wrap break-words">
+                      {content.chefTip}
+                    </p>
+                  </aside>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* COMMENTS SECTION BELOW DIARY SHEET */}
-      <section className="bg-[#FCF9F2] rounded-2xl sm:rounded-3xl border border-[#E4DCC8] p-5 sm:p-7 space-y-5">
+      <section id="rd-comments" className="scroll-mt-28 bg-[#FCF9F2] rounded-2xl sm:rounded-3xl border border-[#E4DCC8] p-5 sm:p-7 space-y-5 lg:ml-[340px] lg:bg-white lg:border-[#E2EFE4]">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#E4DCC8]">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4.5 h-4.5 text-[#1B4D24]" />
@@ -1368,7 +1846,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
       {/* 4 RELATED CATEGORY SUGGESTIONS WITH SMALL THUMBNAILS */}
       {relatedRecipes.length > 0 && (
-        <section className="space-y-4 pt-2">
+        <section className="space-y-4 pt-2 lg:ml-[340px]">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#DFD6C0]">
             <h2 className="font-display-bn text-lg sm:text-xl font-bold text-[#1F1A14]">
               এই ক্যাটাগরির আরও রেসিপি ({recipe.category})
@@ -1387,7 +1865,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               <article
                 key={rel.id}
                 onClick={() => onNavigate({ page: 'recipe-detail', id: rel.id })}
-                className="group bg-[#FCF9F2] rounded-2xl border border-[#E4DCC8] p-3 hover:bg-[#F7F2E6] transition-colors cursor-pointer flex items-center gap-3.5"
+                className="group bg-[#FCF9F2] rounded-2xl border border-[#E4DCC8] p-3 hover:bg-[#F7F2E6] lg:bg-white lg:border-[#E2EFE4] lg:hover:bg-[#F1F7F2] transition-colors cursor-pointer flex items-center gap-3.5"
               >
                 <div className="relative w-24 h-20 sm:w-28 sm:h-20 rounded-xl bg-[#F3EDE0] overflow-hidden shrink-0">
                   <img
