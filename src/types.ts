@@ -88,6 +88,8 @@ export interface RecipeComment {
   parentCommentId?: string;
   replyToUid?: string;
   replyToName?: string;
+  /** Optional photo the commenter attached (compressed data URL). */
+  imageUrl?: string;
   createdAt?: unknown;
 }
 

@@ -21,6 +21,7 @@ import {
   Crown,
   Heart,
   House,
+  ImagePlus,
   List,
   ListOrdered,
   ShoppingBasket,
@@ -58,6 +59,7 @@ import {
 import { shareCurrentPage } from '../utils/seoMeta';
 import { getRecipeTypographyClass } from '../utils/typography';
 import { splitStepTitle } from '../utils/stepTitle';
+import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import type {
   PageRoute,
   Recipe,
@@ -164,6 +166,9 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   const [commentText, setCommentText] = useState('');
   const [commentLoading, setCommentLoading] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
+  const [commentImage, setCommentImage] = useState<string | null>(null);
+  const [commentImageBusy, setCommentImageBusy] = useState(false);
+  const commentFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [replyTarget, setReplyTarget] = useState<{
     targetCommentId: string;
     parentCommentId: string;
@@ -701,24 +706,90 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   };
 
 
+  const handlePickCommentImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      setCommentError('শুধু ছবি (JPG, PNG, WebP) যোগ করা যাবে।');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setCommentError('ছবিটি অনেক বড় (২০ MB-এর বেশি)। একটু ছোট ছবি দিন।');
+      return;
+    }
+    setCommentError(null);
+    setCommentImageBusy(true);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxWidth: 1280,
+        maxHeight: 1280,
+        quality: 0.85,
+        maxChars: 240000,
+      });
+      setCommentImage(dataUrl);
+    } catch (err) {
+      setCommentError(
+        err instanceof Error && err.message ? err.message : 'ছবিটি যোগ করা যায়নি। আবার চেষ্টা করুন।'
+      );
+    } finally {
+      setCommentImageBusy(false);
+    }
+  };
+
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipe || !user) return;
-    if (commentText.trim().length < 2) {
-      setCommentError('কমপক্ষে ২ অক্ষরের মন্তব্য লিখুন।');
+    if (commentText.trim().length < 2 && !commentImage) {
+      setCommentError('কমপক্ষে ২ অক্ষরের মন্তব্য লিখুন বা একটি ছবি যোগ করুন।');
       return;
     }
     setCommentError(null);
     setCommentLoading(true);
     try {
-      await addRecipeComment(recipe.id, user, commentText);
+      await addRecipeComment(recipe.id, user, commentText, undefined, commentImage || undefined);
       setCommentText('');
+      setCommentImage(null);
     } catch {
-      setCommentError('মন্তব্য পোস্ট করা যায়নি। আবার চেষ্টা করুন।');
+      setCommentError(
+        commentImage
+          ? 'ছবিসহ মন্তব্য পোস্ট করা যায়নি। আবার চেষ্টা করুন।'
+          : 'মন্তব্য পোস্ট করা যায়নি। আবার চেষ্টা করুন।'
+      );
     } finally {
       setCommentLoading(false);
     }
   };
+
+  const openCommentPhoto = (c: RecipeComment) => {
+    if (!c.imageUrl) return;
+    setLightboxDirection('fade');
+    setLightboxImage({
+      src: c.imageUrl,
+      alt: `${c.authorName}-এর ছবি`,
+      label: c.authorName,
+      caption: c.text || undefined,
+    });
+  };
+
+  const renderCommentPhoto = (c: RecipeComment, small = false) =>
+    c.imageUrl ? (
+      <button
+        type="button"
+        onClick={() => openCommentPhoto(c)}
+        aria-label="ছবিটি বড় করে দেখুন"
+        className={`mt-2.5 block overflow-hidden rounded-xl border border-[#E8E0CD] bg-[#F3EDE0] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#1B4D24] ${
+          small ? 'max-w-[200px] sm:max-w-[240px]' : 'max-w-[260px] sm:max-w-[320px]'
+        }`}
+      >
+        <img
+          src={c.imageUrl}
+          alt={`${c.authorName}-এর ছবি`}
+          loading="lazy"
+          className={`block w-auto h-auto max-w-full object-cover ${small ? 'max-h-48' : 'max-h-64 sm:max-h-72'}`}
+        />
+      </button>
+    ) : null;
 
   const handleSubmitReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1670,19 +1741,58 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
           <form onSubmit={handleSubmitComment} className="space-y-3">
             <textarea
               rows={3}
-              required
-              minLength={2}
               maxLength={1000}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              placeholder="রেসিপিটি কেমন লাগলো বা কোনো প্রশ্ন থাকলে এখানে লিখুন..."
+              placeholder="রেসিপিটি কেমন লাগলো, প্রশ্ন থাকলে লিখুন, বা আপনার বানানো রান্নার ছবি দিন..."
               className="w-full px-4 py-3 text-sm bg-white/90 border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[#1B4D24]"
             />
+            {(commentImage || commentImageBusy) && (
+              <div className="relative inline-block">
+                {commentImage ? (
+                  <img
+                    src={commentImage}
+                    alt="যে ছবিটি যোগ করেছেন"
+                    className="block h-24 w-24 sm:h-28 sm:w-28 rounded-xl object-cover border border-[#E4DCC8]"
+                  />
+                ) : (
+                  <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-xl border border-dashed border-[#DFD6C0] bg-white/70 flex items-center justify-center text-[11px] text-[#7A6F60] text-center px-2">
+                    ছবি তৈরি হচ্ছে...
+                  </div>
+                )}
+                {commentImage && (
+                  <button
+                    type="button"
+                    onClick={() => setCommentImage(null)}
+                    aria-label="ছবি সরান"
+                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-white text-[#4A4136] border border-[#DFD6C0] shadow-sm flex items-center justify-center hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
             {commentError && <p className="text-xs text-red-600">{commentError}</p>}
-            <div className="flex justify-end">
+            <input
+              ref={commentFileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePickCommentImage}
+              className="hidden"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => commentFileInputRef.current?.click()}
+                disabled={commentImageBusy || commentLoading}
+                className="px-3.5 py-2.5 rounded-xl border border-[#DFD6C0] bg-white/80 hover:border-[#1B4D24] text-[#1B4D24] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <ImagePlus className="w-4 h-4" />
+                {commentImage ? 'ছবি বদলান' : 'ছবি যোগ করুন'}
+              </button>
               <button
                 type="submit"
-                disabled={commentLoading}
+                disabled={commentLoading || commentImageBusy}
                 className="px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-3.5 h-3.5" />
@@ -1725,9 +1835,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                           <span aria-hidden="true" className="text-[#B8AE9E]">·</span>
                           <span className="text-[#7A6F60]">{formatBengaliCommentDate(cmt.createdAt)}</span>
                         </div>
-                        <p className="text-sm text-[#2D2720] mt-1 leading-relaxed whitespace-pre-wrap break-words">
-                          {cmt.text}
-                        </p>
+                        {cmt.text && (
+                          <p className="text-sm text-[#2D2720] mt-1 leading-relaxed whitespace-pre-wrap break-words">
+                            {cmt.text}
+                          </p>
+                        )}
+                        {renderCommentPhoto(cmt)}
                         {user && (
                           <div className="mt-2">
                             <button
@@ -1838,9 +1951,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                     <span aria-hidden="true" className="text-[#B8AE9E]">·</span>
                                     <span className="text-[#7A6F60]">{formatBengaliCommentDate(rep.createdAt)}</span>
                                   </div>
-                                  <p className="text-sm text-[#2D2720] mt-1 leading-relaxed whitespace-pre-wrap break-words">
-                                    {rep.text}
-                                  </p>
+                                  {rep.text && (
+                                    <p className="text-sm text-[#2D2720] mt-1 leading-relaxed whitespace-pre-wrap break-words">
+                                      {rep.text}
+                                    </p>
+                                  )}
+                                  {renderCommentPhoto(rep, true)}
                                   {user && (
                                     <div className="mt-1.5">
                                       <button

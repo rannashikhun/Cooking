@@ -1388,7 +1388,8 @@ export async function addRecipeComment(
     parentCommentId: string;
     replyToUid: string;
     replyToName: string;
-  }
+  },
+  imageDataUrl?: string
 ): Promise<void> {
   const commentId = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const cleanText = text.trim().slice(0, 1000);
@@ -1406,6 +1407,9 @@ export async function addRecipeComment(
     payload.replyToUid = replyOptions.replyToUid;
     payload.replyToName = replyOptions.replyToName.slice(0, 100);
   }
+  if (imageDataUrl && /^data:image\/(jpeg|png|webp);base64,/.test(imageDataUrl)) {
+    payload.imageUrl = imageDataUrl;
+  }
 
   try {
     await setDoc(doc(db, 'recipes', recipeId, 'comments', commentId), payload);
@@ -1417,7 +1421,7 @@ export async function addRecipeComment(
     const notifId = `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const senderName = (user.displayName || 'একজন রাঁধুনি').slice(0, 80);
     const dishLabel = (replyOptions.recipeTitle || 'একটি রেসিপি').slice(0, 70);
-    const preview = cleanText.slice(0, 120);
+    const preview = (cleanText || '📷 ছবি').slice(0, 120);
     try {
       await setDoc(doc(db, 'users', replyOptions.replyToUid, 'notifications', notifId), {
         type: 'comment_reply',
