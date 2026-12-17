@@ -1322,40 +1322,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
-  const importImageAsDataUrl = async (
-    slug: string,
-    fileName: string,
-    options: { maxWidth: number; maxHeight: number; quality: number; maxChars: number }
-  ): Promise<string> => {
-    const res = await fetch(resolvePublicAsset(`imports/${slug}/${fileName}`));
+  // Draft images are already sized and enhanced in public/imports, so link to the
+  // hosted file instead of re-compressing it into the database (which shrank
+  // sharp photos and made them look blurry). Keep these files in the repo.
+  const importImageUrl = async (slug: string, fileName: string): Promise<string> => {
+    const url = new URL(
+      resolvePublicAsset(`imports/${slug}/${fileName}`),
+      window.location.href
+    ).href;
+    const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
     if (!res.ok) throw new Error(`ছবি পাওয়া যায়নি: ${fileName}`);
-    const blob = await res.blob();
-    const file = new File([blob], fileName, { type: blob.type || 'image/jpeg' });
-    return compressImageFileToDataUrl(file, options);
+    return url;
   };
 
   const buildImportImages = async (
     slug: string,
     data: RecipeImportFile
   ): Promise<{ cover: string; steps: StepDraft[] }> => {
-    const cover = data.coverImage
-      ? await importImageAsDataUrl(slug, data.coverImage, {
-          maxWidth: 1280,
-          maxHeight: 840,
-          quality: 0.86,
-          maxChars: 280000,
-        })
-      : '';
+    const cover = data.coverImage ? await importImageUrl(slug, data.coverImage) : '';
     const steps: StepDraft[] = [];
     for (const step of data.steps || []) {
-      const imageUrl = step.image
-        ? await importImageAsDataUrl(slug, step.image, {
-            maxWidth: 1280,
-            maxHeight: 720,
-            quality: 0.86,
-            maxChars: 175000,
-          })
-        : '';
+      const imageUrl = step.image ? await importImageUrl(slug, step.image) : '';
       steps.push({ text: step.text || '', imageUrl });
     }
     return { cover, steps };
