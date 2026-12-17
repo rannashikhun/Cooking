@@ -650,13 +650,16 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   const [activeSection, setActiveSection] = useState<string>('rd-ingredients');
 
   const tocItems = useMemo(() => {
-    if (!content) return [] as { id: string; label: string }[];
-    const items: { id: string; label: string }[] = [{ id: 'rd-ingredients', label: 'উপকরণ' }];
+    if (!content) return [] as { id: string; label: string; num?: string }[];
+    const items: { id: string; label: string; num?: string }[] = [{ id: 'rd-ingredients', label: 'উপকরণ' }];
     content.steps.forEach((step, idx) => {
       const { title } = splitStepTitle(step);
+      const num = toBengaliDigits(idx + 1);
       items.push({
         id: `rd-step-${idx}`,
-        label: title ? `ধাপ ${toBengaliDigits(idx + 1)}: ${title}` : `ধাপ ${toBengaliDigits(idx + 1)}`,
+        // The step number now sits inside the round marker, so the label is just the title.
+        label: title || `ধাপ ${num}`,
+        num,
       });
     });
     return items;
@@ -844,7 +847,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   {/* Soft vertical line that joins the bullets, like the reference design */}
                   <span
                     aria-hidden="true"
-                    className="absolute left-[11px] top-5 bottom-5 w-px bg-[#C9DDCC]"
+                    className="absolute left-[13px] top-5 bottom-5 w-px bg-[#C9DDCC]"
                   />
                   {tocItems.map((item) => {
                     const active = activeSection === item.id;
@@ -853,7 +856,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                         <button
                           type="button"
                           onClick={() => scrollToSection(item.id)}
-                          className={`w-full flex items-start gap-3.5 text-left pl-[7px] pr-2 py-2 rounded-lg text-[16px] leading-snug transition-colors cursor-pointer ${
+                          className={`group w-full flex items-start gap-3 text-left pl-0 pr-2 py-2 rounded-lg text-[16px] leading-snug transition-colors cursor-pointer ${
                             active
                               ? 'text-[#1E7B34] font-semibold'
                               : 'text-[#2B2B2B] hover:text-[#1E7B34]'
@@ -861,11 +864,15 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                         >
                           <span
                             aria-hidden="true"
-                            className={`relative z-[1] mt-[7px] w-[9px] h-[9px] rounded-full shrink-0 ring-4 ring-[#F1F7F2] transition-colors ${
-                              active ? 'bg-[#1E7B34]' : 'bg-[#4A4A4A]'
+                            className={`relative z-[1] -mt-[2px] w-[27px] h-[27px] rounded-full shrink-0 flex items-center justify-center ring-4 ring-[#F1F7F2] border text-[13px] font-bold leading-none transition-colors ${
+                              active
+                                ? 'bg-[#1E7B34] border-[#1E7B34] text-white'
+                                : 'bg-white border-[#C9DDCC] text-[#4F6B55] group-hover:border-[#1E7B34] group-hover:text-[#1E7B34]'
                             }`}
-                          />
-                          <span>{item.label}</span>
+                          >
+                            {item.num ?? <ShoppingBasket className="w-3.5 h-3.5" strokeWidth={2.2} />}
+                          </span>
+                          <span className="pt-px">{item.label}</span>
                         </button>
                       </li>
                     );
