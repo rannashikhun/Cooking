@@ -23,7 +23,7 @@ npx eas-cli build -p android --profile production   # প্লে স্টো�
 
 - প্রথম বিল্ডে EAS নিজেই সাইনিং কী (keystore) বানিয়ে নিরাপদে রাখে। Play Console এ "Play App Signing" চালু রাখুন (ডিফল্ট)।
 - নতুন আপডেটের আগে `app.json` এ `version` (যেমন 1.0.1) আর `android.versionCode` (১ করে বাড়বে) বদলাতে হবে।
-- পুরোনো অ্যাপ বন্ধ করতে চাইলে সফটওয়্যার থেকে `mv` (মিনিমাম versionCode) বাড়ান; অ্যাপ তখন "আপডেট করুন" দেখাবে।
+- পুরোনো অ্যাপ বন্ধ করতে চাইলে সফটওয়্যারের "অ্যাপ কাস্টমাইজ" এ মিনিমাম versionCode (`appUpdate.minVersionCode`) বাড়ান; অ্যাপ তখন "আপডেট করুন" দেখাবে।
 
 ## ৩. স্টোরের লেখা (বাংলা, bn-BD)
 

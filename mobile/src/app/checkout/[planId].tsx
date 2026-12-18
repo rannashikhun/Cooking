@@ -9,13 +9,19 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { toBengaliDigits } from '../../lib/format';
 import { submitSubscriptionOrder } from '../../lib/service';
+import type { PaymentMethodKey } from '../../lib/siteExtras';
 
 type Method = 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক';
-const METHODS: Method[] = ['বিকাশ', 'নগদ', 'রকেট', 'ব্যাংক'];
+const METHODS: { key: PaymentMethodKey; name: Method; label: string; color: string }[] = [
+  { key: 'bkash', name: 'বিকাশ', label: 'বিকাশ (bKash)', color: '#E2136E' },
+  { key: 'nagad', name: 'নগদ', label: 'নগদ (Nagad)', color: '#EC6A1C' },
+  { key: 'rocket', name: 'রকেট', label: 'রকেট (Rocket)', color: '#8C3494' },
+  { key: 'bank', name: 'ব্যাংক', label: 'ব্যাংক ট্রান্সফার', color: '#1E3A8A' },
+];
 
 export default function Checkout() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
-  const { plans, siteSettings, loaded } = useData();
+  const { plans, siteSettings, siteExtras, loaded } = useData();
   const { user, updateUser } = useAuth();
   const { colors, radius } = useAppTheme();
   const [method, setMethod] = useState<Method>('বিকাশ');
@@ -50,13 +56,26 @@ export default function Checkout() {
 
   const isFree = plan.tier === 'basic' && plan.priceAmount === 0;
   const planName = plan.name === 'Basic' ? 'বেসিক' : plan.name;
-  const numbers = [
-    { label: 'বিকাশ (bKash)', color: '#E2136E', number: siteSettings?.paymentBkashNumber || '' },
-    { label: 'নগদ (Nagad)', color: '#EC6A1C', number: siteSettings?.paymentNagadNumber || '' },
-  ].filter((n) => n.number);
+  const enabled = METHODS.filter((m) => siteExtras.methods[m.key]);
+  const choices = (enabled.length ? enabled : METHODS).map((m) => m.name);
+  const chosen: Method = choices.includes(method) ? method : choices[0];
+  const numbers = enabled
+    .map((m) => ({
+      ...m,
+      number: (
+        m.key === 'bkash'
+          ? siteSettings?.paymentBkashNumber
+          : m.key === 'nagad'
+            ? siteSettings?.paymentNagadNumber
+            : m.key === 'rocket'
+              ? siteExtras.rocketNumber
+              : siteExtras.bankDetails
+      )?.trim() || '',
+    }))
+    .filter((m) => m.number);
 
-  const copy = async (value: string) => {
-    const clean = value.replace(/\s*\(.*\)\s*/g, '').trim();
+  const copy = async (value: string, raw = false) => {
+    const clean = raw ? value.trim() : value.replace(/\s*\(.*\)\s*/g, '').trim();
     await Clipboard.setStringAsync(clean);
     setCopied(value);
     setTimeout(() => setCopied((c) => (c === value ? null : c)), 1500);
@@ -76,7 +95,7 @@ export default function Checkout() {
       const res = await submitSubscriptionOrder({
         user,
         plan,
-        paymentMethod: isFree ? 'ফ্রি' : method,
+        paymentMethod: isFree ? 'ফ্রি' : chosen,
         senderNumber: isFree ? '-' : s,
         transactionId: isFree ? `FREE_${Date.now()}` : t,
       });
@@ -136,7 +155,12 @@ export default function Checkout() {
         ) : (
           <>
             <Card style={{ gap: 10 }}>
-              <T bold>১. এই নম্বরে টাকা পাঠান (Send Money)</T>
+              <T bold>১. এখানে টাকা পাঠান (Send Money)</T>
+              {numbers.length === 0 ? (
+                <T muted size={13}>
+                  টাকা পাঠানোর নম্বর এখনো দেওয়া হয়নি। যোগাযোগ পাতা থেকে আমাদের সাথে কথা বলুন।
+                </T>
+              ) : null}
               {numbers.map((n) => (
                 <View
                   key={n.label}
@@ -146,11 +170,11 @@ export default function Checkout() {
                     <T bold size={13} color={n.color}>
                       {n.label}
                     </T>
-                    <T bold size={17} selectable>
+                    <T bold size={n.key === 'bank' ? 14 : 17} selectable>
                       {n.number}
                     </T>
                   </View>
-                  <Pressable onPress={() => copy(n.number)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Pressable onPress={() => copy(n.number, n.key === 'bank')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Ionicons name={copied === n.number ? 'checkmark' : 'copy-outline'} size={18} color={n.color} />
                     <T size={13} color={n.color}>
                       {copied === n.number ? 'কপি হয়েছে' : 'কপি'}
@@ -168,7 +192,7 @@ export default function Checkout() {
             <Card style={{ gap: 12 }}>
               <T bold>২. পেমেন্টের তথ্য দিন</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {METHODS.map((m) => (
+                {choices.map((m) => (
                   <Pressable
                     key={m}
                     onPress={() => setMethod(m)}
@@ -177,11 +201,11 @@ export default function Checkout() {
                       paddingVertical: 8,
                       borderRadius: 999,
                       borderWidth: 1,
-                      borderColor: method === m ? colors.primary : '#D1D5DB',
-                      backgroundColor: method === m ? colors.primary : colors.card,
+                      borderColor: chosen === m ? colors.primary : '#D1D5DB',
+                      backgroundColor: chosen === m ? colors.primary : colors.card,
                     }}
                   >
-                    <T bold size={14} color={method === m ? '#FFF' : colors.text}>
+                    <T bold size={14} color={chosen === m ? '#FFF' : colors.text}>
                       {m}
                     </T>
                   </Pressable>

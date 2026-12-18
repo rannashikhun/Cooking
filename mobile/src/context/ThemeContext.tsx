@@ -1,18 +1,13 @@
 import { doc, onSnapshot } from 'firebase/firestore';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  APP_THEME_DOC,
-  DEFAULT_APP_THEME,
-  appThemeFromDoc,
-  siteColorsFromDoc,
-  sizeScale,
-  type AppThemeConfig,
-} from '../lib/appTheme';
+import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC } from '../lib/appConfig';
+import { DEFAULT_APP_THEME, buildAppTheme, siteColorsFromDoc, sizeScale, type AppThemeConfig } from '../lib/appTheme';
 import { db } from '../lib/firebase';
 import { ensureFontLoaded, fontFamilies } from '../lib/fonts';
 import { localStore } from '../lib/localStore';
+import { useData } from './DataContext';
 
-const CACHE_KEY = 'app-theme-v1';
+const CACHE_KEY = 'app-config-v2';
 
 export interface ThemeState {
   theme: AppThemeConfig;
@@ -26,43 +21,49 @@ export interface ThemeState {
 
 const ThemeContext = createContext<ThemeState | null>(null);
 
-function readCache(): AppThemeConfig {
+type Cached = { config: Record<string, unknown> | null; siteColors: Record<string, string> };
+
+function readCache(): Cached | null {
   try {
     const raw = localStore.getItem(CACHE_KEY);
-    if (raw) {
-      const p = JSON.parse(raw) as Partial<AppThemeConfig>;
-      const d = DEFAULT_APP_THEME;
-      return {
-        ...d,
-        ...p,
-        colors: { ...d.colors, ...(p.colors || {}) },
-        notice: { ...d.notice, ...(p.notice || {}) },
-        home: { ...d.home, ...(p.home || {}) },
-        banner: { ...d.banner, ...(p.banner || {}) },
-        contact: { ...d.contact, ...(p.contact || {}) },
-      };
-    }
+    return raw ? (JSON.parse(raw) as Cached) : null;
   } catch {
-    // ignore broken cache
+    return null;
   }
-  return DEFAULT_APP_THEME;
 }
 
+/** Drops big pictures before caching (they come back from Firestore's own cache). */
+function slimConfig(config: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!config) return null;
+  const banners = Array.isArray(config.banners)
+    ? (config.banners as Record<string, unknown>[]).map((b) => ({ ...b, imageUrl: '' }))
+    : config.banners;
+  const { updatedAt: _u, ...rest } = config;
+  return { ...rest, banners };
+}
+
+/**
+ * Must sit inside DataProvider: fonts come from the website's settings
+ * (siteSettings/main), look and home layout from appConfig/main.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<AppThemeConfig>(readCache);
-  const [appDoc, setAppDoc] = useState<Record<string, unknown> | null | undefined>(undefined);
-  const [siteDoc, setSiteDoc] = useState<Record<string, unknown> | null>(null);
+  const { siteSettings } = useData();
+  const cached = useMemo(readCache, []);
+  const [config, setConfig] = useState<Record<string, unknown> | null | undefined>(cached ? cached.config : undefined);
+  const [siteColorDoc, setSiteColorDoc] = useState<Record<string, unknown> | null>(null);
+  const [siteColors, setSiteColors] = useState<Record<string, string>>(cached?.siteColors || {});
   const [fontReady, setFontReady] = useState<Record<string, boolean>>({ 'hind-siliguri': true });
 
   useEffect(() => {
     const u1 = onSnapshot(
-      doc(db, 'siteSettings', APP_THEME_DOC),
-      (snap) => setAppDoc(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
-      () => {}
+      doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC),
+      (snap) => setConfig(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
+      // Not readable (rules not published yet, or offline with no cache): keep what we have.
+      () => setConfig((prev) => (prev === undefined ? null : prev))
     );
     const u2 = onSnapshot(
       doc(db, 'siteSettings', 'siteTheme'),
-      (snap) => setSiteDoc(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
+      (snap) => setSiteColorDoc(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
       () => {}
     );
     return () => {
@@ -72,22 +73,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (appDoc === undefined) return;
-    // Until the admin software saves app settings, follow the site's colours.
-    const base: AppThemeConfig = {
-      ...DEFAULT_APP_THEME,
-      colors: { ...DEFAULT_APP_THEME.colors, ...siteColorsFromDoc(siteDoc) },
-    };
-    const next = appDoc ? appThemeFromDoc(appDoc, base) : base;
-    setTheme(next);
+    if (siteColorDoc) setSiteColors(siteColorsFromDoc(siteColorDoc) as Record<string, string>);
+  }, [siteColorDoc]);
+
+  const theme = useMemo<AppThemeConfig>(
+    () => (config === undefined && !siteSettings ? DEFAULT_APP_THEME : buildAppTheme(config ?? null, siteColors, siteSettings)),
+    [config, siteColors, siteSettings]
+  );
+
+  useEffect(() => {
+    if (config === undefined) return;
     try {
-      const slim = { ...next, banner: { ...next.banner, imageUrl: '' } };
-      if (slim.logoUrl.startsWith('data:')) slim.logoUrl = '';
-      localStore.setItem(CACHE_KEY, JSON.stringify(slim));
+      localStore.setItem(CACHE_KEY, JSON.stringify({ config: slimConfig(config), siteColors }));
     } catch {
       // ignore
     }
-  }, [appDoc, siteDoc]);
+  }, [config, siteColors]);
 
   useEffect(() => {
     for (const key of [theme.font, theme.recipeFont]) {

@@ -1,10 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import Constants from 'expo-constants';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, T } from '../components/ui';
 import { AuthProvider } from '../context/AuthContext';
@@ -39,15 +40,15 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <DataProvider>
+      <DataProvider>
+        <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
               <AppStack />
             </ToastProvider>
           </AuthProvider>
-        </DataProvider>
-      </ThemeProvider>
+        </ThemeProvider>
+      </DataProvider>
     </SafeAreaProvider>
   );
 }
@@ -55,21 +56,50 @@ export default function RootLayout() {
 function AppStack() {
   const { colors, font, theme } = useAppTheme();
   const versionCode = Number(Constants.expoConfig?.android?.versionCode || 0);
+  const { minVersionCode, latestVersionCode, message, storeUrl } = theme.appUpdate;
+  const openStore = () => {
+    const pkg = Constants.expoConfig?.android?.package || '';
+    const url = /^https:\/\//.test(storeUrl) ? storeUrl : `market://details?id=${pkg}`;
+    Linking.openURL(url).catch(() => Linking.openURL(`https://play.google.com/store/apps/details?id=${pkg}`));
+  };
 
-  if (theme.minVersionCode > 0 && versionCode > 0 && versionCode < theme.minVersionCode) {
+  const [askedUpdate, setAskedUpdate] = useState(false);
+  useEffect(() => {
+    if (askedUpdate || !latestVersionCode || !versionCode || versionCode >= latestVersionCode) return;
+    if (minVersionCode && versionCode < minVersionCode) return;
+    setAskedUpdate(true);
+    Alert.alert('নতুন সংস্করণ', message || 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', [
+      { text: 'পরে', style: 'cancel' },
+      { text: 'আপডেট করুন', onPress: openStore },
+    ]);
+  }, [latestVersionCode, minVersionCode, versionCode, askedUpdate]);
+
+  if (theme.maintenance.enabled) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14, backgroundColor: colors.background }}>
+        <StatusBar style="dark" />
+        <Ionicons name="construct-outline" size={56} color={colors.primary} />
         <T bold size={20} center>
-          নতুন ভার্সন এসেছে
+          {theme.appName}
         </T>
         <T muted center>
-          অ্যাপটি ঠিকমতো চালাতে প্লে স্টোর থেকে আপডেট করে নিন।
+          {theme.maintenance.message || 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।'}
         </T>
-        <Button
-          title="আপডেট করুন"
-          icon="logo-google-playstore"
-          onPress={() => Linking.openURL(`market://details?id=${Constants.expoConfig?.android?.package || ''}`)}
-        />
+      </View>
+    );
+  }
+
+  if (minVersionCode > 0 && versionCode > 0 && versionCode < minVersionCode) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14, backgroundColor: colors.background }}>
+        <StatusBar style="dark" />
+        <T bold size={20} center>
+          নতুন সংস্করণ এসেছে
+        </T>
+        <T muted center>
+          {message || 'অ্যাপটি চালাতে প্লে স্টোর থেকে আপডেট করে নিন।'}
+        </T>
+        <Button title="আপডেট করুন" icon="logo-google-playstore" onPress={openStore} />
       </View>
     );
   }

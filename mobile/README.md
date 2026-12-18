@@ -5,12 +5,12 @@
 - **চালানো (ডেভেলপমেন্ট):** `npm install` তারপর `npx expo start`
 - **টাইপ চেক:** `npm run typecheck`
 - **বিল্ড ও প্লে স্টোর:** `store/PLAY_STORE.md`
-- **সফটওয়্যার থেকে কাস্টমাইজ:** `APP_SETTINGS.md` (Firestore `siteSettings/appTheme`)
+- **সফটওয়্যার থেকে কাস্টমাইজ:** `APP_SETTINGS.md` (Firestore `appConfig/main`, সফটওয়্যারের "অ্যাপ কাস্টমাইজ")
 
 ## ফোল্ডার
 
 - `src/app/` স্ক্রিনগুলো (expo-router): ট্যাব (হোম, রেসিপি, প্রিয়, নোটিফিকেশন, প্রোফাইল), রেসিপি, ক্যাটাগরি, লগইন, প্ল্যান, পেমেন্ট, অর্ডার, প্রোফাইল এডিট, ইতিহাস, মেসেজ, টিপস, ব্লগ, যোগাযোগ
 - `src/lib/service.ts` সাইটের `src/services/firestoreService.ts` থেকে নেওয়া ডেটা ও নিয়ম (ফ্রি ১০টা রেসিপি, প্রিমিয়াম কোটা, পেমেন্ট অর্ডার)। সাইটে নিয়ম বদলালে এখানেও মিলিয়ে নিতে হবে।
-- `src/lib/appTheme.ts` সফটওয়্যারের সেটিংস পড়া/লেখা
+- `src/lib/appConfig.ts`, `src/lib/appTheme.ts` সফটওয়্যারের সেটিংস পড়া
 - `src/hooks/useRecipeAccess.ts` রেসিপি লক/আনলকের নিয়ম (সাইটের RecipeDetailPage এর মতো)
 - `store/` প্লে স্টোরের গ্রাফিক্স, লেখা ও গোপনীয়তা নীতির খসড়া

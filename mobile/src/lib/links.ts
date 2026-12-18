@@ -1,21 +1,30 @@
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
+import type { AppLinkType } from './appConfig';
 
-/** Opens a link saved in the app settings (banner button etc.). */
-export function openAppLink(link: string) {
-  if (link.startsWith('category:')) return router.push(`/category/${encodeURIComponent(link.slice(9))}`);
-  if (link.startsWith('recipe:')) return router.push(`/recipe/${link.slice(7)}`);
-  if (link.startsWith('url:')) return Linking.openURL(link.slice(4));
-  switch (link) {
+/** Opens where a banner from the admin software points. */
+export function openBannerLink(type: AppLinkType, value: string) {
+  const v = (value || '').trim();
+  switch (type) {
+    case 'recipe':
+      if (v) router.push(`/recipe/${encodeURIComponent(v)}`);
+      return;
+    case 'category':
+      if (v) router.push(`/category/${encodeURIComponent(v)}`);
+      return;
     case 'pricing':
-      return router.push('/plans');
+      router.push('/plans');
+      return;
     case 'tips':
-      return router.push('/tips');
+      router.push('/tips');
+      return;
     case 'blog':
-      return router.push('/blog');
-    case 'favorites':
-      return router.push('/favorites');
+      router.push('/blog');
+      return;
+    case 'url':
+      if (/^https:\/\//i.test(v)) Linking.openURL(v).catch(() => {});
+      return;
     default:
-      return router.push('/recipes');
+      return;
   }
 }

@@ -6,18 +6,32 @@ import { Card, Pic, T } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { PRIVACY_URL, SITE_URL } from '../lib/config';
+import { whatsappLink } from '../lib/siteExtras';
 
 export default function About() {
   const { theme, colors } = useAppTheme();
-  const { siteSettings } = useData();
-  const email = theme.contact.email || siteSettings?.contactEmail || '';
-  const phone = theme.contact.phone || siteSettings?.contactPhone || '';
-  const address = theme.contact.address || siteSettings?.contactAddress || '';
+  const { siteSettings, siteExtras } = useData();
+  const email = siteSettings?.contactEmail || '';
+  const phone = siteSettings?.contactPhone || '';
+  const address = siteSettings?.contactAddress || '';
+  const about = siteSettings?.footerNote || '';
+  const wa = whatsappLink(siteExtras.whatsappNumber);
 
   const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress?: () => void }[] = [];
   if (phone) rows.push({ icon: 'call-outline', label: phone, onPress: () => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`) });
   if (email) rows.push({ icon: 'mail-outline', label: email, onPress: () => Linking.openURL(`mailto:${email}`) });
+  if (wa) rows.push({ icon: 'logo-whatsapp', label: `WhatsApp: ${siteExtras.whatsappNumber}`, onPress: () => Linking.openURL(wa) });
   if (address) rows.push({ icon: 'location-outline', label: address });
+  const social: [keyof typeof siteExtras.social, keyof typeof Ionicons.glyphMap, string][] = [
+    ['facebook', 'logo-facebook', 'Facebook পেজ'],
+    ['youtube', 'logo-youtube', 'YouTube চ্যানেল'],
+    ['instagram', 'logo-instagram', 'Instagram'],
+    ['tiktok', 'logo-tiktok', 'TikTok'],
+  ];
+  for (const [k, icon, label] of social) {
+    const url = siteExtras.social[k];
+    if (url) rows.push({ icon, label, onPress: () => Linking.openURL(url) });
+  }
   rows.push({ icon: 'globe-outline', label: 'ওয়েবসাইট দেখুন', onPress: () => WebBrowser.openBrowserAsync(SITE_URL) });
   rows.push({ icon: 'shield-checkmark-outline', label: 'গোপনীয়তা নীতি', onPress: () => WebBrowser.openBrowserAsync(PRIVACY_URL) });
 
@@ -33,9 +47,9 @@ export default function About() {
             {theme.tagline}
           </T>
         ) : null}
-        {theme.aboutText ? (
+        {about ? (
           <T center size={14} style={{ marginTop: 6 }}>
-            {theme.aboutText}
+            {about}
           </T>
         ) : null}
       </Card>

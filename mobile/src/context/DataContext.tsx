@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { db } from '../lib/firebase';
+import { DEFAULT_SITE_EXTRAS, extrasFromDoc, type SiteExtras } from '../lib/siteExtras';
 import { sortByNewestCreatedAt, sortByOrderIndexAsc, sortRecipesNewestFirst } from '../lib/service';
 import type {
   BlogPost,
@@ -20,6 +21,7 @@ interface DataState {
   tips: CookingTip[];
   blogPosts: BlogPost[];
   siteSettings: SiteSettings | null;
+  siteExtras: SiteExtras;
 }
 
 const DataContext = createContext<DataState | null>(null);
@@ -31,6 +33,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [tips, setTips] = useState<CookingTip[]>([]);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
+  const [siteExtras, setSiteExtras] = useState<SiteExtras>(DEFAULT_SITE_EXTRAS);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
 
@@ -104,13 +107,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         (snap) => setSiteSettings(snap.exists() ? (snap.data() as SiteSettings) : null),
         () => {}
       ),
+      onSnapshot(
+        doc(db, 'siteSettings', 'siteExtras'),
+        (snap) => setSiteExtras(extrasFromDoc(snap.exists() ? (snap.data() as Record<string, unknown>) : null)),
+        () => {}
+      ),
     ];
     return () => unsubs.forEach((u) => u());
   }, []);
 
   const value = useMemo(
-    () => ({ loaded, error, recipes, categories, plans, tips, blogPosts, siteSettings }),
-    [loaded, error, recipes, categories, plans, tips, blogPosts, siteSettings]
+    () => ({ loaded, error, recipes, categories, plans, tips, blogPosts, siteSettings, siteExtras }),
+    [loaded, error, recipes, categories, plans, tips, blogPosts, siteSettings, siteExtras]
   );
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
