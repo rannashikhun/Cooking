@@ -1,0 +1,267 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import React from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useAppTheme } from '../context/ThemeContext';
+import { resolveImageUrl } from '../lib/format';
+
+type TProps = {
+  children?: React.ReactNode;
+  size?: number;
+  bold?: boolean;
+  color?: string;
+  muted?: boolean;
+  recipe?: boolean;
+  center?: boolean;
+  lines?: number;
+  style?: StyleProp<TextStyle>;
+  selectable?: boolean;
+};
+
+/** App text: uses the font and size chosen in the admin software. */
+export function T({ children, size = 15, bold, color, muted, recipe, center, lines, style, selectable }: TProps) {
+  const th = useAppTheme();
+  const fam = recipe ? th.recipeFont : th.font;
+  const scale = recipe ? th.recipeScale : th.scale;
+  return (
+    <Text
+      numberOfLines={lines}
+      selectable={selectable}
+      style={[
+        {
+          fontFamily: bold ? fam.bold : fam.regular,
+          fontSize: size * scale,
+          lineHeight: size * scale * 1.55,
+          color: color || (muted ? th.colors.muted : th.colors.text),
+          textAlign: center ? 'center' : undefined,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+type BtnProps = {
+  title: string;
+  onPress?: () => void;
+  variant?: 'primary' | 'accent' | 'outline' | 'ghost' | 'gold';
+  icon?: keyof typeof Ionicons.glyphMap;
+  loading?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  small?: boolean;
+};
+
+export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style, small }: BtnProps) {
+  const { colors, radius } = useAppTheme();
+  const bg =
+    variant === 'primary'
+      ? colors.primary
+      : variant === 'accent'
+        ? colors.accent
+        : variant === 'gold'
+          ? colors.gold
+          : 'transparent';
+  const fg = variant === 'outline' || variant === 'ghost' ? colors.primary : '#FFFFFF';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || loading}
+      style={({ pressed }) => [
+        {
+          backgroundColor: bg,
+          borderRadius: Math.min(radius, 14),
+          paddingVertical: small ? 8 : 13,
+          paddingHorizontal: small ? 14 : 18,
+          borderWidth: variant === 'outline' ? 1.5 : 0,
+          borderColor: colors.primary,
+          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+        },
+        style,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          {icon ? <Ionicons name={icon} size={small ? 16 : 19} color={fg} /> : null}
+          <T bold size={small ? 13 : 15} color={fg}>
+            {title}
+          </T>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+  const { colors, radius } = useAppTheme();
+  const base: ViewStyle = {
+    backgroundColor: colors.card,
+    borderRadius: radius,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  };
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.9 : 1 }, style]}>
+        {children}
+      </Pressable>
+    );
+  }
+  return <View style={[base, style]}>{children}</View>;
+}
+
+export function Input(props: TextInputProps & { label?: string; icon?: keyof typeof Ionicons.glyphMap }) {
+  const { colors, font, scale, radius } = useAppTheme();
+  const { label, icon, style, ...rest } = props;
+  return (
+    <View style={{ gap: 6 }}>
+      {label ? (
+        <T bold size={13}>
+          {label}
+        </T>
+      ) : null}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: props.multiline ? 'flex-start' : 'center',
+          borderWidth: 1,
+          borderColor: '#D1D5DB',
+          borderRadius: Math.min(radius, 12),
+          backgroundColor: colors.card,
+          paddingHorizontal: 12,
+          gap: 8,
+        }}
+      >
+        {icon ? <Ionicons name={icon} size={18} color={colors.muted} style={{ marginTop: props.multiline ? 12 : 0 }} /> : null}
+        <TextInput
+          placeholderTextColor="#9CA3AF"
+          {...rest}
+          style={[
+            {
+              flex: 1,
+              fontFamily: font.regular,
+              fontSize: 15 * scale,
+              color: colors.text,
+              paddingVertical: 11,
+              minHeight: props.multiline ? 90 : undefined,
+              textAlignVertical: props.multiline ? 'top' : 'center',
+            },
+            style,
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function Loader({ label }: { label?: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ padding: 40, alignItems: 'center', gap: 12 }}>
+      <ActivityIndicator size="large" color={colors.primary} />
+      {label ? <T muted>{label}</T> : null}
+    </View>
+  );
+}
+
+export function Empty({ icon = 'restaurant-outline', title, text, action }: {
+  icon?: keyof typeof Ionicons.glyphMap;
+  title: string;
+  text?: string;
+  action?: React.ReactNode;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ padding: 32, alignItems: 'center', gap: 10 }}>
+      <Ionicons name={icon} size={48} color={colors.muted} />
+      <T bold size={17} center>
+        {title}
+      </T>
+      {text ? (
+        <T muted center>
+          {text}
+        </T>
+      ) : null}
+      {action}
+    </View>
+  );
+}
+
+export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 22, marginBottom: 10 }}>
+      <T bold size={18} style={{ flex: 1 }}>
+        {title}
+      </T>
+      {action ? (
+        <Pressable onPress={onAction} hitSlop={10}>
+          <T bold size={13} color={colors.primary}>
+            {action} ›
+          </T>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function Badge({ label, color, icon }: { label: string; color: string; icon?: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+      {icon ? <Ionicons name={icon} size={12} color="#FFF" /> : null}
+      <T bold size={11} color="#FFF">
+        {label}
+      </T>
+    </View>
+  );
+}
+
+export function Pic({ uri, style, contentFit = 'cover' }: { uri?: string; style?: StyleProp<any>; contentFit?: 'cover' | 'contain' }) {
+  const src = resolveImageUrl(uri);
+  return (
+    <Image
+      source={src ? { uri: src } : require('../../assets/placeholder.png')}
+      style={[{ backgroundColor: '#EEE' }, style]}
+      contentFit={contentFit}
+      transition={200}
+      cachePolicy="memory-disk"
+    />
+  );
+}
+
+export function Avatar({ uri, name, size = 40 }: { uri?: string; name?: string; size?: number }) {
+  const { colors } = useAppTheme();
+  const src = resolveImageUrl(uri);
+  if (src) return <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+      <T bold size={size * 0.4} color="#FFF">
+        {(name || '?').trim().charAt(0)}
+      </T>
+    </View>
+  );
+}

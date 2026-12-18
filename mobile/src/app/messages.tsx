@@ -1,0 +1,152 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { collection, limitToLast, onSnapshot, orderBy, query } from 'firebase/firestore';
+import React, { useEffect, useRef, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Empty, Loader, T } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useAppTheme } from '../context/ThemeContext';
+import { db } from '../lib/firebase';
+import { timeAgo } from '../lib/format';
+import { markDirectThreadRead, sendDirectMessageAsUser } from '../lib/service';
+import type { DirectMessage } from '../lib/types';
+
+export default function Messages() {
+  const { user, unreadMessages } = useAuth();
+  const { colors, font, scale, radius } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const [msgs, setMsgs] = useState<DirectMessage[] | null>(null);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const listRef = useRef<FlatList<DirectMessage>>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, 'directThreads', user.uid, 'messages'), orderBy('createdAt', 'asc'), limitToLast(200));
+    return onSnapshot(
+      q,
+      (snap) => setMsgs(snap.docs.map((d) => ({ ...(d.data() as DirectMessage), id: d.id }))),
+      () => setMsgs([])
+    );
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (user && unreadMessages > 0) markDirectThreadRead(user.uid, 'user').catch(() => {});
+  }, [user?.uid, unreadMessages, msgs?.length]);
+
+  if (!user) return <Empty icon="log-in-outline" title="আগে লগইন করুন" action={<Button title="লগইন" onPress={() => router.push('/login')} />} />;
+  if (!msgs) return <Loader />;
+
+  const send = async () => {
+    const clean = text.trim();
+    if (!clean || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await sendDirectMessageAsUser({ user, text: clean });
+      setText('');
+    } catch {
+      setError('মেসেজ পাঠানো যায়নি, আবার চেষ্টা করুন।');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={90}>
+      <FlatList
+        ref={listRef}
+        data={msgs}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={{ padding: 16, gap: 8, flexGrow: 1 }}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+        ListEmptyComponent={
+          <Empty icon="chatbubbles-outline" title="এডমিনকে লিখুন" text="রেসিপি, পেমেন্ট বা একাউন্ট নিয়ে যেকোনো প্রশ্ন এখানে করুন।" />
+        }
+        renderItem={({ item }) => {
+          const mine = item.senderRole === 'user';
+          return (
+            <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%' }}>
+              <View
+                style={{
+                  backgroundColor: mine ? colors.primary : colors.card,
+                  borderRadius: radius,
+                  borderWidth: mine ? 0 : 1,
+                  borderColor: '#E5E7EB',
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                }}
+              >
+                {!mine ? (
+                  <T bold size={12} color={colors.primary}>
+                    {item.senderName || 'এডমিন'}
+                  </T>
+                ) : null}
+                <T size={14} color={mine ? '#FFF' : colors.text} selectable>
+                  {item.text}
+                </T>
+              </View>
+              <T muted size={10} style={{ textAlign: mine ? 'right' : 'left', marginTop: 2 }}>
+                {timeAgo(item.createdAt)}
+              </T>
+            </View>
+          );
+        }}
+      />
+      {error ? (
+        <T color={colors.accent} size={13} style={{ paddingHorizontal: 16 }}>
+          {error}
+        </T>
+      ) : null}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          gap: 8,
+          padding: 10,
+          paddingBottom: 10 + insets.bottom,
+          backgroundColor: colors.card,
+          borderTopWidth: 1,
+          borderTopColor: '#E5E7EB',
+        }}
+      >
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="মেসেজ লিখুন…"
+          placeholderTextColor={colors.muted}
+          multiline
+          maxLength={1000}
+          style={{
+            flex: 1,
+            minHeight: 44,
+            maxHeight: 120,
+            borderRadius: 22,
+            backgroundColor: colors.background,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            fontFamily: font.regular,
+            fontSize: 15 * scale,
+            color: colors.text,
+          }}
+        />
+        <Pressable
+          onPress={send}
+          disabled={sending || !text.trim()}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: text.trim() ? colors.primary : '#D1D5DB',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="send" size={19} color="#FFF" />
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
