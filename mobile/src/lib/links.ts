@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import type { AppLinkType } from './appConfig';
 
 /** Opens where a banner from the admin software points. */
-export function openBannerLink(type: AppLinkType, value: string) {
+export function openBannerLink(type: AppLinkType, value: string, purchasesEnabled = false) {
   const v = (value || '').trim();
   switch (type) {
     case 'recipe':
@@ -13,7 +13,7 @@ export function openBannerLink(type: AppLinkType, value: string) {
       if (v) router.push(`/category/${encodeURIComponent(v)}`);
       return;
     case 'pricing':
-      router.push('/plans');
+      if (purchasesEnabled) router.push('/plans');
       return;
     case 'tips':
       router.push('/tips');

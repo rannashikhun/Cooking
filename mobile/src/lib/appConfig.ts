@@ -76,6 +76,8 @@ export interface AppConfig {
   notices: AppNotice[];
   maintenance: { enabled: boolean; message: string };
   appUpdate: { minVersionCode: number; latestVersionCode: number; message: string; storeUrl: string };
+  /** Show plan buying (plans, checkout) in the app. Off by default for the Play Store. */
+  purchasesEnabled: boolean;
 }
 
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
@@ -125,6 +127,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   notices: [],
   maintenance: { enabled: false, message: 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।' },
   appUpdate: { minVersionCode: 0, latestVersionCode: 0, message: 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', storeUrl: '' },
+  purchasesEnabled: false,
 };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -206,5 +209,6 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       message: str(r.appUpdate?.message, 300, d.appUpdate.message),
       storeUrl: str(r.appUpdate?.storeUrl, 300),
     },
+    purchasesEnabled: bool(r.purchasesEnabled, false),
   };
 }

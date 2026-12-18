@@ -18,11 +18,11 @@ export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { recipes, loaded } = useData();
   const { user, updateUser } = useAuth();
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, theme } = useAppTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const recipe = recipes.find((r) => r.id === id);
-  const { content, loading, lockReason, freeUsed } = useRecipeAccess(recipe, toast);
+  const { content, loading, lockReason, freeUsed } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [favBusy, setFavBusy] = useState(false);
 
@@ -176,25 +176,34 @@ function Info({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; la
 
 function LockCard({ reason, freeUsed }: { reason: NonNullable<LockReason>; freeUsed: number }) {
   const { user } = useAuth();
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
+  const buy = theme.purchasesEnabled;
   const text: Record<NonNullable<LockReason>, { title: string; body: string }> = {
     premium: {
       title: 'এটি একটি প্রিমিয়াম রেসিপি',
-      body: user
+      body: !buy
+        ? user
+          ? 'এই রেসিপিটি প্রিমিয়াম সদস্যদের জন্য। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
+          : 'প্রিমিয়াম সদস্য হলে লগইন করে রেসিপিটি দেখুন।'
+        : user
         ? 'স্ট্যান্ডার্ড বা প্রো প্ল্যান নিলে প্রিমিয়াম রেসিপি আনলক হবে। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
         : 'প্রিমিয়াম রেসিপি দেখতে লগইন করে একটি প্ল্যান নিন।',
     },
     plan_expired: {
       title: 'আপনার প্ল্যানের মেয়াদ শেষ',
-      body: 'নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান রিনিউ করুন। আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
+      body: buy
+        ? 'নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান রিনিউ করুন। আগে খোলা রেসিপিগুলো খোলাই থাকবে।'
+        : 'আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
     },
     quota_paid: {
       title: 'প্ল্যানের রেসিপি লিমিট শেষ',
-      body: 'আপনার প্ল্যানের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আরও দেখতে নতুন প্যাক নিন।',
+      body: buy
+        ? 'আপনার প্ল্যানের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আরও দেখতে নতুন প্যাক নিন।'
+        : 'আপনার প্ল্যানের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
     },
     quota_basic: {
       title: `১০টি ফ্রি রেসিপি দেখা শেষ (${toBengaliDigits(Math.min(freeUsed, FREE_RECIPE_LIMIT))}/১০)`,
-      body: 'ফ্রিতে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে একটি প্ল্যান নিন।',
+      body: buy ? 'ফ্রিতে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে একটি প্ল্যান নিন।' : 'ফ্রিতে সর্বোচ্চ ১০টি রেসিপি দেখা যায়।',
     },
   };
   const t = text[reason];
@@ -206,11 +215,15 @@ function LockCard({ reason, freeUsed }: { reason: NonNullable<LockReason>; freeU
       <T bold size={18} center>{t.title}</T>
       <T muted center>{t.body}</T>
       {user ? (
-        <Button title="প্ল্যান দেখুন" icon="diamond" variant="gold" onPress={() => router.push('/plans')} style={{ alignSelf: 'stretch' }} />
+        buy ? (
+          <Button title="প্ল্যান দেখুন" icon="diamond" variant="gold" onPress={() => router.push('/plans')} style={{ alignSelf: 'stretch' }} />
+        ) : null
       ) : (
         <>
           <Button title="লগইন / একাউন্ট খুলুন" icon="log-in" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch' }} />
-          <Button title="প্ল্যান দেখুন" variant="outline" onPress={() => router.push('/plans')} style={{ alignSelf: 'stretch' }} />
+          {buy ? (
+            <Button title="প্ল্যান দেখুন" variant="outline" onPress={() => router.push('/plans')} style={{ alignSelf: 'stretch' }} />
+          ) : null}
         </>
       )}
     </Card>

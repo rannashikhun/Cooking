@@ -44,6 +44,7 @@ export interface AppThemeConfig {
   notices: AppNotice[];
   maintenance: AppConfig['maintenance'];
   appUpdate: AppConfig['appUpdate'];
+  purchasesEnabled: boolean;
 }
 
 const EXTRA_COLORS = { gold: '#D4A017', muted: '#6B7280' };
@@ -113,6 +114,7 @@ function fromConfig(config: AppConfig, siteColors: Partial<ThemeColors>, site: S
     notices: config.notices,
     maintenance: config.maintenance,
     appUpdate: config.appUpdate,
+    purchasesEnabled: config.purchasesEnabled,
   };
 }
 

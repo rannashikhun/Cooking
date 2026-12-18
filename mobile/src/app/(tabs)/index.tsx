@@ -222,7 +222,7 @@ function Row({ title, list, wide }: { title: string; list: import('../../lib/typ
 }
 
 function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number }) {
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, theme } = useAppTheme();
   const [index, setIndex] = useState(0);
   const w = width - 32;
   const h = Math.round((w * 9) / 16);
@@ -238,7 +238,7 @@ function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number 
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (w + 12)))}
       >
         {banners.map((b) => (
-          <Pressable key={b.id} onPress={() => openBannerLink(b.linkType, b.linkValue)} disabled={b.linkType === 'none'}>
+          <Pressable key={b.id} onPress={() => openBannerLink(b.linkType, b.linkValue, theme.purchasesEnabled)} disabled={b.linkType === 'none'}>
             <View style={{ width: w, height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: colors.primary }}>
               {b.imageUrl ? <Pic uri={b.imageUrl} style={{ position: 'absolute', width: w, height: h }} /> : null}
               {b.title || b.text ? (

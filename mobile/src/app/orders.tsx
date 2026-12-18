@@ -19,7 +19,7 @@ const STATUS: Record<SubscriptionOrder['status'], { label: string; key: 'gold' |
 
 export default function Orders() {
   const { user } = useAuth();
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
   const [orders, setOrders] = useState<SubscriptionOrder[] | null>(null);
 
   useEffect(() => {
@@ -69,7 +69,11 @@ export default function Orders() {
         <Empty
           icon="receipt-outline"
           title="এখনও কোনো অর্ডার নেই"
-          action={<Button title="প্ল্যান দেখুন" onPress={() => router.push('/plans')} style={{ marginTop: 8 }} />}
+          action={
+            theme.purchasesEnabled ? (
+              <Button title="প্ল্যান দেখুন" onPress={() => router.push('/plans')} style={{ marginTop: 8 }} />
+            ) : undefined
+          }
         />
       }
     />

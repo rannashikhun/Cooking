@@ -8,7 +8,8 @@ import { sortByOrderIndexAsc } from '../lib/service';
 
 export default function Plans() {
   const { plans, loaded } = useData();
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
+  if (!theme.purchasesEnabled) return <Empty icon="pricetags-outline" title="এখন অ্যাপে প্ল্যান কেনা বন্ধ আছে" />;
   if (!loaded) return <Loader />;
   const list = sortByOrderIndexAsc(plans);
   return (

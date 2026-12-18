@@ -21,7 +21,7 @@ const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 export default function Notifications() {
   const { user, notifications, unreadCount, unreadMessages } = useAuth();
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
 
   if (!user) {
     return (
@@ -39,6 +39,7 @@ export default function Notifications() {
   const open = (n: UserNotification) => {
     if (!n.isRead) markNotificationRead(user.uid, n.id).catch(() => {});
     if (n.recipeId) router.push(`/recipe/${n.recipeId}`);
+    else if (!theme.purchasesEnabled) return;
     else if (n.orderId || n.type.startsWith('payment')) router.push('/orders');
     else if (n.type === 'free_limit_reached' || n.type === 'pro_limit_reached' || n.type === 'plan_expiry_reminder')
       router.push('/plans');

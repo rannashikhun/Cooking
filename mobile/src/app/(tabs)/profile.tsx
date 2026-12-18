@@ -67,7 +67,9 @@ export default function Profile() {
     <Card style={{ padding: 0 }}>
       <Row icon="bulb-outline" label="রান্নার টিপস" onPress={() => router.push('/tips')} />
       <Row icon="newspaper-outline" label="ব্লগ" onPress={() => router.push('/blog')} />
-      <Row icon="pricetags-outline" label="প্ল্যান ও মূল্য" onPress={() => router.push('/plans')} />
+      {theme.purchasesEnabled ? (
+        <Row icon="pricetags-outline" label="প্ল্যান ও মূল্য" onPress={() => router.push('/plans')} />
+      ) : null}
       <Row icon="information-circle-outline" label="যোগাযোগ ও আমাদের কথা" onPress={() => router.push('/about')} />
       <Row icon="shield-checkmark-outline" label="গোপনীয়তা নীতি" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
     </Card>
@@ -193,14 +195,16 @@ export default function Profile() {
             </View>
           </View>
         ) : null}
-        {!isAdmin && !paid ? (
+        {theme.purchasesEnabled && !isAdmin && !paid ? (
           <Button title="প্রিমিয়াম প্ল্যান নিন" variant="gold" small onPress={() => router.push('/plans')} />
         ) : null}
       </Card>
 
       <Card style={{ padding: 0 }}>
         <Row icon="chatbubbles-outline" label="এডমিনের সাথে কথা" badge={unreadMessages} onPress={() => router.push('/messages')} />
-        <Row icon="receipt-outline" label="আমার অর্ডার" onPress={() => router.push('/orders')} />
+        {theme.purchasesEnabled ? (
+          <Row icon="receipt-outline" label="আমার অর্ডার" onPress={() => router.push('/orders')} />
+        ) : null}
         <Row icon="time-outline" label="সম্প্রতি দেখা রেসিপি" onPress={() => router.push('/history')} />
         <Row icon="heart-outline" label="প্রিয় রেসিপি" onPress={() => router.push('/favorites')} />
       </Card>

@@ -28,7 +28,7 @@ export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_pai
  * - a premium recipe needs an active paid plan with quota left, and once opened stays unlocked;
  * - free recipes: at most 10 different ones per person (guests counted on this phone).
  */
-export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void) {
+export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void, purchasesEnabled = false) {
   const { user, updateUser } = useAuth();
   const { plans, recipes } = useData();
   const [content, setContent] = useState<RecipeContent | null>(null);
@@ -105,7 +105,11 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         if (currentPremiumIds.length >= totalQuota) {
           lock('quota_paid');
           notifyProLimitReached(user.uid, totalQuota).then((sent) => {
-            if (sent) onToast?.('আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে। আরও দেখতে প্ল্যান আপগ্রেড করুন।');
+            if (sent) onToast?.(
+              purchasesEnabled
+                ? 'আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে। আরও দেখতে প্ল্যান আপগ্রেড করুন।'
+                : 'আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে।'
+            );
           });
           return;
         }
@@ -145,7 +149,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
           const next = saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, FREE_RECIPE_LIMIT);
           setGuestTick((t) => t + 1);
           if (next.length >= FREE_RECIPE_LIMIT) {
-            onToast?.('আপনার ১০টি ফ্রি রেসিপি দেখা শেষ। আরও দেখতে একাউন্ট খুলে প্ল্যান নিন।');
+            onToast?.(purchasesEnabled ? 'আপনার ১০টি ফ্রি রেসিপি দেখা শেষ। আরও দেখতে একাউন্ট খুলে প্ল্যান নিন।' : 'আপনার ১০টি ফ্রি রেসিপি দেখা শেষ।');
           }
         }
       }

@@ -23,7 +23,7 @@ export default function Checkout() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
   const { plans, siteSettings, siteExtras, loaded } = useData();
   const { user, updateUser } = useAuth();
-  const { colors, radius } = useAppTheme();
+  const { colors, radius, theme } = useAppTheme();
   const [method, setMethod] = useState<Method>('বিকাশ');
   const [sender, setSender] = useState('');
   const [txId, setTxId] = useState('');
@@ -32,6 +32,7 @@ export default function Checkout() {
   const [done, setDone] = useState<'active' | 'pending' | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
+  if (!theme.purchasesEnabled) return <Empty icon="pricetags-outline" title="এখন অ্যাপে প্ল্যান কেনা বন্ধ আছে" />;
   if (!loaded) return <Loader />;
   const plan = plans.find((p) => p.id === planId);
   if (!plan) {
