@@ -52,6 +52,7 @@ service cloud.firestore {
         return data.keys().hasAll(['appName', 'colors', 'homeSections', 'updatedAt']) &&
           data.keys().hasOnly([
             'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
+            'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
             'updatedBy', 'updatedAt'
           ]) &&
@@ -63,6 +64,10 @@ service cloud.firestore {
           (!('banners' in data) || (data.banners is list && data.banners.size() <= 5)) &&
           (!('notices' in data) || (data.notices is list && data.notices.size() <= 5)) &&
           (!('purchasesEnabled' in data) || data.purchasesEnabled is bool) &&
+          (!('recipeFont' in data) || (data.recipeFont is string && data.recipeFont.size() <= 40)) &&
+          (!('recipeFontSize' in data) || data.recipeFontSize in ['100', '105', '110', '115', '120']) &&
+          (!('showMembershipTab' in data) || data.showMembershipTab is bool) &&
+          (!('showCategoryBar' in data) || data.showCategoryBar is bool) &&
           (!('maintenance' in data) || data.maintenance is map) &&
           (!('appUpdate' in data) || data.appUpdate is map) &&
           data.updatedAt is timestamp;
@@ -719,7 +724,8 @@ service cloud.firestore {
             getAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)).data.status == 'active'
           )
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      // A member can delete their own profile (in-app "একাউন্ট মুছে ফেলুন").
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
 
       match /notifications/{notificationId} {
         allow list: if isOwner(userId) || isAdmin();

@@ -31,6 +31,10 @@ data code in `desktop/renderer/appConfig.ts`).
 | `colors.text` | string | `#1F2937` | Normal text (light mode). |
 | `darkModeAllowed` | bool | `true` | `false`: always use light mode. |
 | `purchasesEnabled` | bool | `false` | `true`: show plan buying (pricing, checkout) in the app. Missing or `false`: hide every buy button and page. Set by the switch "অ্যাপে প্ল্যান কেনা চালু" in the desktop app. |
+| `recipeFont` | string | `""` | Font for the recipe page (title, ingredients, steps, tip). One of `bensen`, `atma`, `alkatra`, `galada`, `tiro-italic`, `noto-serif`, `tiro`, `hind-siliguri`, `anek-bangla`, `baloo-da-2`, `mina`, `noto-sans`. Empty or unknown: use the site's mobile recipe font (`siteSettings/main.recipeFontMobile`), else `noto-serif`. |
+| `recipeFontSize` | string | `""` | Recipe text size: `100`, `105`, `110`, `115` or `120` (percent). Empty: use the site's mobile recipe size. |
+| `showMembershipTab` | bool | `true` | `false`: hide the "মেম্বারশিপ" tab in the bottom menu (and the plan links that lead to it). |
+| `showCategoryBar` | bool | `true` | `false`: hide the small category strip above the bottom menu (sorted by what the person reads most). |
 | `homeSections` | list of map | see below | Home screen parts, **in display order**. |
 | `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `tips`, `blog`. Ignore keys the app does not know. |
 | `homeSections[].title` | string (≤60) | | Heading shown above the part. |
@@ -81,6 +85,10 @@ details such as contact info and payment numbers stay in `siteSettings/main`.
               "background": "#FAFAF8", "surface": "#FFFFFF", "text": "#1F2937" },
   "darkModeAllowed": true,
   "purchasesEnabled": false,
+  "recipeFont": "noto-serif",
+  "recipeFontSize": "100",
+  "showMembershipTab": true,
+  "showCategoryBar": true,
   "homeSections": [
     { "key": "banners", "title": "ব্যানার স্লাইড", "show": true, "count": 0 },
     { "key": "featured", "title": "বাছাই করা রেসিপি", "show": true, "count": 5 }
