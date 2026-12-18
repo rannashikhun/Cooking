@@ -24,6 +24,7 @@ export type HomeSectionKey =
   | 'categories'
   | 'latest'
   | 'premium'
+  | 'free'
   | 'tips'
   | 'blog';
 
@@ -96,6 +97,7 @@ export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
   categories: 'ক্যাটাগরি',
   latest: 'নতুন রেসিপি',
   premium: 'প্রিমিয়াম রেসিপি',
+  free: 'ফ্রি রেসিপি',
   tips: 'রান্নার টিপস',
   blog: 'ব্লগ',
 };
@@ -133,8 +135,9 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     { key: 'banners', title: HOME_SECTION_LABELS.banners, show: true, count: 0 },
     { key: 'featured', title: HOME_SECTION_LABELS.featured, show: true, count: 5 },
     { key: 'categories', title: HOME_SECTION_LABELS.categories, show: true, count: 12 },
-    { key: 'latest', title: HOME_SECTION_LABELS.latest, show: true, count: 10 },
     { key: 'premium', title: HOME_SECTION_LABELS.premium, show: true, count: 10 },
+    { key: 'free', title: HOME_SECTION_LABELS.free, show: true, count: 10 },
+    { key: 'latest', title: HOME_SECTION_LABELS.latest, show: true, count: 10 },
     { key: 'tips', title: HOME_SECTION_LABELS.tips, show: true, count: 5 },
     { key: 'blog', title: HOME_SECTION_LABELS.blog, show: false, count: 5 },
   ],
@@ -178,8 +181,16 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       });
     }
   }
-  d.homeSections.forEach((s) => {
-    if (!seen.has(s.key)) sections.push({ ...s });
+  // A part the saved list doesn't have yet (like 'free', added later) goes right
+  // after the part that comes before it in the default order.
+  d.homeSections.forEach((s, i) => {
+    if (seen.has(s.key)) return;
+    const prevKey = i > 0 ? d.homeSections[i - 1].key : null;
+    const at = prevKey ? sections.findIndex((x) => x.key === prevKey) : -1;
+    if (at >= 0) sections.splice(at + 1, 0, { ...s });
+    else if (i === 0) sections.unshift({ ...s });
+    else sections.push({ ...s });
+    seen.add(s.key);
   });
 
   const linkTypes = Object.keys(LINK_LABELS) as AppLinkType[];

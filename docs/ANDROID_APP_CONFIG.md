@@ -36,7 +36,7 @@ data code in `desktop/renderer/appConfig.ts`).
 | `showMembershipTab` | bool | `true` | `false`: hide the "মেম্বারশিপ" tab in the bottom menu (and the plan links that lead to it). |
 | `showCategoryBar` | bool | `true` | `false`: hide the small category strip above the bottom menu (sorted by what the person reads most). |
 | `homeSections` | list of map | see below | Home screen parts, **in display order**. |
-| `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `tips`, `blog`. Ignore keys the app does not know. |
+| `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `free` (ফ্রি রেসিপি), `tips`, `blog`. Ignore keys the app does not know. |
 | `homeSections[].title` | string (≤60) | | Heading shown above the part. |
 | `homeSections[].show` | bool | | Hide the part when `false`. |
 | `homeSections[].count` | number (0–50) | | How many items to show. Not used for `banners`. |
@@ -64,7 +64,8 @@ data code in `desktop/renderer/appConfig.ts`).
 | `updatedAt` | timestamp | | Server time of the last save. |
 
 Default `homeSections` order: `banners`, `featured` (5), `categories` (12),
-`latest` (10), `premium` (10), `tips` (5), `blog` (5, hidden).
+`premium` (10), `free` (10), `latest` (10), `tips` (5), `blog` (5, hidden).
+A saved list that has no `free` entry yet gets it right after `premium`.
 
 ## Where the app gets the content
 
