@@ -13,9 +13,11 @@ import {
   LogOut,
   Mail,
   Palette,
+  PiggyBank,
   Search,
   Share2,
   ShieldCheck,
+  Smartphone,
   Trash2,
   Type,
   UserCheck,
@@ -38,6 +40,7 @@ import type {
   Recipe,
   RecipeCategory,
   SiteSettings,
+  SubscriptionOrder,
   SubscriptionPlan,
   UserProfile,
 } from '../../src/types';
@@ -48,8 +51,11 @@ import { openSite } from './bridge';
 import { Dashboard, type DashboardCounts } from './sections/Dashboard';
 import { ThemeSection } from './sections/ThemeSection';
 import { HomeSection } from './sections/HomeSection';
+import { FinanceSection } from './sections/FinanceSection';
+import { AppCustomizeSection } from './sections/AppCustomizeSection';
+import { currentMonthKey, incomeFromOrders, monthKeyOfMs, sum } from './finance';
 
-type CustomSection = 'dashboard' | 'theme' | 'home';
+type CustomSection = 'dashboard' | 'theme' | 'home' | 'finance' | 'app';
 
 interface NavItem {
   id: string;
@@ -87,6 +93,7 @@ const NAV: NavGroup[] = [
       { id: 'members-premium', label: 'প্রিমিয়াম সদস্য', icon: Crown, tab: 'users', memberView: 'premium', adminOnly: true },
       { id: 'members-pending', label: 'পেমেন্ট অনুমোদন', icon: UserCheck, tab: 'users', memberView: 'pending', adminOnly: true },
       { id: 'plans', label: 'সাবস্ক্রিপশন প্ল্যান', icon: CreditCard, tab: 'plans', adminOnly: true, sitePath: 'pricing' },
+      { id: 'finance', label: 'আয় ও খরচ', icon: PiggyBank, custom: 'finance', adminOnly: true },
     ],
   },
   {
@@ -101,6 +108,10 @@ const NAV: NavGroup[] = [
       { id: 'fonts', label: 'ফন্ট', icon: Type, tab: 'fonts', adminOnly: true },
       { id: 'settings', label: 'সাইটের তথ্য ও পেমেন্ট', icon: Wallet, tab: 'settings', adminOnly: true },
     ],
+  },
+  {
+    title: 'অ্যাপ',
+    items: [{ id: 'app', label: 'অ্যাপ কাস্টমাইজ', icon: Smartphone, custom: 'app', adminOnly: true }],
   },
   {
     title: 'প্রচার',
@@ -188,7 +199,10 @@ export function AdminShell({ user }: { user: UserProfile }) {
     premium: null,
     pendingPayments: null,
     unreadMessages: null,
+    incomeTotal: null,
+    incomeThisMonth: null,
   });
+  const [orders, setOrders] = useState<SubscriptionOrder[] | null>(null);
 
   const navGroups = useMemo(
     () =>
@@ -252,11 +266,18 @@ export function AdminShell({ user }: { user: UserProfile }) {
       ),
       onSnapshot(
         collection(db, 'subscriptionOrders'),
-        (snap) =>
+        (snap) => {
+          const list = snap.docs.map((d) => ({ ...(d.data() as SubscriptionOrder), id: d.id }));
+          const income = incomeFromOrders(list);
+          const month = currentMonthKey();
+          setOrders(list);
           setCounts((c) => ({
             ...c,
-            pendingPayments: snap.docs.filter((d) => d.data().status === 'pending').length,
-          })),
+            pendingPayments: list.filter((o) => o.status === 'pending').length,
+            incomeTotal: sum(income),
+            incomeThisMonth: sum(income.filter((i) => monthKeyOfMs(i.dateMs) === month)),
+          }));
+        },
         () => {}
       ),
       onSnapshot(
@@ -325,7 +346,7 @@ export function AdminShell({ user }: { user: UserProfile }) {
           ))}
         </nav>
         <div className="px-4 py-3 border-t border-white/10 text-[11px] text-white/45">
-          {isAdmin ? 'পূর্ণ অ্যাডমিন' : 'মডারেটর'} · সংস্করণ ১.০.০
+          {isAdmin ? 'পূর্ণ অ্যাডমিন' : 'মডারেটর'} · সংস্করণ ১.১.০
         </div>
       </aside>
 
@@ -366,15 +387,10 @@ export function AdminShell({ user }: { user: UserProfile }) {
 
         <main className="flex-1 min-h-0 overflow-y-auto rs-scroll bg-[#f5f6f3]">
           {active.custom === 'dashboard' && (
-            <Dashboard
-              recipes={recipes}
-              categories={categories}
-              tips={tips}
-              blogPosts={blogPosts}
-              counts={counts}
-              onGo={goTo}
-            />
+            <Dashboard recipes={recipes} counts={counts} onGo={goTo} />
           )}
+          {active.custom === 'finance' && <FinanceSection orders={orders} />}
+          {active.custom === 'app' && <AppCustomizeSection />}
           {active.custom === 'theme' && <ThemeSection />}
           {active.custom === 'home' && <HomeSection />}
 

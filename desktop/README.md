@@ -31,5 +31,13 @@ Bump `version` in `desktop/package.json` before each new installer.
 - Look settings (colours, logo, home sections, banner) are saved in the
   Firestore document `siteSettings/siteTheme`; the site reads it live
   (`src/utils/siteTheme.ts`). No database rule change is needed.
+- Dashboard "মোট আয়" and the "আয় ও খরচ" screen: income is the sum of approved
+  payments (`subscriptionOrders`, status `active`); expenses the admin writes
+  are kept in `adminExpenses/{id}` (admins only).
+- "অ্যাপ কাস্টমাইজ" saves the Android app's look in `appConfig/main`; fields are
+  in `docs/ANDROID_APP_CONFIG.md`.
+- These two need the rules block in `docs/firestore-rules-admin-finance-and-app.rules`
+  published in the Firebase console (Firestore → Rules). Rules in this repo are
+  not deployed automatically.
 - The installer is not code-signed, so Windows SmartScreen may warn on first run
   ("More info" → "Run anyway").

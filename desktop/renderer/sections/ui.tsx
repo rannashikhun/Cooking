@@ -102,12 +102,16 @@ export function SaveBar({
   error,
   onSave,
   onReset,
+  saveLabel = 'সাইটে সেভ করুন',
+  savedText = 'সেভ হয়েছে, সাইটে এখনই দেখা যাবে।',
 }: {
   dirty: boolean;
   state: SaveState;
   error?: string | null;
   onSave: () => void;
   onReset: () => void;
+  saveLabel?: string;
+  savedText?: string;
 }) {
   return (
     <div className="sticky bottom-0 z-10 -mx-6 mt-6 px-6 py-3 bg-white/95 backdrop-blur border-t border-gray-200 flex items-center gap-3">
@@ -116,7 +120,7 @@ export function SaveBar({
           <span className="text-red-600">{error || 'সেভ করা যায়নি। আবার চেষ্টা করুন।'}</span>
         ) : state === 'saved' && !dirty ? (
           <span className="inline-flex items-center gap-1.5 text-emerald-700">
-            <CheckCircle2 className="w-4 h-4" /> সেভ হয়েছে, সাইটে এখনই দেখা যাবে।
+            <CheckCircle2 className="w-4 h-4" /> {savedText}
           </span>
         ) : dirty ? (
           <span className="text-amber-700">কিছু বদল এখনো সেভ হয়নি।</span>
@@ -139,7 +143,7 @@ export function SaveBar({
         className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[color:var(--rs-primary)] text-white text-sm font-semibold hover:bg-[color:var(--rs-primary-dark)] disabled:opacity-40"
       >
         {state === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-        সাইটে সেভ করুন
+        {saveLabel}
       </button>
     </div>
   );

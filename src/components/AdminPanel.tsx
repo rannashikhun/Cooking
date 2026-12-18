@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -90,6 +90,8 @@ import { AdminSeoSettingsTab, AdminSocialShareTab } from './AdminSocialSeoTabs';
 import { AdminBackupTab } from './AdminBackupTab';
 import { AdminFontSettingsTab, type FontSettingsValues } from './AdminFontSettingsTab';
 import { AdminRecycleBinTab } from './AdminRecycleBinTab';
+import { AdminSiteSettingsTab, type SiteInfoValues } from './AdminSiteSettingsTab';
+import { AdminSideNav, type AdminSideNavGroup } from './AdminSideNav';
 import { AdminMemberPreviewModal } from './AdminMemberPreviewModal';
 import { Pagination } from './Pagination';
 import {
@@ -1794,15 +1796,122 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await commitSiteSettings();
-      notify('সাইট ও পেমেন্ট সেটিংস সফলভাবে আপডেট করা হয়েছে!');
-    } catch {
-      notify('সেটিংস আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'error');
-    }
+  // ---- Site info & payment page (new settings layout) ----
+  const siteInfoValues: SiteInfoValues = {
+    siteName: sSiteName,
+    tagline: sTagline,
+    showAnnouncement: Boolean(sShowAnnounce),
+    announcementText: sAnnounceText,
+    bkash: sBkash,
+    nagad: sNagad,
+    paymentInstructions: sPayInst,
+    email: sEmail,
+    phone: sPhone,
+    address: sAddress,
+    footer: sFooter,
   };
+
+  const savedSiteInfoValues = useMemo<SiteInfoValues>(
+    () => ({
+      siteName: siteSettings.siteName,
+      tagline: siteSettings.tagline,
+      showAnnouncement: Boolean(siteSettings.showAnnouncement),
+      announcementText: siteSettings.announcementText || '',
+      bkash: siteSettings.paymentBkashNumber || '',
+      nagad: siteSettings.paymentNagadNumber || '',
+      paymentInstructions: siteSettings.paymentInstructions || '',
+      email: siteSettings.contactEmail,
+      phone: siteSettings.contactPhone,
+      address: siteSettings.contactAddress,
+      footer: siteSettings.footerNote || '',
+    }),
+    [siteSettings]
+  );
+
+  const handleSiteInfoChange = <K extends keyof SiteInfoValues>(key: K, value: SiteInfoValues[K]) => {
+    const setters: { [P in keyof SiteInfoValues]: (v: SiteInfoValues[P]) => void } = {
+      siteName: setSSiteName,
+      tagline: setSTagline,
+      showAnnouncement: setSShowAnnounce,
+      announcementText: setSAnnounceText,
+      bkash: setSBkash,
+      nagad: setSNagad,
+      paymentInstructions: setSPayInst,
+      email: setSEmail,
+      phone: setSPhone,
+      address: setSAddress,
+      footer: setSFooter,
+    };
+    setters[key](value);
+  };
+
+  const showSideNav = !desktopSection && (adminView === 'customize' || !isFullAdmin);
+  const sideNavGroups: AdminSideNavGroup<Exclude<AdminTab, 'users'>>[] = isFullAdmin
+    ? [
+        {
+          title: 'কনটেন্ট',
+          items: [
+            { id: 'recipes', label: 'রেসিপি', icon: UtensilsCrossed, badge: recipes.length, badgeTone: 'muted' },
+            { id: 'categories', label: 'ক্যাটাগরি', icon: LayoutGrid, badge: categories.length, badgeTone: 'muted' },
+            { id: 'content', label: 'টিপস ও ব্লগ', icon: BookOpen },
+          ],
+        },
+        {
+          title: 'সদস্য ও পেমেন্ট',
+          items: [{ id: 'plans', label: 'সাবস্ক্রিপশন প্ল্যান', icon: CreditCard }],
+        },
+        {
+          title: 'যোগাযোগ',
+          items: [
+            {
+              id: 'messages',
+              label: 'বার্তা',
+              icon: Mail,
+              badge:
+                unreadDirectMessagesTotal +
+                messagesList.filter((m) => m.status === 'unread').length,
+              badgeTone: 'alert',
+            },
+          ],
+        },
+        {
+          title: 'সাইট সাজানো',
+          items: [
+            { id: 'fonts', label: 'ফন্ট', icon: Type },
+            { id: 'settings', label: 'সাইটের তথ্য ও পেমেন্ট', icon: Settings },
+          ],
+        },
+        {
+          title: 'প্রচার',
+          items: [
+            { id: 'seo', label: 'SEO', icon: Globe },
+            { id: 'social', label: 'সোশ্যাল শেয়ার', icon: Share2 },
+          ],
+        },
+        {
+          title: 'নিরাপত্তা',
+          items: [
+            { id: 'backup', label: 'ব্যাকআপ ও রিস্টোর', icon: HardDrive },
+            {
+              id: 'recycle-bin',
+              label: 'রিসাইকেল বিন',
+              icon: Trash2,
+              badge: recycleBinItems.length,
+              badgeTone: 'muted',
+            },
+          ],
+        },
+      ]
+    : [
+        {
+          title: 'কনটেন্ট',
+          items: [
+            { id: 'recipes', label: 'রেসিপি', icon: UtensilsCrossed, badge: recipes.length, badgeTone: 'muted' },
+            { id: 'categories', label: 'ক্যাটাগরি', icon: LayoutGrid, badge: categories.length, badgeTone: 'muted' },
+            { id: 'content', label: 'টিপস ও ব্লগ', icon: BookOpen },
+          ],
+        },
+      ];
 
   const handleSaveSocialSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2041,127 +2150,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
-      {/* Navigation Tabs — Dedicated Customize Page (Full Admin) OR 3-Tab Scoped Panel (Moderator) */}
-      {!desktopSection && (adminView === 'customize' || !isFullAdmin) && (
-        <div className="mt-6 flex flex-col items-center gap-2.5">
-          {isFullAdmin ? (
-            <>
-              {/* Customize Row 1: Content, Plans & Messages (No member tab here) */}
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {[
-                  { id: 'recipes', label: `রেসিপি (${toBengaliDigits(recipes.length)})`, icon: UtensilsCrossed },
-                  { id: 'categories', label: `ক্যাটাগরি (${toBengaliDigits(categories.length)})`, icon: LayoutGrid },
-                  { id: 'plans', label: 'সাবস্ক্রিপশন প্ল্যান', icon: CreditCard },
-                  { id: 'content', label: 'টিপস ও ব্লগ', icon: BookOpen },
-                  {
-                    id: 'messages',
-                    label: `বার্তা (${toBengaliDigits(messagesList.length + directThreads.length)})${
-                      unreadDirectMessagesTotal > 0
-                        ? ` · ${toBengaliDigits(unreadDirectMessagesTotal)} নতুন`
-                        : ''
-                    }`,
-                    icon: Mail,
-                  },
-                ].map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        const nextTab = tab.id as Exclude<AdminTab, 'users'>;
-                        setExpandedEditor(null);
-                        setLastCustomizeTab(nextTab);
-                        setActiveTab(nextTab);
-                      }}
-                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[color:var(--rs-primary)] text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Customize Row 2: Font, Social Share, SEO, Backup, Recycle Bin & Site/Payment Settings */}
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {[
-                  { id: 'fonts', label: 'ফন্ট সেটিংস', icon: Type },
-                  { id: 'social', label: 'সোশ্যাল মিডিয়া শেয়ার', icon: Share2 },
-                  { id: 'seo', label: 'SEO সেটিংস', icon: Globe },
-                  { id: 'backup', label: 'ব্যাকআপ ও রিস্টোর', icon: HardDrive },
-                  {
-                    id: 'recycle-bin',
-                    label: `রিসাইকেল বিন (${toBengaliDigits(recycleBinItems.length)})`,
-                    icon: Trash2,
-                  },
-                  { id: 'settings', label: 'সাইট ও পেমেন্ট সেটিংস', icon: Settings },
-                ].map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        const nextTab = tab.id as Exclude<AdminTab, 'users'>;
-                        setExpandedEditor(null);
-                        setLastCustomizeTab(nextTab);
-                        setActiveTab(nextTab);
-                      }}
-                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        active
-                          ? tab.id === 'recycle-bin'
-                            ? 'bg-[color:var(--rs-accent)] text-white'
-                            : 'bg-[color:var(--rs-primary)] text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            /* Moderator: ONLY 3 tabs — Recipes, Categories, Tips & Blog */
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {[
-                { id: 'recipes', label: `রেসিপি (${toBengaliDigits(recipes.length)})`, icon: UtensilsCrossed },
-                { id: 'categories', label: `ক্যাটাগরি (${toBengaliDigits(categories.length)})`, icon: LayoutGrid },
-                { id: 'content', label: 'টিপস ও ব্লগ', icon: BookOpen },
-              ].map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setExpandedEditor(null);
-                      setActiveTab(tab.id as AdminTab);
-                    }}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[color:var(--rs-primary)] text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+      {/* Grouped side menu (same look as the Windows admin app) — Customize page (Full Admin) OR Moderator panel */}
+      <div
+        className={
+          showSideNav
+            ? 'mt-6 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-6 lg:items-start'
+            : ''
+        }
+      >
+      {showSideNav && (
+        <AdminSideNav<Exclude<AdminTab, 'users'>>
+          title={isFullAdmin ? 'কাস্টমাইজ ও সেটিংস' : 'কনটেন্ট'}
+          subtitle={isFullAdmin ? 'সাইটের সব কিছু এক জায়গায়' : 'মোডারেটর প্যানেল'}
+          groups={sideNavGroups}
+          active={(activeTab === 'users' ? 'recipes' : activeTab) as Exclude<AdminTab, 'users'>}
+          onSelect={(nextTab) => {
+            setExpandedEditor(null);
+            if (isFullAdmin) setLastCustomizeTab(nextTab);
+            setActiveTab(nextTab);
+          }}
+        />
       )}
+      <div
+        className={
+          showSideNav ? 'min-w-0 mt-4 lg:mt-0 [&>*:first-child]:lg:mt-0' : ''
+        }
+      >
 
       {/* TAB 1: PAYMENT VERIFICATION, ORDERS & USERS (Main Dashboard only) */}
       {isFullAdmin && adminView === 'dashboard' && activeTab === 'users' && (
@@ -4745,140 +4759,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
       )}
 
-      {/* TAB 10: SITE & PAYMENT SETTINGS */}
+      {/* TAB 10: SITE INFO, CONTACT, PAYMENT METHODS, ANNOUNCEMENT & FOOTER */}
       {isFullAdmin && activeTab === 'settings' && (
-        <form
-          onSubmit={handleSaveSettings}
-          className="mt-6 max-w-2xl bg-white rounded-2xl border border-gray-200 p-6 space-y-4"
-        >
-          <h2 className="text-base font-bold text-[#1A1A1A]">সাধারণ সাইট ও পেমেন্ট সেটিংস</h2>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">ওয়েবসাইটের নাম</label>
-            <input
-              type="text"
-              required
-              value={sSiteName}
-              onChange={(e) => setSSiteName(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-gray-200 rounded-xl"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">ট্যাগলাইন</label>
-            <input
-              type="text"
-              required
-              value={sTagline}
-              onChange={(e) => setSTagline(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-gray-200 rounded-xl"
-            />
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#F8F8F5] border border-gray-200 space-y-3">
-            <p className="text-xs font-bold text-[color:var(--rs-primary)]">ম্যানুয়াল পেমেন্ট নম্বর (বিকাশ / নগদ)</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">বিকাশ নম্বর</label>
-                <input
-                  type="text"
-                  value={sBkash}
-                  onChange={(e) => setSBkash(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">নগদ নম্বর</label>
-                <input
-                  type="text"
-                  value={sNagad}
-                  onChange={(e) => setSNagad(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">পেমেন্ট নির্দেশনা</label>
-              <textarea
-                rows={2}
-                value={sPayInst}
-                onChange={(e) => setSPayInst(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white"
-              />
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 space-y-2.5">
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={sShowAnnounce}
-                onChange={(e) => setSShowAnnounce(e.target.checked)}
-                className="w-4 h-4 accent-[color:var(--rs-primary)]"
-              />
-              উপরের ঘোষণা ব্যানার দেখান
-            </label>
-            <input
-              type="text"
-              value={sAnnounceText}
-              onChange={(e) => setSAnnounceText(e.target.value)}
-              placeholder="ঘোষণার লেখা..."
-              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">যোগাযোগ ইমেইল</label>
-              <input
-                type="email"
-                required
-                value={sEmail}
-                onChange={(e) => setSEmail(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">যোগাযোগ ফোন</label>
-              <input
-                type="text"
-                required
-                value={sPhone}
-                onChange={(e) => setSPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">ঠিকানা</label>
-            <input
-              type="text"
-              required
-              value={sAddress}
-              onChange={(e) => setSAddress(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">ফুটার লেখা</label>
-            <input
-              type="text"
-              value={sFooter}
-              onChange={(e) => setSFooter(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer"
-          >
-            সেটিংস সংরক্ষণ করুন
-          </button>
-        </form>
+        <AdminSiteSettingsTab
+          values={siteInfoValues}
+          savedValues={savedSiteInfoValues}
+          onChange={handleSiteInfoChange}
+          onSaveSiteInfo={async () => {
+            await commitSiteSettings();
+          }}
+          inDesktop={Boolean(desktopSection)}
+        />
       )}
+
+      </div>
+      </div>
 
       {/* Rich Member Profile Preview, Login Device/Area, Address & Direct Messaging Modal */}
       {(() => {

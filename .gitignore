@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Desktop app icons are needed to build the installer
+!desktop/build/

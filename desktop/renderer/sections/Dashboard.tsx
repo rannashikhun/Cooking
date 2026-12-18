@@ -1,7 +1,6 @@
 import {
   BookOpen,
   Crown,
-  FolderTree,
   Home,
   Lock,
   Mail,
@@ -10,29 +9,31 @@ import {
   UserCheck,
   Users,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react';
-import type { BlogPost, CookingTip, Recipe, RecipeCategory } from '../../../src/types';
+import type { Recipe } from '../../../src/types';
 import { toBn } from '../bridge';
+import { formatTaka } from '../finance';
 
 export interface DashboardCounts {
   members: number | null;
   premium: number | null;
   pendingPayments: number | null;
   unreadMessages: number | null;
+  /** Approved payments, in taka: all time and this month. */
+  incomeTotal: number | null;
+  incomeThisMonth: number | null;
 }
 
 interface DashboardProps {
   recipes: Recipe[];
-  categories: RecipeCategory[];
-  tips: CookingTip[];
-  blogPosts: BlogPost[];
   counts: DashboardCounts;
   onGo: (id: string) => void;
 }
 
 const num = (n: number | null) => (n === null ? '…' : toBn(n));
 
-export function Dashboard({ recipes, categories, tips, blogPosts, counts, onGo }: DashboardProps) {
+export function Dashboard({ recipes, counts, onGo }: DashboardProps) {
   const premiumRecipes = recipes.filter((r) => r.isPremium).length;
   const freeRecipes = recipes.length - premiumRecipes;
 
@@ -42,7 +43,16 @@ export function Dashboard({ recipes, categories, tips, blogPosts, counts, onGo }
     { label: 'প্রিমিয়াম সদস্য', value: num(counts.premium), sub: 'চালু থাকা প্ল্যান', icon: Crown, go: 'members-premium' },
     { label: 'অনুমোদনের অপেক্ষায়', value: num(counts.pendingPayments), sub: 'পেমেন্ট দেখে অনুমোদন দিন', icon: UserCheck, go: 'members-pending', alert: (counts.pendingPayments || 0) > 0 },
     { label: 'না-পড়া বার্তা', value: num(counts.unreadMessages), sub: 'যোগাযোগ ফর্ম থেকে', icon: Mail, go: 'messages', alert: (counts.unreadMessages || 0) > 0 },
-    { label: 'ক্যাটাগরি', value: num(categories.length), sub: `টিপস ${toBn(tips.length)} · ব্লগ ${toBn(blogPosts.length)}`, icon: FolderTree, go: 'categories' },
+    {
+      label: 'মোট আয়',
+      value: counts.incomeTotal === null ? '…' : formatTaka(counts.incomeTotal),
+      sub:
+        counts.incomeThisMonth === null
+          ? 'অনুমোদিত পেমেন্ট থেকে'
+          : `এই মাসে ${formatTaka(counts.incomeThisMonth)} · চাপলে খরচের হিসাব`,
+      icon: Wallet,
+      go: 'finance',
+    },
   ];
 
   const shortcuts = [
