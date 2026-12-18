@@ -546,6 +546,9 @@ export function AppCustomizeSection() {
                               {s.key === 'premium' && k === 0 && (
                                 <span className="m-1 inline-block text-[8px] px-1 rounded text-white" style={{ background: c.accent }}>প্রিমিয়াম</span>
                               )}
+                              {s.key === 'free' && k === 0 && (
+                                <span className="m-1 inline-block text-[8px] px-1 rounded text-white" style={{ background: c.primary }}>ফ্রি</span>
+                              )}
                             </div>
                           ))}
                         </div>
