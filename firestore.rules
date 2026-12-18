@@ -6,6 +6,75 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ---- Added for the desktop admin app (v1.1.0) ----------------------------
+    // Self-contained: it can be pasted on its own in the Firebase console, right
+    // under the line  match /databases/{database}/documents {
+
+    // 13. Admin expense notes ("আয় ও খরচ" in the desktop app). Admins only.
+    match /adminExpenses/{expenseId} {
+      function rsExpenseAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true && (
+          request.auth.token.email == 'rannashikhun@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+      }
+      function rsValidExpense(data) {
+        return data.keys().hasAll(['amount', 'date', 'note', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['amount', 'date', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+          data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+          data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+          data.note is string && data.note.size() >= 1 && data.note.size() <= 300 &&
+          (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() <= 128)) &&
+          data.createdAt is timestamp && data.updatedAt is timestamp;
+      }
+      allow list: if rsExpenseAdmin();
+      allow get: if rsExpenseAdmin();
+      allow create: if expenseId.matches('^[a-zA-Z0-9_-]{1,128}$') && rsExpenseAdmin() &&
+        rsValidExpense(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if rsExpenseAdmin() && rsValidExpense(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if rsExpenseAdmin();
+    }
+
+    // 14. Android app look and settings (appConfig/main). Anyone can read it,
+    // only admins can change it. Fields: docs/ANDROID_APP_CONFIG.md
+    match /appConfig/{configId} {
+      function rsConfigAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true && (
+          request.auth.token.email == 'rannashikhun@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+      }
+      function rsValidAppConfig(data) {
+        return data.keys().hasAll(['appName', 'colors', 'homeSections', 'updatedAt']) &&
+          data.keys().hasOnly([
+            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed',
+            'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
+            'updatedBy', 'updatedAt'
+          ]) &&
+          data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 40 &&
+          data.colors is map &&
+          data.homeSections is list && data.homeSections.size() <= 20 &&
+          (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 120)) &&
+          (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 150000)) &&
+          (!('banners' in data) || (data.banners is list && data.banners.size() <= 5)) &&
+          (!('notices' in data) || (data.notices is list && data.notices.size() <= 5)) &&
+          (!('maintenance' in data) || data.maintenance is map) &&
+          (!('appUpdate' in data) || data.appUpdate is map) &&
+          data.updatedAt is timestamp;
+      }
+      allow list: if false;
+      allow get: if configId.matches('^[a-zA-Z0-9_-]{1,64}$');
+      allow create, update: if configId.matches('^[a-zA-Z0-9_-]{1,64}$') && rsConfigAdmin() &&
+        rsValidAppConfig(request.resource.data) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    // ---- End of desktop admin app block ---------------------------------------
+
     // Core helper primitives
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
