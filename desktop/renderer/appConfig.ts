@@ -72,6 +72,8 @@ export interface AppConfig {
   logoUrl: string;
   colors: AppColors;
   darkModeAllowed: boolean;
+  /** Show plan buying (pricing/checkout) in the Android app. Off by default. */
+  purchasesEnabled: boolean;
   homeSections: AppHomeSection[];
   banners: AppBanner[];
   notices: AppNotice[];
@@ -113,6 +115,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     text: '#1F2937',
   },
   darkModeAllowed: true,
+  purchasesEnabled: false,
   homeSections: [
     { key: 'banners', title: HOME_SECTION_LABELS.banners, show: true, count: 0 },
     { key: 'featured', title: HOME_SECTION_LABELS.featured, show: true, count: 5 },
@@ -194,6 +197,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     logoUrl: str(r.logoUrl, LOGO_MAX_CHARS),
     colors,
     darkModeAllowed: bool(r.darkModeAllowed, d.darkModeAllowed),
+    purchasesEnabled: bool(r.purchasesEnabled, false),
     homeSections: sections,
     banners,
     notices,

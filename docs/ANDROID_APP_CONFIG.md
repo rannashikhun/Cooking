@@ -30,6 +30,7 @@ data code in `desktop/renderer/appConfig.ts`).
 | `colors.surface` | string | `#FFFFFF` | Cards and boxes (light mode). |
 | `colors.text` | string | `#1F2937` | Normal text (light mode). |
 | `darkModeAllowed` | bool | `true` | `false`: always use light mode. |
+| `purchasesEnabled` | bool | `false` | `true`: show plan buying (pricing, checkout) in the app. Missing or `false`: hide every buy button and page. Set by the switch "অ্যাপে প্ল্যান কেনা চালু" in the desktop app. |
 | `homeSections` | list of map | see below | Home screen parts, **in display order**. |
 | `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `tips`, `blog`. Ignore keys the app does not know. |
 | `homeSections[].title` | string (≤60) | | Heading shown above the part. |
@@ -79,6 +80,7 @@ details such as contact info and payment numbers stay in `siteSettings/main`.
   "colors": { "primary": "#1B4D24", "primaryDark": "#143A1B", "accent": "#B92B27",
               "background": "#FAFAF8", "surface": "#FFFFFF", "text": "#1F2937" },
   "darkModeAllowed": true,
+  "purchasesEnabled": false,
   "homeSections": [
     { "key": "banners", "title": "ব্যানার স্লাইড", "show": true, "count": 0 },
     { "key": "featured", "title": "বাছাই করা রেসিপি", "show": true, "count": 5 }

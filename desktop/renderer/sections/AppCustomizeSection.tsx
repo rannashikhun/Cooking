@@ -367,6 +367,15 @@ export function AppCustomizeSection() {
             </div>
           </Card>
 
+          <Card title="প্ল্যান কেনা" hint="অ্যাপের ভেতরে প্রিমিয়াম প্ল্যান কেনার অংশ দেখানো হবে কি না।">
+            <Toggle
+              label="অ্যাপে প্ল্যান কেনা চালু"
+              hint="বন্ধ থাকলে অ্যাপে প্ল্যান কেনার বোতাম ও পাতা দেখাবে না। ওয়েবসাইটে কেনা আগের মতোই চলবে।"
+              checked={draft.purchasesEnabled}
+              onChange={(v) => edit((d) => ({ ...d, purchasesEnabled: v }))}
+            />
+          </Card>
+
           <Card title="রক্ষণাবেক্ষণ ও আপডেট" hint="জরুরি কাজের সময় অ্যাপ সাময়িক বন্ধ রাখা, আর পুরনো অ্যাপ ব্যবহারকারীদের আপডেট করতে বলা।">
             <Toggle
               label="অ্যাপ সাময়িক বন্ধ রাখুন"

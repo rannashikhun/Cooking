@@ -51,7 +51,7 @@ service cloud.firestore {
       function rsValidAppConfig(data) {
         return data.keys().hasAll(['appName', 'colors', 'homeSections', 'updatedAt']) &&
           data.keys().hasOnly([
-            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed',
+            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
             'updatedBy', 'updatedAt'
           ]) &&
@@ -62,6 +62,7 @@ service cloud.firestore {
           (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 150000)) &&
           (!('banners' in data) || (data.banners is list && data.banners.size() <= 5)) &&
           (!('notices' in data) || (data.notices is list && data.notices.size() <= 5)) &&
+          (!('purchasesEnabled' in data) || data.purchasesEnabled is bool) &&
           (!('maintenance' in data) || data.maintenance is map) &&
           (!('appUpdate' in data) || data.appUpdate is map) &&
           data.updatedAt is timestamp;
