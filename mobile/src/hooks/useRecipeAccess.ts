@@ -18,9 +18,24 @@ import {
   recordRecipeViewHistory,
   saveLocalRecipeRead,
 } from '../lib/service';
+import { toBengaliDigits as toBn } from '../lib/format';
 import type { Recipe, RecipeContent } from '../lib/types';
 
-export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | null;
+export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | 'guest_limit' | null;
+
+/** A guest (not logged in) can read this many free recipes; after logging in the total is FREE_RECIPE_LIMIT, counted from the guest's reads. */
+export const GUEST_FREE_LIMIT = 5;
+
+export interface AccessCounts {
+  kind: 'guest' | 'free' | 'paid' | 'admin';
+  freeUsed: number;
+  freeLimit: number;
+  premiumUsed: number;
+  premiumQuota: number;
+  premiumLeft: number;
+  /** This recipe was opened before, so it did not count again. */
+  alreadyOpen: boolean;
+}
 
 /**
  * Same access rules as the site's RecipeDetailPage:
@@ -130,6 +145,11 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       // Free recipe
       const currentFreeIds = getUserFreeUnlockedIds(user, recipes);
       const already = currentFreeIds.includes(recipe.id);
+      if (!user && !already && currentFreeIds.length >= GUEST_FREE_LIMIT) {
+        lock('guest_limit');
+        onToast?.(`অতিথি হিসেবে ${toBn(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে আরও রেসিপি দেখতে পারবেন।`);
+        return;
+      }
       if (!already && currentFreeIds.length >= FREE_RECIPE_LIMIT) {
         lock('quota_basic');
         if (user) {
@@ -148,8 +168,8 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         } else {
           const next = saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, FREE_RECIPE_LIMIT);
           setGuestTick((t) => t + 1);
-          if (next.length >= FREE_RECIPE_LIMIT) {
-            onToast?.(purchasesEnabled ? 'আপনার ১০টি ফ্রি রেসিপি দেখা শেষ। আরও দেখতে একাউন্ট খুলে প্ল্যান নিন।' : 'আপনার ১০টি ফ্রি রেসিপি দেখা শেষ।');
+          if (next.length >= GUEST_FREE_LIMIT) {
+            onToast?.(`অতিথি হিসেবে আপনার ${toBn(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। আরও দেখতে লগইন করুন।`);
           }
         }
       }
@@ -169,6 +189,19 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length]);
 
-  const freeUsed = getUserFreeUnlockedIds(user, recipes).length;
-  return { content, loading, lockReason, freeUsed, guestTick };
+  const freeIds = getUserFreeUnlockedIds(user, recipes);
+  const premiumIds = getUserPremiumUnlockedIds(user, recipes);
+  const paid = isPaidPlanActive(user);
+  const premiumQuota = getUserPremiumQuota(user, plans, recipes);
+  const freeUsed = freeIds.length;
+  const counts: AccessCounts = {
+    kind: isAdmin ? 'admin' : !user ? 'guest' : paid ? 'paid' : 'free',
+    freeUsed,
+    freeLimit: user ? FREE_RECIPE_LIMIT : GUEST_FREE_LIMIT,
+    premiumUsed: premiumIds.length,
+    premiumQuota,
+    premiumLeft: paid ? Math.max(0, premiumQuota - premiumIds.length) : 0,
+    alreadyOpen: false,
+  };
+  return { content, loading, lockReason, freeUsed, guestTick, counts, freeIds, premiumIds };
 }

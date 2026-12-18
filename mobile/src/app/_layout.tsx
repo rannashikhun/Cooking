@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '../components/AnimatedSplash';
-import { OfflineGate } from '../components/Offline';
+import { OfflineFavoritesSync, OfflineGate } from '../components/Offline';
 import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
 import { AuthProvider } from '../context/AuthContext';
@@ -51,6 +51,7 @@ export default function RootLayout() {
               <UiProvider>
                 <AppStack />
                 <SideMenu />
+                <OfflineFavoritesSync />
                 <OfflineGate />
                 <SplashGate />
               </UiProvider>

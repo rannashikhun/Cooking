@@ -20,7 +20,7 @@ export default function CategoryScreen() {
         data={list}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{ paddingVertical: 16 }}
-        renderItem={({ item }) => <RecipeCard recipe={item} layout="list" />}
+        renderItem={({ item }) => <RecipeCard recipe={item} layout="feature" />}
         ListEmptyComponent={<Empty title="এই ক্যাটাগরিতে এখনও রেসিপি নেই" />}
       />
     </>

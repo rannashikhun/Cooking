@@ -38,7 +38,8 @@ export default function Favorites() {
           contentContainerStyle={{ paddingBottom: 24 }}
           ListHeaderComponent={
             favs.length ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 }}>
+              <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 }}>
                 <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: '#FDECEC', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="heart" size={16} color="#E0245E" />
                 </View>
@@ -48,6 +49,11 @@ export default function Favorites() {
                 <T muted size={12.5}>
                   {toBengaliDigits(favs.length)}টি
                 </T>
+              </View>
+              <View style={{ marginHorizontal: 16, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#EEF6F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Ionicons name="cloud-download-outline" size={16} color="#1E7B34" />
+                <T size={12} color="#1E5A2B" style={{ flex: 1 }}>খোলা প্রিয় রেসিপিগুলো ফোনে রাখা থাকে, ইন্টারনেট ছাড়াও দেখতে পারবেন।</T>
+              </View>
               </View>
             ) : undefined
           }

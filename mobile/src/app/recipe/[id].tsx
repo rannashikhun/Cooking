@@ -4,25 +4,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Comments } from '../../components/Comments';
-import { RecipeCard } from '../../components/RecipeCard';
+import { FloatingBottomNav, useHideOnScroll } from '../../components/BottomBar';
+import { AccessBadge, RecipeCard } from '../../components/RecipeCard';
 import { Empty, Loader, Pic, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { useUi } from '../../context/UiContext';
-import { useRecipeAccess, type LockReason } from '../../hooks/useRecipeAccess';
+import { GUEST_FREE_LIMIT, useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks/useRecipeAccess';
+import { removeOfflineRecipe, saveOfflineRecipe } from '../../lib/offlineRecipes';
 import { SITE_URL } from '../../lib/config';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
-import {
-  FREE_RECIPE_LIMIT,
-  getRemainingNewPremiumSlots,
-  getUserPremiumQuota,
-  getUserPremiumUnlockedIds,
-  isPaidPlanActive,
-  recordRecipeInterestSignal,
-  toggleFavoriteRecipe,
-} from '../../lib/service';
+import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
 
 /** Colours of the site's recipe "diary page". */
 const D = {
@@ -59,7 +53,9 @@ export default function RecipeDetail() {
   const toast = useToast();
   const { width } = useWindowDimensions();
   const recipe = recipes.find((r) => r.id === id);
-  const { content, loading, lockReason, freeUsed } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
+  const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
+  const { hidden, onScroll } = useHideOnScroll();
+  const [openedBefore, setOpenedBefore] = useState<boolean | null>(null);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [favBusy, setFavBusy] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -72,6 +68,21 @@ export default function RecipeDetail() {
     bumpInterest();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id, user?.uid]);
+
+  useEffect(() => {
+    if (!recipe || openedBefore !== null) return;
+    setOpenedBefore((recipe.isPremium ? premiumIds : freeIds).includes(recipe.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe?.id]);
+
+  // Favourites are kept on the phone for reading without internet.
+  const favNow = Boolean(recipe && user?.favoriteRecipeIds?.includes(recipe.id));
+  useEffect(() => {
+    if (!recipe) return;
+    if (favNow && content) saveOfflineRecipe(recipe, content);
+    else if (!favNow) removeOfflineRecipe(recipe.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [favNow, content, recipe?.id]);
 
   const related = useMemo(() => {
     if (!recipe) return [];
@@ -108,7 +119,6 @@ export default function RecipeDetail() {
     .filter((i) => Boolean(stepImages[i] && String(stepImages[i]).trim()));
 
   const isAdmin = user?.role === 'admin';
-  const paidActive = isPaidPlanActive(user);
   const showPlans = theme.showMembershipTab || theme.purchasesEnabled;
   const openPlans = () => router.push(theme.showMembershipTab ? '/membership' : '/plans');
   const rating = `${toBengaliDigits((recipe.rating || 0).toFixed(1))} (${toBengaliDigits(recipe.ratingCount || 0)})`;
@@ -131,22 +141,13 @@ export default function RecipeDetail() {
           ),
         }}
       />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 110 }} onScroll={onScroll} scrollEventThrottle={32}>
         {/* Thumbnail stays on top, sized like the site's (h-44). */}
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 * Math.max(1, Math.min(s, 1.15)) }} />
-        </View>
-
-        {/* Share + favourite, like the site's top row */}
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginHorizontal: 16, marginTop: 12 }}>
-          <Pressable onPress={share} style={pill(D.sheet, D.btnBorder)}>
-            <Ionicons name="share-social-outline" size={15} color={colors.primary} />
-            <T bold size={12} color="#3D352B">শেয়ার করুন</T>
-          </Pressable>
-          <Pressable onPress={toggleFav} disabled={favBusy} style={pill(isFav ? '#FDECF1' : D.sheet, isFav ? '#F4B7C9' : D.btnBorder)}>
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={16} color={D.heart} />
-            <T bold size={12} color={isFav ? D.heart : '#3D352B'}>{isFav ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</T>
-          </Pressable>
+          <View style={{ position: 'absolute', top: 10, left: 10 }}>
+            <AccessBadge premium={recipe.isPremium} />
+          </View>
         </View>
 
         {/* Diary sheet */}
@@ -160,8 +161,6 @@ export default function RecipeDetail() {
               }}>
                 {recipe.category}
               </T>
-              <T size={12} color={D.dot}>·</T>
-              <T bold size={12} color={recipe.isPremium ? '#A66E00' : colors.primary}>{recipe.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}</T>
               <T size={12} color={D.dot}>·</T>
               <T bold size={12} color={D.meta}>{recipe.cuisine || 'বাঙ্গালি'}</T>
               <T size={12} color={D.dot}>·</T>
@@ -185,45 +184,14 @@ export default function RecipeDetail() {
           </View>
 
           {/* Quota line */}
-          {!isAdmin ? (
-            <View style={{ backgroundColor: D.quotaBg, borderWidth: 1, borderColor: D.quotaBorder, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, gap: 4 }}>
-              <T size={12} color="#4A4136">
-                {recipe.isPremium ? (
-                  <>
-                    প্রিমিয়াম কোটা:{' '}
-                    <T bold size={12} color={colors.primary}>
-                      {toBengaliDigits(getUserPremiumUnlockedIds(user, recipes).length)} / {toBengaliDigits(getUserPremiumQuota(user, plans, recipes))}টি
-                    </T>{' '}
-                    আনলকড
-                    {paidActive ? ` (বাকি ${toBengaliDigits(getRemainingNewPremiumSlots(user, plans, recipes))}টি)` : ''}
-                  </>
-                ) : (
-                  <>
-                    ফ্রি রেসিপি কোটা:{' '}
-                    <T bold size={12} color={colors.primary}>
-                      {toBengaliDigits(Math.min(freeUsed, FREE_RECIPE_LIMIT))} / {toBengaliDigits(FREE_RECIPE_LIMIT)}টি
-                    </T>{' '}
-                    দেখা হয়েছে
-                    {paidActive
-                      ? ` · প্রিমিয়াম বাকি ${toBengaliDigits(getRemainingNewPremiumSlots(user, plans, recipes))}টি`
-                      : ' (একই রেসিপি বারবার দেখলেও ১ বারই গণনা হয়)'}
-                  </>
-                )}
-              </T>
-              {showPlans ? (
-                <T bold size={12} color={colors.accent} onPress={openPlans}>
-                  {paidActive ? 'কোটা বাড়ান / আপগ্রেড →' : 'প্রো প্ল্যান দেখুন →'}
-                </T>
-              ) : null}
-            </View>
-          ) : null}
+          {!isAdmin ? <QuotaBox premium={recipe.isPremium} counts={counts} openedBefore={Boolean(openedBefore)} locked={Boolean(lockReason)} loading={loading} showPlans={showPlans} openPlans={openPlans} /> : null}
 
           {loading ? (
             <View style={{ paddingVertical: 30 }}>
               <T center size={13} color={D.label}>ডায়েরীর পাতা লোড হচ্ছে...</T>
             </View>
           ) : lockReason ? (
-            <LockCard reason={lockReason} freeUsed={freeUsed} showPlans={showPlans} openPlans={openPlans} />
+            <LockCard reason={lockReason} freeUsed={freeUsed} showPlans={showPlans} openPlans={openPlans} recipeId={recipe.id} />
           ) : content ? (
             <View style={{ gap: 28 }}>
               {/* Ingredients */}
@@ -269,7 +237,15 @@ export default function RecipeDetail() {
                     <View key={i}>
                       {i > 0 ? <Dashed color={D.stepDash} /> : null}
                       <View style={{ paddingTop: i === 0 ? 8 : 22, paddingBottom: 22, gap: 14 }}>
-                        <T recipe bold size={17} color={colors.primary}>ধাপ {toBengaliDigits(i + 1)}{title ? ` · ${title}` : ''}</T>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
+                            <T bold size={17} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <T size={11} color={D.label}>ধাপ {toBengaliDigits(i + 1)} / {toBengaliDigits(content.steps.length)}</T>
+                            <T recipe bold size={19} color="#161616" style={{ lineHeight: 19 * s * 1.35 }}>{title || `ধাপ ${toBengaliDigits(i + 1)}`}</T>
+                          </View>
+                        </View>
                         {img ? (
                           <Pressable onPress={() => setViewer(i)} style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
                             <Pic uri={img} style={{ width: '100%', height: (pageW - 32) * 0.5625 }} />
@@ -316,6 +292,8 @@ export default function RecipeDetail() {
         ) : null}
       </ScrollView>
 
+      <FloatingBottomNav hidden={hidden} />
+
       {content ? (
         <StepViewer
           index={viewer}
@@ -330,17 +308,82 @@ export default function RecipeDetail() {
   );
 }
 
-const pill = (bg: string, border: string) => ({
-  flexDirection: 'row' as const,
-  alignItems: 'center' as const,
-  gap: 6,
-  paddingHorizontal: 14,
-  paddingVertical: 8,
-  borderRadius: 12,
-  borderWidth: 1,
-  backgroundColor: bg,
-  borderColor: border,
-});
+/** How many recipes the person has opened, and what this one did to the count. */
+function QuotaBox({
+  premium,
+  counts,
+  openedBefore,
+  locked,
+  loading,
+  showPlans,
+  openPlans,
+}: {
+  premium: boolean;
+  counts: AccessCounts;
+  openedBefore: boolean;
+  locked: boolean;
+  loading: boolean;
+  showPlans: boolean;
+  openPlans: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const bn = toBengaliDigits;
+  let label = '';
+  let used = 0;
+  let total = 0;
+  let note = '';
+  if (premium) {
+    if (counts.kind === 'paid') {
+      label = 'প্রিমিয়াম রেসিপি';
+      used = counts.premiumUsed;
+      total = counts.premiumQuota;
+      note = `আরও ${bn(counts.premiumLeft)}টি নতুন প্রিমিয়াম রেসিপি খুলতে পারবেন`;
+    } else if (counts.premiumUsed > 0) {
+      label = 'খোলা প্রিমিয়াম রেসিপি';
+      used = counts.premiumUsed;
+      total = counts.premiumUsed;
+      note = 'আগে খোলা প্রিমিয়াম রেসিপি সবসময় খোলা থাকবে';
+    } else {
+      label = '';
+    }
+  } else {
+    label = counts.kind === 'guest' ? 'অতিথি হিসেবে ফ্রি রেসিপি' : 'ফ্রি রেসিপি';
+    used = Math.min(counts.freeUsed, counts.freeLimit);
+    total = counts.freeLimit;
+    const left = Math.max(0, total - used);
+    note =
+      counts.kind === 'guest'
+        ? left
+          ? `আরও ${bn(left)}টি দেখতে পারবেন, লগইন করলে মোট ${bn(FREE_RECIPE_LIMIT)}টি`
+          : `লগইন করলে মোট ${bn(FREE_RECIPE_LIMIT)}টি পর্যন্ত দেখতে পারবেন`
+        : left
+        ? `আরও ${bn(left)}টি নতুন ফ্রি রেসিপি দেখতে পারবেন`
+        : 'ফ্রি রেসিপির লিমিট শেষ';
+  }
+  if (!label) return null;
+  const pct = total > 0 ? Math.min(1, used / total) : 0;
+  const full = total > 0 && used >= total;
+  const barColor = full ? '#D4563A' : premium ? '#C99A12' : colors.primary;
+  const status = loading ? '' : locked ? '' : openedBefore ? 'এটি আগে দেখা রেসিপি, তাই আবার গোনা হয়নি' : 'এই রেসিপিটি গোনা হয়েছে';
+  return (
+    <View style={{ backgroundColor: D.quotaBg, borderWidth: 1, borderColor: D.quotaBorder, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, gap: 7 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <MaterialCommunityIcons name={premium ? 'crown-outline' : 'book-open-page-variant-outline'} size={17} color={premium ? '#A66E00' : colors.primary} />
+        <T bold size={12.5} color="#4A4136" style={{ flex: 1 }}>{label}</T>
+        <T bold size={13} color={full ? '#B3381C' : '#1F1A14'}>{bn(used)} / {bn(total)}টি</T>
+      </View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: '#E9E0CB', overflow: 'hidden' }}>
+        <View style={{ width: `${Math.round(pct * 100)}%`, height: 6, borderRadius: 3, backgroundColor: barColor }} />
+      </View>
+      <T size={11.5} color="#6D6254">{note}{status ? ` · ${status}` : ''}</T>
+      {showPlans && counts.kind !== 'guest' && (full || counts.kind === 'paid') ? (
+        <T bold size={12} color={colors.accent} onPress={openPlans}>
+          {counts.kind === 'paid' ? 'কোটা বাড়ান / আপগ্রেড করুন →' : 'আপগ্রেড করে আরও রেসিপি দেখুন →'}
+        </T>
+      ) : null}
+    </View>
+  );
+}
 
 function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
@@ -497,11 +540,13 @@ function LockCard({
   freeUsed,
   showPlans,
   openPlans,
+  recipeId,
 }: {
   reason: NonNullable<LockReason>;
   freeUsed: number;
   showPlans: boolean;
   openPlans: () => void;
+  recipeId: string;
 }) {
   const { user } = useAuth();
   const { colors, theme } = useAppTheme();
@@ -531,28 +576,34 @@ function LockCard({
     },
     quota_basic: {
       title: `১০টি ফ্রি রেসিপি দেখা শেষ (${toBengaliDigits(Math.min(freeUsed, FREE_RECIPE_LIMIT))}/১০)`,
-      body: buy ? 'ফ্রিতে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে একটি প্ল্যান নিন।' : 'ফ্রিতে সর্বোচ্চ ১০টি রেসিপি দেখা যায়।',
+      body: buy
+        ? 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে প্ল্যান আপগ্রেড করুন। আগে দেখা রেসিপিগুলো খোলাই থাকবে।'
+        : 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আগে দেখা রেসিপিগুলো খোলাই থাকবে।',
+    },
+    guest_limit: {
+      title: `অতিথি হিসেবে ${toBengaliDigits(GUEST_FREE_LIMIT)}টি রেসিপি দেখা শেষ`,
+      body: `লগইন করুন বা নতুন একাউন্ট খুলুন, তাহলে আরও রেসিপি শিখতে পারবেন। আগে দেখা ${toBengaliDigits(GUEST_FREE_LIMIT)}টিসহ মোট ${toBengaliDigits(FREE_RECIPE_LIMIT)}টি ফ্রি রেসিপি দেখা যাবে।`,
     },
   };
   const t = text[reason];
   return (
     <View style={{ borderRadius: 16, borderWidth: 1, borderColor: '#E5B83B80', backgroundColor: '#FFFDF6', padding: 22, alignItems: 'center', gap: 10 }}>
       <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E5B83B33', alignItems: 'center', justifyContent: 'center' }}>
-        <MaterialCommunityIcons name="crown" size={26} color="#9A6E04" />
+        <MaterialCommunityIcons name={reason === 'guest_limit' ? 'account-lock-outline' : reason === 'quota_basic' ? 'lock-outline' : 'crown'} size={26} color="#9A6E04" />
       </View>
       <T bold size={18} center color={D.ink}>{t.title}</T>
       <T size={13.5} center color="#5A5044">{t.body}</T>
       <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
         {!user ? (
-          <Pressable onPress={() => router.push('/login')} style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+          <Pressable onPress={() => router.push({ pathname: '/login', params: { next: `/recipe/${recipeId}` } })} style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <Ionicons name="log-in-outline" size={18} color="#FFF" />
             <T bold color="#FFF">লগইন / একাউন্ট খুলুন</T>
           </Pressable>
         ) : null}
-        {showPlans ? (
+        {showPlans && reason !== 'guest_limit' ? (
           <Pressable onPress={openPlans} style={{ backgroundColor: '#F4C430', borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <MaterialCommunityIcons name="crown-outline" size={18} color="#1A1A1A" />
-            <T bold color="#1A1A1A">মেম্বারশিপ প্ল্যান দেখুন</T>
+            <T bold color="#1A1A1A">{reason === 'premium' ? 'মেম্বারশিপ প্ল্যান দেখুন' : reason === 'plan_expired' ? 'প্ল্যান রিনিউ করুন' : 'প্ল্যান আপগ্রেড করুন'}</T>
           </Pressable>
         ) : null}
       </View>

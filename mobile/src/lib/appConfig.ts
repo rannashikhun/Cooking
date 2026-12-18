@@ -22,6 +22,7 @@ export type HomeSectionKey =
   | 'categories'
   | 'latest'
   | 'premium'
+  | 'free'
   | 'tips'
   | 'blog';
 
@@ -100,6 +101,7 @@ export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
   categories: 'ক্যাটাগরি',
   latest: 'নতুন রেসিপি',
   premium: 'প্রিমিয়াম রেসিপি',
+  free: 'ফ্রি রেসিপি',
   tips: 'রান্নার টিপস',
   blog: 'ব্লগ',
 };
@@ -132,8 +134,9 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     { key: 'banners', title: HOME_SECTION_LABELS.banners, show: true, count: 0 },
     { key: 'featured', title: HOME_SECTION_LABELS.featured, show: true, count: 5 },
     { key: 'categories', title: HOME_SECTION_LABELS.categories, show: true, count: 12 },
-    { key: 'latest', title: HOME_SECTION_LABELS.latest, show: true, count: 10 },
     { key: 'premium', title: HOME_SECTION_LABELS.premium, show: true, count: 10 },
+    { key: 'free', title: HOME_SECTION_LABELS.free, show: true, count: 10 },
+    { key: 'latest', title: HOME_SECTION_LABELS.latest, show: true, count: 10 },
     { key: 'tips', title: HOME_SECTION_LABELS.tips, show: true, count: 5 },
     { key: 'blog', title: HOME_SECTION_LABELS.blog, show: false, count: 5 },
   ],
@@ -179,8 +182,21 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       });
     }
   }
+  // The order the software saved before the "free recipes" row existed is the old
+  // default; use the new default order for it, keeping its titles and switches.
+  const OLD_DEFAULT_ORDER = 'banners,featured,categories,latest,premium,tips,blog';
+  if (sections.map((s) => s.key).join(',') === OLD_DEFAULT_ORDER) {
+    const byKey = new Map(sections.map((s) => [s.key, s]));
+    sections.splice(0, sections.length, ...d.homeSections.filter((s) => byKey.has(s.key)).map((s) => byKey.get(s.key)!));
+  }
   d.homeSections.forEach((s) => {
-    if (!seen.has(s.key)) sections.push({ ...s });
+    if (seen.has(s.key)) return;
+    // A new row goes right after its neighbour in the default order.
+    const di = d.homeSections.findIndex((x) => x.key === s.key);
+    const prevKey = di > 0 ? d.homeSections[di - 1].key : null;
+    const at = prevKey ? sections.findIndex((x) => x.key === prevKey) : -1;
+    if (at >= 0) sections.splice(at + 1, 0, { ...s });
+    else sections.push({ ...s });
   });
 
   const linkTypes = Object.keys(LINK_LABELS) as AppLinkType[];

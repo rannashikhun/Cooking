@@ -31,14 +31,14 @@ export default function History() {
       data={items}
       keyExtractor={(x) => x.recipe.id}
       contentContainerStyle={{ paddingVertical: 16 }}
-      renderItem={({ item }) => (
-        <>
-          <RecipeCard recipe={item.recipe} layout="list" />
-          <T muted size={11} style={{ marginLeft: 20, marginTop: -6, marginBottom: 8 }}>
-            দেখেছেন {timeAgo(item.at)}
+      ListHeaderComponent={
+        items.length ? (
+          <T muted size={12.5} style={{ marginHorizontal: 18, marginBottom: 12 }}>
+            যে রেসিপি একবার দেখেছেন, সেটা সবসময় খুলতে পারবেন।
           </T>
-        </>
-      )}
+        ) : undefined
+      }
+      renderItem={({ item }) => <RecipeCard recipe={item.recipe} layout="list" note={`দেখেছেন ${timeAgo(item.at)}`} />}
       ListEmptyComponent={<Empty icon="time-outline" title="এখনও কোনো রেসিপি দেখা হয়নি" />}
     />
   );

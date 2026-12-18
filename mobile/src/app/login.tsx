@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -34,9 +34,13 @@ export default function Login() {
   const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const done = () => {
     toast('স্বাগতম!');
-    if (router.canGoBack()) router.back();
+    // Go where the person was heading: their profile, a plan's payment page or a recipe.
+    const target = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : null;
+    if (target) router.replace(target as never);
+    else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 

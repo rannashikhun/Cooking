@@ -1,62 +1,85 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
+import { CategoryIcon } from '../../components/CategoryIcon';
+import { Pagination } from '../../components/Pagination';
 import { RecipeCard } from '../../components/RecipeCard';
 import { SearchBox } from '../../components/SearchBox';
 import { Empty, Loader, T } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useUi } from '../../context/UiContext';
 import { toBengaliDigits } from '../../lib/format';
 import { matchesFilter, searchRecipes } from '../../lib/interest';
+import { recordCategoryInterestClick } from '../../lib/service';
+import type { Recipe } from '../../lib/types';
 
-type Diet = 'all' | 'veg' | 'nonveg';
-const DIETS: { key: Diet; label: string }[] = [
-  { key: 'all', label: 'সব ধরন' },
-  { key: 'veg', label: 'ভেজ' },
-  { key: 'nonveg', label: 'নন-ভেজ' },
-];
+const PAGE_SIZE = 10;
 
 /**
- * All recipes. The category / free / premium choice comes from the strip
- * above the bottom menu (or the side menu), like on the website.
+ * All recipes, ten to a page. Category chips sit under the search box;
+ * free / premium also come from the strip above the bottom menu.
  */
 export default function RecipesScreen() {
-  const params = useLocalSearchParams<{ q?: string }>();
-  const { recipes, loaded } = useData();
+  const params = useLocalSearchParams<{ q?: string; page?: string }>();
+  const { recipes, categories, loaded } = useData();
+  const { user } = useAuth();
   const { colors } = useAppTheme();
-  const { filter, setFilter } = useUi();
+  const { filter, setFilter, bumpInterest } = useUi();
   const [q, setQ] = useState(params.q || '');
-  const [diet, setDiet] = useState<Diet>('all');
+  const [page, setPage] = useState(1);
+  const listRef = useRef<FlatList<Recipe>>(null);
+  const chipsRef = useRef<ScrollViewInstance>(null);
+  const chipX = useRef<Record<string, number>>({});
 
-  const list = useMemo(() => {
-    const base = recipes.filter((r) => {
-      if (!matchesFilter(r, filter)) return false;
-      if (diet === 'veg' && r.dietType !== 'ভেজ') return false;
-      if (diet === 'nonveg' && r.dietType !== 'নন-ভেজ') return false;
-      return true;
-    });
-    return searchRecipes(base, q);
-  }, [recipes, q, filter, diet]);
+  const list = useMemo(() => searchRecipes(recipes.filter((r) => matchesFilter(r, filter)), q), [recipes, q, filter]);
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  useEffect(() => setPage(1), [filter, q]);
+  useEffect(() => {
+    if (params.page) setPage(1);
+  }, [params.page]);
+  useEffect(() => {
+    const x = chipX.current[filter];
+    chipsRef.current?.scrollTo({ x: Math.max(0, (x ?? 0) - 60), animated: true });
+  }, [filter]);
+
+  const goPage = (p: number) => {
+    setPage(p);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
+  const pick = (name: string) => {
+    if (name !== 'সব') {
+      recordCategoryInterestClick(user?.uid, name);
+      bumpInterest();
+    }
+    setFilter(name);
+  };
+  const chips = [{ id: '_all', name: 'সব', iconKey: 'all', iconImageUrl: undefined as string | undefined }, ...categories.filter((c) => c.isActive !== false)];
+  const heading = filter === 'সব' ? 'সব রেসিপি' : filter === 'বিনামূল্যে' ? 'ফ্রি রেসিপি' : filter === 'প্রিমিয়াম' ? 'প্রিমিয়াম রেসিপি' : filter;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader />
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 10 }}>
         <SearchBox value={q} onChangeText={setQ} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
-          {DIETS.map((d) => {
-            const on = diet === d.key;
+        <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
+          {chips.map((c) => {
+            const on = filter === c.name;
             return (
               <Pressable
-                key={d.key}
-                onPress={() => setDiet(d.key)}
-                style={{ paddingHorizontal: 13, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? '#1F2937' : '#FFFFFF', borderWidth: 1, borderColor: on ? '#1F2937' : '#E7E3DC' }}
+                key={c.id}
+                onLayout={(e) => (chipX.current[c.name] = e.nativeEvent.layout.x)}
+                onPress={() => pick(c.name)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 8, paddingRight: 13, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? '#1F2937' : '#FFFFFF', borderWidth: 1, borderColor: on ? '#1F2937' : '#E7E3DC' }}
               >
-                <T size={12.5} bold={on} color={on ? '#FFF' : '#4B5563'}>
-                  {d.label}
+                <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={16} />
+                <T size={12.5} bold={on} color={on ? '#FFF' : '#4B5563'} style={{ lineHeight: 18 }}>
+                  {c.name === 'সব' ? 'সব রেসিপি' : c.name}
                 </T>
               </Pressable>
             );
@@ -64,7 +87,7 @@ export default function RecipesScreen() {
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T bold size={17} style={{ flex: 1 }}>
-            {filter === 'সব' ? 'সব রেসিপি' : filter}
+            {heading}
             <T muted size={12.5}>
               {'  '}
               {toBengaliDigits(list.length)}টি
@@ -87,11 +110,13 @@ export default function RecipesScreen() {
         <Loader />
       ) : (
         <FlatList
-          data={list}
+          ref={listRef}
+          data={shown}
           keyExtractor={(r) => r.id}
-          renderItem={({ item }) => <RecipeCard recipe={item} layout="list" />}
-          contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }}
+          renderItem={({ item }) => <RecipeCard recipe={item} layout="feature" />}
+          contentContainerStyle={{ paddingTop: 6, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
+          ListFooterComponent={<Pagination page={page} totalPages={totalPages} onChange={goPage} />}
           ListEmptyComponent={<Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />}
         />
       )}

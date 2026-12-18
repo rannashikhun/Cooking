@@ -1,12 +1,18 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
+import { useUi } from '../context/UiContext';
+import { splitStepTitle, toBengaliDigits } from '../lib/format';
+import { getOfflineRecipe, hasOfflineRecipe, listOfflineRecipes, pruneOfflineRecipes, saveOfflineRecipe, type OfflineRecipe } from '../lib/offlineRecipes';
+import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds } from '../lib/service';
 import { BrandMark } from './Brand';
-import { T } from './ui';
+import { AccessBadge } from './RecipeCard';
+import { Pic, T } from './ui';
 
 /** True only when the phone says for sure that there is no internet. */
 export function useOffline() {
@@ -14,72 +20,315 @@ export function useOffline() {
   return net.isConnected === false || (net.isConnected === true && net.isInternetReachable === false);
 }
 
+type Mode = { kind: 'page' } | { kind: 'list' } | { kind: 'recipe'; id: string };
+
+const OFF = { bg: '#FBEFEA', ring: '#F6DCD3', icon: '#D4563A', title: '#8E2F1A' };
+const ON = { bg: '#E9F6EC', ring: '#CBE7D2', icon: '#1E7B34', title: '#145A26' };
+
 /**
- * The offline page. When nothing has loaded yet and there is no internet,
- * it covers the app; when recipes are already on the phone it shows a slim
- * strip at the top instead, so the person can keep reading.
+ * When the internet goes, the offline page covers the app at once. From it the
+ * person can open their favourite recipes, which are kept on the phone; nothing
+ * else opens until the internet is back. When it comes back the page turns green
+ * and closes by itself.
  */
 export function OfflineGate() {
   const offline = useOffline();
-  const { recipes } = useData();
-  if (!offline) return null;
-  return recipes.length ? <OfflineStrip /> : <OfflinePage />;
-}
+  const { closeMenu } = useUi();
+  const [shown, setShown] = useState(false);
+  const [back, setBack] = useState(false);
+  const [mode, setMode] = useState<Mode>({ kind: 'page' });
+  const tint = useRef(new Animated.Value(0)).current;
 
-function OfflineStrip() {
-  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (offline) {
+      closeMenu();
+      setShown(true);
+      setBack(false);
+      setMode({ kind: 'page' });
+      tint.setValue(0);
+      return;
+    }
+    if (!shown) return;
+    setBack(true);
+    Animated.timing(tint, { toValue: 1, duration: 500, useNativeDriver: false }).start();
+    if (mode.kind === 'page') {
+      const t = setTimeout(() => setShown(false), 2200);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (mode.kind === 'recipe') setMode({ kind: 'list' });
+      else if (mode.kind === 'list') setMode({ kind: 'page' });
+      else if (back) setShown(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [shown, mode, back]);
+
+  if (!shown) return null;
+  const close = () => setShown(false);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 58, left: 0, right: 0, alignItems: 'center', zIndex: 50 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#2C2723', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, opacity: 0.94 }}>
-        <Ionicons name="cloud-offline-outline" size={15} color="#FFF" />
-        <T size={12.5} color="#FFF">
-          ইন্টারনেট নেই, আগের দেখা রেসিপি দেখানো হচ্ছে
-        </T>
-      </View>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 900 }}>
+      {mode.kind === 'page' ? (
+        <OfflinePage tint={tint} back={back} onFavorites={() => setMode({ kind: 'list' })} onContinue={close} />
+      ) : mode.kind === 'list' ? (
+        <OfflineList back={back} onBack={() => setMode({ kind: 'page' })} onOpen={(id) => setMode({ kind: 'recipe', id })} onContinue={close} />
+      ) : (
+        <OfflineReader id={mode.id} back={back} onBack={() => setMode({ kind: 'list' })} onContinue={close} />
+      )}
     </View>
   );
 }
 
-export function OfflinePage() {
-  const { colors } = useAppTheme();
+function OfflinePage({ tint, back, onFavorites, onContinue }: { tint: Animated.Value; back: boolean; onFavorites: () => void; onContinue: () => void }) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [checking, setChecking] = useState(false);
+  const saved = listOfflineRecipes(user?.favoriteRecipeIds).length;
   const retry = async () => {
     setChecking(true);
     await NetInfo.refresh().catch(() => {});
     setTimeout(() => setChecking(false), 900);
   };
+  const bg = tint.interpolate({ inputRange: [0, 1], outputRange: [OFF.bg, ON.bg] });
+  const ring = tint.interpolate({ inputRange: [0, 1], outputRange: [OFF.ring, ON.ring] });
+  const c = back ? ON : OFF;
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 900, backgroundColor: '#FCFBF8', paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18, paddingHorizontal: 28 }}>
+    <Animated.View style={{ flex: 1, backgroundColor: bg, paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18, paddingHorizontal: 26 }}>
       <View style={{ alignItems: 'center' }}>
         <BrandMark compact />
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <View style={{ width: 112, height: 112, borderRadius: 56, backgroundColor: '#F1F6EF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '22' }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="cloud-offline-outline" size={40} color={colors.primary} />
+        <Animated.View style={{ width: 116, height: 116, borderRadius: 58, backgroundColor: ring, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={back ? 'wifi' : 'cloud-offline-outline'} size={40} color={c.icon} />
           </View>
-        </View>
-        <T bold size={21} center>
-          ইন্টারনেট সংযোগ নেই
+        </Animated.View>
+        <T bold size={21} center color={c.title}>
+          {back ? 'ইন্টারনেট ফিরে এসেছে' : 'ইন্টারনেট সংযোগ নেই'}
         </T>
-        <T muted center size={14.5} style={{ lineHeight: 24 }}>
-          রান্নাঘর সাজাতে ইন্টারনেট লাগবে। ওয়াই-ফাই বা মোবাইল ডাটা চালু আছে কি না দেখে আবার চেষ্টা করুন।
+        <T center size={14.5} color="#5A5044" style={{ lineHeight: 24 }}>
+          {back
+            ? 'এখনই অ্যাপে ফিরিয়ে নেওয়া হচ্ছে...'
+            : 'নতুন রান্না শিখতে ইন্টারনেট লাগবে। ওয়াই-ফাই বা মোবাইল ডাটা চালু আছে কি না দেখে আবার চেষ্টা করুন।'}
         </T>
-        <Pressable
-          onPress={retry}
-          disabled={checking}
-          style={({ pressed }) => ({ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.primary, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 999, opacity: pressed ? 0.85 : 1 })}
-        >
-          {checking ? <ActivityIndicator size="small" color="#FFF" /> : <Ionicons name="refresh" size={18} color="#FFF" />}
-          <T bold color="#FFF">
-            আবার চেষ্টা করুন
-          </T>
-        </Pressable>
+        {back ? (
+          <Pressable onPress={onContinue} style={({ pressed }) => ({ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ON.icon, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999, opacity: pressed ? 0.85 : 1 })}>
+            <Ionicons name="arrow-forward" size={18} color="#FFF" />
+            <T bold color="#FFF">অ্যাপে ফিরে যান</T>
+          </Pressable>
+        ) : (
+          <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
+            <Pressable
+              onPress={onFavorites}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: OFF.ring, padding: 14, opacity: pressed ? 0.9 : 1 })}
+            >
+              <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: '#FDECF1', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="heart" size={21} color="#E0245E" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T bold size={15}>অফলাইন রেসিপি দেখুন</T>
+                <T muted size={12}>{saved ? `প্রিয় তালিকার ${toBengaliDigits(saved)}টি রেসিপি ফোনে রাখা আছে` : 'প্রিয় রেসিপিগুলো নেট ছাড়াই পড়ুন'}</T>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#C9C2B6" />
+            </Pressable>
+            <Pressable
+              onPress={retry}
+              disabled={checking}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: OFF.icon, paddingVertical: 13, borderRadius: 999, opacity: pressed ? 0.85 : 1 })}
+            >
+              {checking ? <ActivityIndicator size="small" color="#FFF" /> : <Ionicons name="refresh" size={18} color="#FFF" />}
+              <T bold color="#FFF">আবার চেষ্টা করুন</T>
+            </Pressable>
+          </View>
+        )}
       </View>
       <T center size={12} color="#938C82">
         সংযোগ ফিরলে অ্যাপ নিজে থেকেই চালু হবে
       </T>
+    </Animated.View>
+  );
+}
+
+function TopBar({ title, onBack, back, onContinue }: { title: string; onBack: () => void; back: boolean; onContinue: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: insets.top, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#EFEDE8' }}>
+      <View style={{ height: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
+        <Pressable onPress={onBack} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="arrow-back" size={23} color="#1F2937" />
+        </Pressable>
+        <T bold size={17} lines={1} style={{ flex: 1 }}>{title}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 10, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: back ? ON.bg : OFF.bg }}>
+          <Ionicons name={back ? 'wifi' : 'cloud-offline-outline'} size={13} color={back ? ON.icon : OFF.icon} />
+          <T bold size={11} color={back ? ON.icon : OFF.icon}>{back ? 'অনলাইন' : 'অফলাইন'}</T>
+        </View>
+      </View>
+      {back ? (
+        <Pressable onPress={onContinue} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: ON.icon, paddingVertical: 9 }}>
+          <Ionicons name="wifi" size={15} color="#FFF" />
+          <T bold size={13} color="#FFF">ইন্টারনেট ফিরে এসেছে · অ্যাপে ফিরে যান</T>
+        </Pressable>
+      ) : null}
     </View>
   );
+}
+
+function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBack: () => void; onOpen: (id: string) => void; onContinue: () => void }) {
+  const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const list = listOfflineRecipes(user?.favoriteRecipeIds);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar title="অফলাইন রেসিপি" onBack={onBack} back={back} onContinue={onContinue} />
+      <ScrollView contentContainerStyle={{ paddingVertical: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingBottom: 12 }}>
+          <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: '#FDECEC', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="heart" size={16} color="#E0245E" />
+          </View>
+          <T bold size={17} style={{ flex: 1 }}>প্রিয় রেসিপি</T>
+          <T muted size={12.5}>{toBengaliDigits(list.length)}টি</T>
+        </View>
+        {list.length ? (
+          list.map((x) => (
+            <Pressable
+              key={x.recipe.id}
+              onPress={() => onOpen(x.recipe.id)}
+              style={({ pressed }) => ({ flexDirection: 'row', marginHorizontal: 16, marginBottom: 12, padding: 9, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EFE9DF', opacity: pressed ? 0.9 : 1 })}
+            >
+              <View style={{ width: 104, height: 88, borderRadius: 12, overflow: 'hidden' }}>
+                <Pic uri={x.recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
+                <View style={{ position: 'absolute', top: 5, left: 5 }}>
+                  <AccessBadge premium={x.recipe.isPremium} size="sm" />
+                </View>
+              </View>
+              <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
+                <T bold size={11} color={colors.primary}>{x.recipe.category}</T>
+                <T bold size={15} lines={2}>{x.recipe.title}</T>
+                <T muted size={12}>{x.recipe.cookTime}</T>
+              </View>
+              <View style={{ justifyContent: 'center' }}>
+                <Ionicons name="chevron-forward" size={16} color="#C9C2B6" />
+              </View>
+            </Pressable>
+          ))
+        ) : (
+          <View style={{ alignItems: 'center', padding: 30, gap: 10 }}>
+            <Ionicons name="heart-outline" size={46} color={colors.muted} />
+            <T bold size={16} center>ফোনে কোনো প্রিয় রেসিপি রাখা নেই</T>
+            <T muted center>ইন্টারনেট থাকা অবস্থায় রেসিপির পাতায় ‘প্রিয়তে রাখুন’ চাপলে সেটা নেট ছাড়াও পড়া যাবে।</T>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boolean; onBack: () => void; onContinue: () => void }) {
+  const { colors, recipeScale } = useAppTheme();
+  const data = useMemo<OfflineRecipe | null>(() => getOfflineRecipe(id), [id]);
+  if (!data) return <OfflineList back={back} onBack={onBack} onOpen={() => {}} onContinue={onContinue} />;
+  const { recipe, content } = data;
+  const s = recipeScale;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar title={recipe.title} onBack={onBack} back={back} onContinue={onContinue} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#E4DCC8' }}>
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 }} />
+          <View style={{ position: 'absolute', top: 10, left: 10 }}>
+            <AccessBadge premium={recipe.isPremium} />
+          </View>
+        </View>
+        <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: '#FCF9F2', borderRadius: 16, borderWidth: 1, borderColor: '#E4DCC8', padding: 16, gap: 18 }}>
+          <View style={{ gap: 6 }}>
+            <T bold size={12} color={colors.primary}>{recipe.category} · {recipe.cookTime}</T>
+            <T recipe bold size={26} color="#1F1A14" style={{ lineHeight: 26 * s * 1.4 }}>{recipe.title}</T>
+          </View>
+          <View style={{ gap: 8 }}>
+            <T recipe bold size={20} color="#1F1A14">প্রয়োজনীয় উপকরণ</T>
+            {content.ingredients.map((ing, i) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+                <T color={colors.primary}>•</T>
+                <T recipe size={16} color="#241E17" style={{ flex: 1, lineHeight: 16 * s * 1.6 }}>{ing}</T>
+              </View>
+            ))}
+          </View>
+          <View style={{ gap: 14 }}>
+            <T recipe bold size={20} color="#1F1A14">প্রস্তুত প্রণালী</T>
+            {content.steps.map((raw, i) => {
+              const { title, text } = splitStepTitle(raw);
+              const img = content.stepImages?.[i];
+              return (
+                <View key={i} style={{ gap: 8, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: '#E8E0CD' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#E8F5EA', alignItems: 'center', justifyContent: 'center' }}>
+                      <T bold size={14} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
+                    </View>
+                    <T recipe bold size={17} color="#161616" style={{ flex: 1 }}>{title || `ধাপ ${toBengaliDigits(i + 1)}`}</T>
+                  </View>
+                  {img ? <Pic uri={img} style={{ width: '100%', height: 170, borderRadius: 12 }} /> : null}
+                  <T recipe size={16.5} color="#241E17" style={{ lineHeight: 16.5 * s * 1.85 }}>{text}</T>
+                </View>
+              );
+            })}
+          </View>
+          {content.chefTip ? (
+            <View style={{ padding: 14, borderRadius: 14, backgroundColor: '#F1F6EF', gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <MaterialCommunityIcons name="chef-hat" size={17} color={colors.primary} />
+                <T recipe bold size={15} color={colors.primary}>শেফের বিশেষ টিপস</T>
+              </View>
+              <T recipe size={15.5} color="#241E17">{content.chefTip}</T>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * Keeps the person's favourite recipes on the phone while online, so they can
+ * be read offline. Only recipes they have already opened are fetched.
+ */
+export function OfflineFavoritesSync() {
+  const offline = useOffline();
+  const { user } = useAuth();
+  const { recipes } = useData();
+  const favKey = (user?.favoriteRecipeIds || []).join(',');
+  useEffect(() => {
+    if (offline || !user || !recipes.length) return;
+    const favs = user.favoriteRecipeIds || [];
+    pruneOfflineRecipes(favs);
+    const isAdmin = user.role === 'admin';
+    const free = new Set(getUserFreeUnlockedIds(user, recipes));
+    const premium = new Set(getUserPremiumUnlockedIds(user, recipes));
+    let stop = false;
+    (async () => {
+      for (const id of favs) {
+        if (stop) return;
+        if (hasOfflineRecipe(id)) continue;
+        const r = recipes.find((x) => x.id === id);
+        if (!r) continue;
+        const allowed = isAdmin || (r.isPremium ? premium.has(id) : free.has(id));
+        if (!allowed) continue;
+        try {
+          const res = await fetchRecipeContent(id, r.isPremium, true);
+          if (res.content) saveOfflineRecipe(r, res.content);
+        } catch {
+          // try again next time
+        }
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline, user?.uid, favKey, recipes.length]);
+  return null;
 }

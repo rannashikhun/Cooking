@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +8,7 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { toBengaliDigits } from '../lib/format';
 import { BrandMark } from './Brand';
+import { NotificationPopup } from './NotificationPopup';
 import { Avatar, T } from './ui';
 
 /**
@@ -20,6 +21,7 @@ export function AppHeader({ title }: { title?: string }) {
   const { user, unreadCount, unreadMessages } = useAuth();
   const { openMenu } = useUi();
   const badge = unreadCount + unreadMessages;
+  const [popup, setPopup] = useState(false);
 
   return (
     <View
@@ -51,7 +53,7 @@ export function AppHeader({ title }: { title?: string }) {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {user ? (
-            <Pressable onPress={() => router.push('/notifications')} accessibilityLabel="নোটিফিকেশন" style={{ width: 42, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => setPopup(true)} accessibilityLabel="নোটিফিকেশন" style={{ width: 42, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="notifications-outline" size={23} color="#1A1A1A" />
               {badge > 0 ? (
                 <View style={{ position: 'absolute', top: 7, right: 5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.card }}>
@@ -63,7 +65,7 @@ export function AppHeader({ title }: { title?: string }) {
             </Pressable>
           ) : null}
           <Pressable
-            onPress={() => (user ? router.navigate('/profile') : router.push('/login'))}
+            onPress={() => (user ? router.navigate('/profile') : router.push({ pathname: '/login', params: { next: '/profile' } }))}
             accessibilityLabel="প্রোফাইল"
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -79,6 +81,7 @@ export function AppHeader({ title }: { title?: string }) {
           </Pressable>
         </View>
       </View>
+      <NotificationPopup open={popup} onClose={() => setPopup(false)} />
     </View>
   );
 }

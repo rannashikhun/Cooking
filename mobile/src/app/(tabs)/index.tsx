@@ -4,11 +4,13 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { CategoryStrip } from '../../components/CategoryStrip';
-import { RecipeCard } from '../../components/RecipeCard';
+import { MoreCard, RecipeCard } from '../../components/RecipeCard';
+import { RenewNotice } from '../../components/RenewNotice';
 import { SearchBox } from '../../components/SearchBox';
 import { Card, Empty, Loader, Pic, SectionTitle, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { useUi } from '../../context/UiContext';
 import type { AppBanner, AppHomeSection } from '../../lib/appConfig';
 import { openBannerLink } from '../../lib/links';
 import { searchRecipes } from '../../lib/interest';
@@ -62,11 +64,15 @@ export default function Home() {
       }
       case 'premium': {
         const list = recipes.filter((r) => r.isPremium).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} /> : null;
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="প্রিমিয়াম" moreLabel="আরও প্রিমিয়াম রেসিপি" /> : null;
+      }
+      case 'free': {
+        const list = recipes.filter((r) => !r.isPremium).slice(0, n);
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="বিনামূল্যে" moreLabel="আরও ফ্রি রেসিপি" /> : null;
       }
       case 'latest': {
         const list = recipes.slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} more /> : null;
+        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} /> : null;
       }
       case 'tips': {
         const list = tips.slice(0, n);
@@ -153,6 +159,7 @@ export default function Home() {
           <Empty icon="cloud-offline-outline" title="ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না" text="সংযোগ চালু করে আবার চেষ্টা করুন।" />
         ) : (
           <>
+            <RenewNotice style={{ marginHorizontal: 16, marginTop: 14 }} />
             {notices.map((nt) => (
               <View
                 key={nt.id}
@@ -176,18 +183,98 @@ export default function Home() {
   );
 }
 
-function Row({ title, list, wide, more }: { title: string; list: import('../../lib/types').Recipe[]; wide?: boolean; more?: boolean }) {
+function Row({
+  title,
+  list,
+  wide,
+  moreFilter,
+  moreLabel,
+}: {
+  title: string;
+  list: import('../../lib/types').Recipe[];
+  wide?: boolean;
+  moreFilter?: string;
+  moreLabel?: string;
+}) {
+  const { setFilter } = useUi();
+  const w = wide ? 260 : 170;
+  const openMore = moreFilter
+    ? () => {
+        setFilter(moreFilter);
+        router.navigate('/recipes');
+      }
+    : undefined;
   return (
     <View>
-      <SectionTitle title={title} action={more ? 'আরও' : undefined} onAction={more ? () => router.navigate('/recipes') : undefined} />
+      <SectionTitle title={title} action={openMore ? 'সব দেখুন' : undefined} onAction={openMore} />
       <FlatList
         horizontal
         data={list}
         keyExtractor={(r) => r.id}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-        renderItem={({ item }) => <RecipeCard recipe={item} width={wide ? 260 : 170} layout={wide ? 'wide' : 'grid'} />}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}
+        renderItem={({ item }) => <RecipeCard recipe={item} width={w} layout={wide ? 'wide' : 'grid'} />}
+        ListFooterComponent={openMore ? <MoreCard width={wide ? 150 : 130} label={moreLabel || 'আরও রেসিপি'} onPress={openMore} /> : undefined}
+        ListFooterComponentStyle={{ marginLeft: 12 }}
       />
+    </View>
+  );
+}
+
+/** Newest recipes, one under another, then a button to the full recipe list. */
+function LatestList({ title, list }: { title: string; list: import('../../lib/types').Recipe[] }) {
+  const { colors } = useAppTheme();
+  const { setFilter } = useUi();
+  const openAll = () => {
+    setFilter('সব');
+    router.navigate({ pathname: '/recipes', params: { page: '1' } });
+  };
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginTop: 24, marginBottom: 12, gap: 10 }}>
+        <View style={{ width: 4, height: 22, borderRadius: 2, backgroundColor: colors.accent }} />
+        <View style={{ flex: 1 }}>
+          <T bold size={18}>
+            {title}
+          </T>
+          <T muted size={12}>
+            সবশেষে যোগ হওয়া রেসিপিগুলো
+          </T>
+        </View>
+        <View style={{ backgroundColor: colors.accent + '14', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <T bold size={11.5} color={colors.accent}>
+            নতুন
+          </T>
+        </View>
+      </View>
+      {list.map((r) => (
+        <RecipeCard key={r.id} recipe={r} layout="list" />
+      ))}
+      <Pressable
+        onPress={openAll}
+        style={({ pressed }) => ({
+          marginHorizontal: 16,
+          marginTop: 4,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          paddingVertical: 14,
+          borderRadius: 14,
+          backgroundColor: pressed ? colors.primaryDark || colors.primary : colors.primary,
+          shadowColor: colors.primary,
+          shadowOpacity: 0.25,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 3,
+        })}
+      >
+        <Ionicons name="restaurant-outline" size={18} color="#FFF" />
+        <T bold color="#FFF">
+          আরও রেসিপি দেখুন
+        </T>
+        <Ionicons name="arrow-forward" size={17} color="#FFF" />
+      </Pressable>
     </View>
   );
 }

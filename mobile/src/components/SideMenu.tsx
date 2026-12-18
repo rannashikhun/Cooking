@@ -29,6 +29,7 @@ export function SideMenu() {
   const x = useRef(new Animated.Value(-panelW)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const [visible, setVisible] = useState(false);
+  const [tab, setTab] = useState<'cats' | 'links'>('cats');
 
   useEffect(() => {
     if (menuOpen) {
@@ -145,7 +146,7 @@ export function SideMenu() {
           </View>
 
           <Pressable
-            onPress={() => go(() => (user ? router.navigate('/profile') : router.push('/login')))}
+            onPress={() => go(() => (user ? router.navigate('/profile') : router.push({ pathname: '/login', params: { next: '/profile' } })))}
             style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: colors.primary + '0F', borderWidth: 1, borderColor: colors.primary + '22' }}
           >
             {user ? <Avatar uri={user.photoURL} name={user.displayName} size={42} /> : (
@@ -164,69 +165,92 @@ export function SideMenu() {
             <Ionicons name="chevron-forward" size={18} color={colors.primary} />
           </Pressable>
 
-          <T bold size={11} color="#9CA3AF" style={{ marginTop: 18, marginBottom: 8, marginLeft: 4 }}>
-            প্রয়োজনীয় লিংক
-          </T>
-          <View style={{ gap: 8 }}>
-            {items.map((it) => (
-              <Row key={it.label} it={it} />
-            ))}
-            {mine.map((it) => (
-              <Row key={it.label} it={it} />
-            ))}
-            <Row it={{ icon: 'shield-checkmark-outline', label: 'গোপনীয়তা নীতি', subtitle: 'আপনার তথ্য কীভাবে রাখি', go: () => WebBrowser.openBrowserAsync(PRIVACY_URL) }} />
+          {/* Two tabs under the profile: categories, one under another, and useful links */}
+          <View style={{ marginTop: 16, flexDirection: 'row', backgroundColor: '#F4F2EE', borderRadius: 14, padding: 4 }}>
+            {(
+              [
+                ['cats', 'ক্যাটাগরি', 'grid-outline'],
+                ['links', 'প্রয়োজনীয় লিংক', 'link-outline'],
+              ] as const
+            ).map(([key, label, icon]) => {
+              const on = tab === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setTab(key)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: 11, backgroundColor: on ? '#FFF' : 'transparent', elevation: on ? 2 : 0, shadowColor: '#000', shadowOpacity: on ? 0.08 : 0, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}
+                >
+                  <Ionicons name={icon} size={15} color={on ? colors.primary : '#8A8378'} />
+                  <T bold size={13} color={on ? colors.primary : '#6B645A'}>{label}</T>
+                </Pressable>
+              );
+            })}
           </View>
 
-          {categories.length ? (
-            <View style={{ marginTop: 20, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F1F1F1' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 4 }}>
-                <T bold size={12.5} color="#4B5563">
-                  রেসিপি ক্যাটাগরি
-                </T>
-                <View style={{ backgroundColor: colors.primary + '14', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
-                  <T bold size={11} color={colors.primary}>
-                    {toBengaliDigits(categories.length)}টি
-                  </T>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-                {categories.map((c) => (
-                  <Pressable
-                    key={c.id}
-                    onPress={() =>
-                      go(() => {
-                        recordCategoryInterestClick(user?.uid, c.name);
-                        bumpInterest();
-                        setFilter(c.name);
-                        router.navigate('/recipes');
-                      })
-                    }
-                    style={({ pressed }) => ({
-                      width: (panelW - 32 - 9) / 2,
-                      alignItems: 'center',
-                      gap: 6,
-                      paddingVertical: 11,
-                      paddingHorizontal: 6,
-                      borderRadius: 16,
-                      borderWidth: 1,
-                      borderColor: pressed ? '#E8C6BD' : '#F1EFEA',
-                      backgroundColor: pressed ? '#FDF4F1' : '#FAF8F5',
-                    })}
-                  >
-                    <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#ECEAE5', alignItems: 'center', justifyContent: 'center' }}>
-                      <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={26} />
-                    </View>
-                    <T size={12.5} center lines={2}>
-                      {c.name}
-                    </T>
-                    <T muted size={10.5}>
-                      {toBengaliDigits(count(c.name))}টি রেসিপি
-                    </T>
-                  </Pressable>
-                ))}
-              </View>
+          {tab === 'links' ? (
+            <View style={{ gap: 8, marginTop: 12 }}>
+              {items.map((it) => (
+                <Row key={it.label} it={it} />
+              ))}
+              {mine.map((it) => (
+                <Row key={it.label} it={it} />
+              ))}
+              <Row it={{ icon: 'shield-checkmark-outline', label: 'গোপনীয়তা নীতি', subtitle: 'আপনার তথ্য কীভাবে রাখি', go: () => WebBrowser.openBrowserAsync(PRIVACY_URL) }} />
             </View>
-          ) : null}
+          ) : (
+            <View style={{ marginTop: 12, gap: 6 }}>
+              <Pressable
+                onPress={() =>
+                  go(() => {
+                    setFilter('সব');
+                    router.navigate('/recipes');
+                  })
+                }
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: pressed ? '#F3F8F4' : colors.primary + '0C', borderWidth: 1, borderColor: colors.primary + '22' })}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="restaurant" size={17} color="#FFF" />
+                </View>
+                <T bold size={14} style={{ flex: 1 }}>সব রেসিপি</T>
+                <T bold size={11} color={colors.primary}>{toBengaliDigits(recipes.length)}টি</T>
+                <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+              </Pressable>
+              {categories.map((c) => (
+                <Pressable
+                  key={c.id}
+                  onPress={() =>
+                    go(() => {
+                      recordCategoryInterestClick(user?.uid, c.name);
+                      bumpInterest();
+                      setFilter(c.name);
+                      router.navigate('/recipes');
+                    })
+                  }
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: pressed ? '#E8C6BD' : '#F1EFEA',
+                    backgroundColor: pressed ? '#FDF4F1' : '#FAF9F7',
+                  })}
+                >
+                  <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#ECEAE5', alignItems: 'center', justifyContent: 'center' }}>
+                    <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={22} />
+                  </View>
+                  <T bold size={14} lines={1} style={{ flex: 1 }}>{c.name}</T>
+                  <View style={{ backgroundColor: '#F1EEE8', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                    <T bold size={10.5} color="#6B645A">{toBengaliDigits(count(c.name))}টি</T>
+                  </View>
+                  <Ionicons name="chevron-forward" size={15} color="#C9C9C9" />
+                </Pressable>
+              ))}
+              {categories.length === 0 ? <T muted size={12.5} style={{ padding: 8 }}>ক্যাটাগরি লোড হচ্ছে…</T> : null}
+            </View>
+          )}
 
           {user ? (
             <Pressable onPress={() => go(logout)} style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.accent + '40', backgroundColor: colors.accent + '0A' }}>

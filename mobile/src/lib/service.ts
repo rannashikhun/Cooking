@@ -1350,3 +1350,23 @@ export async function markDirectThreadRead(
   }
 }
 
+
+/**
+ * Free recipes read as a guest on this phone count towards the person's
+ * 10 free recipes once they log in (new accounts get them when created).
+ */
+export async function mergeGuestFreeReads(user: UserProfile): Promise<string[] | null> {
+  if (!user || user.role === 'admin' || !auth.currentUser || auth.currentUser.uid !== user.uid) return null;
+  const server = Array.isArray(user.freeUnlockedRecipeIds) ? user.freeUnlockedRecipeIds : [];
+  const guest = getLocalRecipeReads(GUEST_READS_KEY);
+  if (!guest.length) return null;
+  const merged = Array.from(new Set([...server, ...guest])).slice(0, Math.max(FREE_RECIPE_LIMIT, server.length));
+  if (merged.length <= server.length || merged.length > FREE_RECIPE_LIMIT) return null;
+  try {
+    await updateDoc(doc(db, 'users', user.uid), { freeUnlockedRecipeIds: merged, updatedAt: serverTimestamp() });
+    syncLocalRecipeReadsList(merged, getUserFreeLocalReadsKey(user.uid), FREE_RECIPE_LIMIT);
+    return merged;
+  } catch {
+    return null;
+  }
+}

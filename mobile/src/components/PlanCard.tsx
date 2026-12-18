@@ -48,7 +48,7 @@ export function PlanCard({ plan }: { plan: SubscriptionPlan }) {
   const choose = () => {
     if (!canBuy) return;
     if (!user) {
-      router.push('/login');
+      router.push({ pathname: '/login', params: { next: `/checkout/${plan.id}` } });
       return;
     }
     router.push(`/checkout/${plan.id}`);

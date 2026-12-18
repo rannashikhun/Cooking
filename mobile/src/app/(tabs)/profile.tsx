@@ -64,7 +64,7 @@ export default function Profile() {
             <T center size={13.5} color="rgba(255,255,255,0.88)" style={{ lineHeight: 22 }}>
               লগইন করলে প্রিয় রেসিপি, প্ল্যান আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।
             </T>
-            <Pressable onPress={() => router.push('/login')} style={{ marginTop: 6, backgroundColor: '#FFF', paddingHorizontal: 26, paddingVertical: 11, borderRadius: 999, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Pressable onPress={() => router.push({ pathname: '/login', params: { next: '/profile' } })} style={{ marginTop: 6, backgroundColor: '#FFF', paddingHorizontal: 26, paddingVertical: 11, borderRadius: 999, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <Ionicons name="log-in-outline" size={18} color={colors.primary} />
               <T bold color={colors.primary}>
                 লগইন / একাউন্ট খুলুন

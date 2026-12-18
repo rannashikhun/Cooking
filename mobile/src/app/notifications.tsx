@@ -6,21 +6,14 @@ import { Button, Card, Empty, T } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { timeAgo, toBengaliDigits } from '../lib/format';
-import { markAllNotificationsRead, markNotificationRead } from '../lib/service';
+import { markAllNotificationsRead } from '../lib/service';
+import { NOTIFICATION_ICONS, openNotification } from '../components/NotificationPopup';
 import type { UserNotification } from '../lib/types';
 
-const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  comment_reply: 'chatbubble-ellipses-outline',
-  payment_approved: 'checkmark-circle-outline',
-  payment_rejected: 'close-circle-outline',
-  payment_pending: 'time-outline',
-  free_limit_reached: 'lock-closed-outline',
-  pro_limit_reached: 'lock-closed-outline',
-  plan_expiry_reminder: 'alarm-outline',
-};
+const ICONS = NOTIFICATION_ICONS;
 
 export default function Notifications() {
-  const { user, notifications, unreadCount, unreadMessages } = useAuth();
+  const { user, notifications, unreadCount, unreadMessages, lastThread } = useAuth();
   const { colors, theme } = useAppTheme();
 
   if (!user) {
@@ -30,20 +23,13 @@ export default function Notifications() {
           icon="notifications-outline"
           title="নোটিফিকেশন দেখতে লগইন করুন"
           text="পেমেন্ট, কমেন্টের উত্তর আর প্ল্যানের খবর এখানে আসবে।"
-          action={<Button title="লগইন করুন" onPress={() => router.push('/login')} style={{ marginTop: 8 }} />}
+          action={<Button title="লগইন করুন" onPress={() => router.push({ pathname: '/login', params: { next: '/notifications' } })} style={{ marginTop: 8 }} />}
         />
       </View>
     );
   }
 
-  const open = (n: UserNotification) => {
-    if (!n.isRead) markNotificationRead(user.uid, n.id).catch(() => {});
-    if (n.recipeId) router.push(`/recipe/${n.recipeId}`);
-    else if (!theme.purchasesEnabled) return;
-    else if (n.orderId || n.type.startsWith('payment')) router.push('/orders');
-    else if (n.type === 'free_limit_reached' || n.type === 'pro_limit_reached' || n.type === 'plan_expiry_reminder')
-      router.push('/plans');
-  };
+  const open = (n: UserNotification) => openNotification(user.uid, n, theme.purchasesEnabled);
 
   const readAll = () => {
     const ids = notifications.filter((n) => !n.isRead).map((n) => n.id);
@@ -61,9 +47,12 @@ export default function Notifications() {
           <Card onPress={() => router.push('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Ionicons name="chatbubbles-outline" size={24} color={colors.primary} />
             <View style={{ flex: 1 }}>
-              <T bold>এডমিনের সাথে কথা</T>
-              <T muted size={13}>
-                {unreadMessages > 0 ? `${toBengaliDigits(unreadMessages)}টি নতুন মেসেজ` : 'প্রশ্ন বা সমস্যা থাকলে লিখুন'}
+              <T bold>{lastThread?.fromAdmin ? 'অ্যাডমিনের মেসেজ' : 'এডমিনের সাথে কথা'}</T>
+              <T muted size={13} lines={2}>
+                {lastThread ? lastThread.text : 'প্রশ্ন বা সমস্যা থাকলে লিখুন'}
+              </T>
+              <T size={11} color={unreadMessages > 0 ? colors.accent : colors.muted} bold={unreadMessages > 0}>
+                {unreadMessages > 0 ? `${toBengaliDigits(unreadMessages)}টি নতুন মেসেজ` : lastThread ? timeAgo(lastThread.updatedAt) : ''}
               </T>
             </View>
             {unreadMessages > 0 ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent }} /> : null}

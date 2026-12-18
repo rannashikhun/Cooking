@@ -1,8 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { Gradient } from '../../components/Brand';
 import { planDisplayName } from '../../components/PlanCard';
 import { Button, Empty, Input, Loader, T } from '../../components/ui';
@@ -28,6 +28,21 @@ export default function Checkout() {
   const { colors, radius, theme } = useAppTheme();
   const [method, setMethod] = useState<Method>('বিকাশ');
   const [sender, setSender] = useState('');
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const proofY = useRef(0);
+  const [kbOpen, setKbOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKbOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKbOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  // Keep the proof boxes above the keyboard while typing.
+  const showProof = () => {
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, proofY.current - 12), animated: true }), 320);
+  };
   const [txId, setTxId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +67,7 @@ export default function Checkout() {
         icon="log-in-outline"
         title="আগে লগইন করুন"
         text="প্ল্যান কিনতে আপনার একাউন্ট লাগবে।"
-        action={<Button title="লগইন করুন" onPress={() => router.push('/login')} style={{ marginTop: 8 }} />}
+        action={<Button title="লগইন করুন" onPress={() => router.replace({ pathname: '/login', params: { next: `/checkout/${plan.id}` } })} style={{ marginTop: 8 }} />}
       />
     );
   }
@@ -151,8 +166,15 @@ export default function Checkout() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1, backgroundColor: colors.background }}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: kbOpen ? 220 : 32 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="none"
+        automaticallyAdjustKeyboardInsets
+      >
         {/* Order summary, like the site */}
         <View style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: '#FFF', elevation: 2, shadowColor: '#101828', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } }}>
           <View style={{ paddingHorizontal: 18, paddingVertical: 18, overflow: 'hidden' }}>
@@ -195,9 +217,7 @@ export default function Checkout() {
               ) : null}
               {numbers.map((n) => (
                 <View key={n.label} style={{ flexDirection: 'row', alignItems: n.key === 'bank' ? 'flex-start' : 'center', gap: 12, backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#F0EDF2' }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: n.tint, alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name={n.key === 'bank' ? 'business-outline' : 'phone-portrait-outline'} size={18} color={n.color} />
-                  </View>
+                  <MethodMark k={n.key} color={n.color} tint={n.tint} />
                   <View style={{ flex: 1 }}>
                     <T bold size={12} color={n.color}>{n.label}</T>
                     <T bold size={n.key === 'bank' ? 13.5 : 16.5} color="#1A1A1A" selectable>{n.number}</T>
@@ -229,10 +249,12 @@ export default function Checkout() {
               </View>
             </StepBox>
 
-            <StepBox bg="#F4F9F5" border="#C9DFCD" num="৩" title="টাকা পাঠানোর প্রমাণ" hint="নিচের যেকোনো একটি দিলেই হবে">
-              <Input label={`আপনার ${chosen} নম্বর`} icon="call-outline" value={sender} onChangeText={setSender} keyboardType="phone-pad" placeholder="017XXXXXXXX" maxLength={30} />
-              <Input label="ট্রানজেকশন আইডি (TxID)" icon="receipt-outline" value={txId} onChangeText={setTxId} autoCapitalize="characters" placeholder="যেমন: BH89K2L01P" maxLength={60} />
-            </StepBox>
+            <View onLayout={(e) => (proofY.current = e.nativeEvent.layout.y)}>
+              <StepBox bg="#F4F9F5" border="#C9DFCD" num="৩" title="টাকা পাঠানোর প্রমাণ" hint="নিচের যেকোনো একটি দিলেই হবে">
+                <Input label={`আপনার ${chosen} নম্বর`} icon="call-outline" value={sender} onChangeText={setSender} onFocus={showProof} keyboardType="phone-pad" placeholder="017XXXXXXXX" maxLength={30} />
+                <Input label="ট্রানজেকশন আইডি (TxID)" icon="receipt-outline" value={txId} onChangeText={setTxId} onFocus={showProof} autoCapitalize="characters" placeholder="যেমন: BH89K2L01P" maxLength={60} />
+              </StepBox>
+            </View>
           </>
         ) : null}
 
@@ -265,6 +287,24 @@ function StepBox({ bg, border, num, title, hint, children }: { bg: string; borde
         </View>
       </View>
       {children}
+    </View>
+  );
+}
+
+/** Same-size mark for each way to pay: the brand's name in its own colours, in place of a generic phone icon. */
+function MethodMark({ k, color, tint }: { k: PaymentMethodKey; color: string; tint: string }) {
+  if (k === 'bkash' || k === 'nagad' || k === 'rocket') {
+    const word = k === 'bkash' ? 'bKash' : k === 'nagad' ? 'Nagad' : 'Rocket';
+    return (
+      <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -10, top: -10, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.18)' }} />
+        <T bold size={word.length > 5 ? 9 : 10.5} color="#FFF" style={{ letterSpacing: -0.2 }}>{word}</T>
+      </View>
+    );
+  }
+  return (
+    <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name="business-outline" size={18} color={color} />
     </View>
   );
 }

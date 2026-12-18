@@ -5,6 +5,7 @@ import { auth, db } from '../lib/firebase';
 import { localStore } from '../lib/localStore';
 import {
   checkAndNotifyPlanExpiry,
+  mergeGuestFreeReads,
   clearUserLocalReads,
   isBootstrappedModeratorEmail,
   isSuperAdminEmail,
@@ -19,8 +20,17 @@ interface AuthState {
   notifications: UserNotification[];
   unreadCount: number;
   unreadMessages: number;
+  /** The newest message in the person's chat with the admin, if any. */
+  lastThread: LastThread | null;
   updateUser: (patch: Partial<UserProfile>) => void;
   signOut: () => Promise<void>;
+}
+
+export interface LastThread {
+  text: string;
+  fromAdmin: boolean;
+  unread: number;
+  updatedAt?: unknown;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -76,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [lastThread, setLastThread] = useState<LastThread | null>(null);
 
   useEffect(() => {
     let userDocUnsub: (() => void) | null = null;
@@ -95,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setNotifications([]);
         setUnreadMessages(0);
+        setLastThread(null);
         setReady(true);
         return;
       }
@@ -107,6 +119,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const profile = await syncUserProfile(fbUser);
         setUser(profile);
         checkAndNotifyPlanExpiry(profile).catch(() => {});
+        mergeGuestFreeReads(profile)
+          .then((merged) => {
+            if (merged) setUser((prev) => (prev && prev.uid === profile.uid ? { ...prev, freeUnlockedRecipeIds: merged } : prev));
+          })
+          .catch(() => {});
 
         notifUnsub = onSnapshot(
           query(collection(db, 'users', fbUser.uid, 'notifications'), orderBy('createdAt', 'desc')),
@@ -122,10 +139,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         threadUnsub = onSnapshot(
           doc(db, 'directThreads', fbUser.uid),
           (snap) => {
-            const raw = snap.exists() ? snap.data()?.unreadByUser : 0;
-            setUnreadMessages(typeof raw === 'number' && raw > 0 ? raw : 0);
+            const data = snap.exists() ? snap.data() : null;
+            const raw = data?.unreadByUser;
+            const unread = typeof raw === 'number' && raw > 0 ? raw : 0;
+            setUnreadMessages(unread);
+            setLastThread(
+              data && typeof data.lastMessage === 'string' && data.lastMessage
+                ? { text: data.lastMessage, fromAdmin: data.lastSenderRole === 'admin', unread, updatedAt: data.updatedAt }
+                : null
+            );
           },
-          () => setUnreadMessages(0)
+          () => {
+            setUnreadMessages(0);
+            setLastThread(null);
+          }
         );
 
         userDocUnsub = onSnapshot(
@@ -221,10 +248,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       notifications,
       unreadCount: notifications.filter((n) => !n.isRead).length,
       unreadMessages,
+      lastThread,
       updateUser,
       signOut,
     }),
-    [ready, firebaseUser, user, notifications, unreadMessages, updateUser, signOut]
+    [ready, firebaseUser, user, notifications, unreadMessages, lastThread, updateUser, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
