@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FAFAF8",
+    "backgroundColor": "#FCFBF8",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.rannashikhun.app"
@@ -16,7 +16,7 @@
       "package": "com.rannashikhun.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#FAFAF8",
+        "backgroundColor": "#FCFBF8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -40,7 +40,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#FAFAF8"
+          "backgroundColor": "#FCFBF8"
         }
       ],
       "expo-image",

@@ -1,42 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import React from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { BottomBar } from '../../components/BottomBar';
 import { useAppTheme } from '../../context/ThemeContext';
 
+/**
+ * Five tabs like the website's bottom menu. The bar itself is our own
+ * component, so it always sits above the phone's home/back buttons.
+ * Each tab screen draws its own top bar (AppHeader).
+ */
 export default function TabsLayout() {
-  const { colors, font } = useAppTheme();
-  const { unreadCount, unreadMessages } = useAuth();
-  const badge = unreadCount + unreadMessages;
-  const icon =
-    (name: keyof typeof Ionicons.glyphMap) =>
-    ({ color, size }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
-
+  const { theme } = useAppTheme();
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: '#9CA3AF',
-        tabBarLabelStyle: { fontFamily: font.bold, fontSize: 11 },
-        tabBarStyle: { backgroundColor: colors.card, height: 62, paddingTop: 6 },
-        headerStyle: { backgroundColor: colors.primary },
-        headerTintColor: '#FFFFFF',
-        headerTitleStyle: { fontFamily: font.bold, fontSize: 18 },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'হোম', headerShown: false, tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="recipes" options={{ title: 'রেসিপি', tabBarIcon: icon('search') }} />
-      <Tabs.Screen name="favorites" options={{ title: 'প্রিয়', tabBarIcon: icon('heart') }} />
-      <Tabs.Screen
-        name="notifications"
-        options={{
-          title: 'নোটিফিকেশন',
-          tabBarIcon: icon('notifications'),
-          tabBarBadge: badge > 0 ? (badge > 9 ? '9+' : badge) : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.accent },
-        }}
-      />
-      <Tabs.Screen name="profile" options={{ title: 'প্রোফাইল', tabBarIcon: icon('person-circle') }} />
+    <Tabs tabBar={(props) => <BottomBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" options={{ title: 'হোম' }} />
+      <Tabs.Screen name="recipes" options={{ title: 'রেসিপি' }} />
+      <Tabs.Screen name="membership" options={{ title: 'মেম্বারশিপ', href: theme.showMembershipTab ? undefined : null }} />
+      <Tabs.Screen name="favorites" options={{ title: 'প্রিয়' }} />
+      <Tabs.Screen name="profile" options={{ title: 'প্রোফাইল' }} />
     </Tabs>
   );
 }

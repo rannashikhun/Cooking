@@ -2,6 +2,7 @@ import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/au
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { auth, db } from '../lib/firebase';
+import { localStore } from '../lib/localStore';
 import {
   checkAndNotifyPlanExpiry,
   clearUserLocalReads,
@@ -23,6 +24,51 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+/**
+ * The last profile we saw, kept on the phone. When the app starts without a
+ * connection (or Firestore is slow), this keeps the person signed in instead of
+ * showing them as logged out.
+ */
+const PROFILE_CACHE_KEY = 'auth-profile-v1';
+
+function readCachedProfile(uid: string): UserProfile | null {
+  try {
+    const raw = localStore.getItem(PROFILE_CACHE_KEY);
+    const p = raw ? (JSON.parse(raw) as UserProfile) : null;
+    return p && p.uid === uid ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(p: UserProfile | null) {
+  try {
+    if (!p) localStore.removeItem(PROFILE_CACHE_KEY);
+    else {
+      const { createdAt: _c, updatedAt: _u, lastActiveAt: _l, subscriptionExpiresAt, ...rest } = p as UserProfile & Record<string, unknown>;
+      const exp = subscriptionExpiresAt as { seconds?: number; toMillis?: () => number } | number | undefined;
+      const expMs = typeof exp === 'number' ? exp : exp && typeof exp.toMillis === 'function' ? exp.toMillis() : exp?.seconds ? exp.seconds * 1000 : undefined;
+      localStore.setItem(PROFILE_CACHE_KEY, JSON.stringify({ ...rest, ...(expMs ? { subscriptionExpiresAt: expMs } : {}) }));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/** A minimal profile from the sign-in itself, used only until Firestore answers. */
+function fallbackProfile(fbUser: User): UserProfile {
+  return {
+    uid: fbUser.uid,
+    displayName: fbUser.displayName || 'সদস্য',
+    email: fbUser.email || '',
+    photoURL: fbUser.photoURL || undefined,
+    role: 'member',
+    subscriptionPlan: 'basic',
+    subscriptionStatus: 'active',
+    favoriteRecipeIds: [],
+  } as UserProfile;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -51,6 +97,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUnreadMessages(0);
         setReady(true);
         return;
+      }
+      const cached = readCachedProfile(fbUser.uid);
+      if (cached) {
+        setUser(cached);
+        setReady(true);
       }
       try {
         const profile = await syncUserProfile(fbUser);
@@ -121,15 +172,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 };
               });
             } else if (!snap.metadata.fromCache && !isSuperAdminEmail(fbUser.email)) {
-              clearUserLocalReads(fbUser.uid);
-              setUser(null);
-              fbSignOut(auth).catch(() => {});
+              // The profile document is missing (for example the admin removed it).
+              // Make it again instead of signing the person out.
+              syncUserProfile(fbUser).then(setUser).catch(() => {});
             }
           },
           () => {}
         );
       } catch {
-        setUser((prev) => (prev && prev.uid === fbUser.uid ? prev : null));
+        // Firestore could not be reached: stay signed in with what we know.
+        setUser((prev) => (prev && prev.uid === fbUser.uid ? prev : cached || fallbackProfile(fbUser)));
       } finally {
         setReady(true);
       }
@@ -140,6 +192,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       stopAll();
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (user) writeCachedProfile(user);
+    else if (!firebaseUser) writeCachedProfile(null);
+  }, [user, firebaseUser, ready]);
 
   const updateUser = useCallback((patch: Partial<UserProfile>) => {
     setUser((prev) => (prev ? { ...prev, ...patch } : prev));

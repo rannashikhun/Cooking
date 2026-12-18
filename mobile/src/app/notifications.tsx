@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { Button, Card, Empty, T } from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../context/ThemeContext';
-import { timeAgo, toBengaliDigits } from '../../lib/format';
-import { markAllNotificationsRead, markNotificationRead } from '../../lib/service';
-import type { UserNotification } from '../../lib/types';
+import { Button, Card, Empty, T } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useAppTheme } from '../context/ThemeContext';
+import { timeAgo, toBengaliDigits } from '../lib/format';
+import { markAllNotificationsRead, markNotificationRead } from '../lib/service';
+import type { UserNotification } from '../lib/types';
 
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   comment_reply: 'chatbubble-ellipses-outline',

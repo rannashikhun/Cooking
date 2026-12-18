@@ -12,7 +12,9 @@ import {
 } from 'firebase/auth';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, Input, T } from '../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandMark } from '../components/Brand';
+import { Button, Input, T } from '../components/ui';
 import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { PRIVACY_URL } from '../lib/config';
@@ -21,8 +23,9 @@ import { friendlyAuthError } from '../lib/format';
 import { resolveAuthIdentifier, syncUserProfile } from '../lib/service';
 
 export default function Login() {
-  const { colors, theme } = useAppTheme();
+  const { colors } = useAppTheme();
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
@@ -102,26 +105,54 @@ export default function Login() {
     }
   };
 
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={{ alignItems: 'center', gap: 6, marginTop: 8 }}>
-          <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="restaurant" size={34} color="#FFF" />
-          </View>
-          <T bold size={22}>{theme.appName}</T>
-          <T muted center>{mode === 'login' ? 'আপনার একাউন্টে লগইন করুন' : 'নতুন একাউন্ট খুলুন, একদম ফ্রি'}</T>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#FCFBF8' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Pressable onPress={close} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#F2EFEA', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="close" size={22} color="#374151" />
+        </Pressable>
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 24, gap: 18 }} keyboardShouldPersistTaps="handled">
+        <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
+          <BrandMark />
+          <T bold size={22} style={{ marginTop: 14 }}>
+            {mode === 'login' ? 'আবার স্বাগতম' : 'নতুন একাউন্ট খুলুন'}
+          </T>
+          <T muted center size={13.5}>
+            {mode === 'login' ? 'লগইন করে প্রিয় রেসিপি আর প্ল্যান ফিরে পান' : 'একদম ফ্রি, এক মিনিটেই শেষ'}
+          </T>
         </View>
 
-        <View style={{ flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 12, padding: 4 }}>
+        <View style={{ flexDirection: 'row', backgroundColor: '#F1EEE8', borderRadius: 999, padding: 4 }}>
           {(['login', 'signup'] as const).map((m) => (
-            <Pressable key={m} onPress={() => { setMode(m); setError(null); }} style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: mode === m ? colors.card : 'transparent', alignItems: 'center' }}>
-              <T bold color={mode === m ? colors.primary : colors.muted}>{m === 'login' ? 'লগইন' : 'নতুন একাউন্ট'}</T>
+            <Pressable
+              key={m}
+              onPress={() => {
+                setMode(m);
+                setError(null);
+              }}
+              style={{
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: 999,
+                backgroundColor: mode === m ? '#FFFFFF' : 'transparent',
+                alignItems: 'center',
+                shadowColor: '#000',
+                shadowOpacity: mode === m ? 0.06 : 0,
+                shadowRadius: 6,
+                elevation: mode === m ? 2 : 0,
+              }}
+            >
+              <T bold size={14} color={mode === m ? '#1F2937' : '#8A847A'}>
+                {m === 'login' ? 'লগইন' : 'নতুন একাউন্ট'}
+              </T>
             </Pressable>
           ))}
         </View>
 
-        <Card style={{ padding: 16, gap: 14 }}>
+        <View style={{ gap: 14 }}>
           {mode === 'signup' ? <Input label="আপনার নাম" icon="person-outline" value={name} onChangeText={setName} placeholder="যেমন: সুমাইয়া আক্তার" /> : null}
           <Input
             label="ইমেইল অথবা মোবাইল নম্বর"
@@ -134,30 +165,53 @@ export default function Login() {
           />
           <View>
             <Input label="পাসওয়ার্ড" icon="lock-closed-outline" value={password} onChangeText={setPassword} placeholder="কমপক্ষে ৬ অক্ষর" secureTextEntry={!showPass} autoCapitalize="none" />
-            <Pressable onPress={() => setShowPass((s) => !s)} style={{ position: 'absolute', right: 12, bottom: 12 }} hitSlop={10}>
+            <Pressable onPress={() => setShowPass((v) => !v)} style={{ position: 'absolute', right: 12, bottom: 12 }} hitSlop={10}>
               <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
             </Pressable>
           </View>
-          {error ? <T size={13} color={colors.accent}>{error}</T> : null}
-          <Button title={mode === 'login' ? 'লগইন করুন' : 'একাউন্ট খুলুন'} onPress={submit} loading={busy === 'form'} disabled={busy !== null} />
           {mode === 'login' ? (
-            <Pressable onPress={forgot} style={{ alignSelf: 'center' }}>
-              <T size={13} color={colors.primary}>পাসওয়ার্ড ভুলে গেছেন?</T>
+            <Pressable onPress={forgot} style={{ alignSelf: 'flex-end' }} hitSlop={6}>
+              <T size={13} bold color={colors.primary}>
+                পাসওয়ার্ড ভুলে গেছেন?
+              </T>
             </Pressable>
           ) : null}
-        </Card>
+          {error ? (
+            <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#FDF0EE', borderRadius: 12, padding: 10 }}>
+              <Ionicons name="alert-circle" size={17} color={colors.accent} style={{ marginTop: 2 }} />
+              <T size={13} color={colors.accent} style={{ flex: 1 }}>
+                {error}
+              </T>
+            </View>
+          ) : null}
+          <Button title={mode === 'login' ? 'লগইন করুন' : 'একাউন্ট খুলুন'} onPress={submit} loading={busy === 'form'} disabled={busy !== null} style={{ borderRadius: 999 }} />
+        </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
-          <T muted size={12}>অথবা</T>
-          <View style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
+          <View style={{ flex: 1, height: 1, backgroundColor: '#ECE8E1' }} />
+          <T muted size={12}>
+            অথবা
+          </T>
+          <View style={{ flex: 1, height: 1, backgroundColor: '#ECE8E1' }} />
         </View>
-        <Button title="Google দিয়ে চালিয়ে যান" icon="logo-google" variant="outline" onPress={google} loading={busy === 'google'} disabled={busy !== null} />
+        <Pressable
+          onPress={google}
+          disabled={busy !== null}
+          style={({ pressed }) => ({ height: 50, borderRadius: 999, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E5E1DA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: pressed || busy ? 0.7 : 1 })}
+        >
+          <Ionicons name="logo-google" size={19} color="#EA4335" />
+          <T bold color="#1F2937">
+            {busy === 'google' ? 'অপেক্ষা করুন...' : 'Google দিয়ে চালিয়ে যান'}
+          </T>
+        </Pressable>
 
-        <T muted size={12} center>
-          চালিয়ে গেলে আপনি আমাদের গোপনীয়তা নীতি মেনে নিচ্ছেন।
+        <T muted size={12} center style={{ lineHeight: 20 }}>
+          চালিয়ে গেলে আপনি আমাদের{' '}
+          <T size={12} bold color={colors.primary} style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(PRIVACY_URL)}>
+            গোপনীয়তা নীতি
+          </T>{' '}
+          মেনে নিচ্ছেন।
         </T>
-        <Button title="গোপনীয়তা নীতি পড়ুন" variant="ghost" small onPress={() => Linking.openURL(PRIVACY_URL)} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

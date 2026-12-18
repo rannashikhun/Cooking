@@ -17,7 +17,15 @@ export const FONT_FACES: Record<RecipeFontKey, Face> = {
       HindSiliguri_700Bold: require('@expo-google-fonts/hind-siliguri/700Bold/HindSiliguri_700Bold.ttf'),
     },
   },
-  bensen: { regular: 'HindSiliguri_400Regular', bold: 'HindSiliguri_700Bold', files: {} },
+  // The website's "Bensen Handwriting" falls back to Noto Serif Bengali there too.
+  bensen: {
+    regular: 'NotoSerifBengali_400Regular',
+    bold: 'NotoSerifBengali_700Bold',
+    files: {
+      NotoSerifBengali_400Regular: require('@expo-google-fonts/noto-serif-bengali/400Regular/NotoSerifBengali_400Regular.ttf'),
+      NotoSerifBengali_700Bold: require('@expo-google-fonts/noto-serif-bengali/700Bold/NotoSerifBengali_700Bold.ttf'),
+    },
+  },
   'anek-bangla': {
     regular: 'AnekBangla_400Regular',
     bold: 'AnekBangla_700Bold',

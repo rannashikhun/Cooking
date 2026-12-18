@@ -14,7 +14,7 @@ import type { DirectMessage } from '../lib/types';
 
 export default function Messages() {
   const { user, unreadMessages } = useAuth();
-  const { colors, font, scale, radius } = useAppTheme();
+  const { colors, font, scale } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [msgs, setMsgs] = useState<DirectMessage[] | null>(null);
   const [text, setText] = useState('');
@@ -62,8 +62,18 @@ export default function Messages() {
         keyExtractor={(m) => m.id}
         contentContainerStyle={{ padding: 16, gap: 8, flexGrow: 1 }}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        ListEmptyComponent={
-          <Empty icon="chatbubbles-outline" title="এডমিনকে লিখুন" text="রেসিপি, পেমেন্ট বা একাউন্ট নিয়ে যেকোনো প্রশ্ন এখানে করুন।" />
+        ListHeaderComponent={
+          <View style={{ alignItems: 'center', gap: 6, paddingVertical: 14, marginBottom: 6 }}>
+            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: '#F1F6EF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '22' }}>
+              <Ionicons name="headset" size={27} color={colors.primary} />
+            </View>
+            <T bold size={15}>
+              এডমিন সাপোর্ট
+            </T>
+            <T muted size={12.5} center style={{ maxWidth: 280, lineHeight: 20 }}>
+              রেসিপি, পেমেন্ট বা একাউন্ট নিয়ে যেকোনো প্রশ্ন এখানে লিখুন। এডমিন উত্তর দিলে নোটিফিকেশনে জানতে পারবেন।
+            </T>
+          </View>
         }
         renderItem={({ item }) => {
           const mine = item.senderRole === 'user';
@@ -71,11 +81,13 @@ export default function Messages() {
             <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%' }}>
               <View
                 style={{
-                  backgroundColor: mine ? colors.primary : colors.card,
-                  borderRadius: radius,
+                  backgroundColor: mine ? colors.primary : '#FFFFFF',
+                  borderRadius: 18,
+                  borderBottomRightRadius: mine ? 5 : 18,
+                  borderBottomLeftRadius: mine ? 18 : 5,
                   borderWidth: mine ? 0 : 1,
-                  borderColor: '#E5E7EB',
-                  paddingHorizontal: 12,
+                  borderColor: '#ECE8E1',
+                  paddingHorizontal: 13,
                   paddingVertical: 8,
                 }}
               >
@@ -107,9 +119,9 @@ export default function Messages() {
           gap: 8,
           padding: 10,
           paddingBottom: 10 + insets.bottom,
-          backgroundColor: colors.card,
+          backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
-          borderTopColor: '#E5E7EB',
+          borderTopColor: '#EFEDE8',
         }}
       >
         <TextInput
@@ -124,7 +136,7 @@ export default function Messages() {
             minHeight: 44,
             maxHeight: 120,
             borderRadius: 22,
-            backgroundColor: colors.background,
+            backgroundColor: '#F5F3EF',
             paddingHorizontal: 16,
             paddingVertical: 10,
             fontFamily: font.regular,

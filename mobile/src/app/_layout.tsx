@@ -4,16 +4,20 @@ import Constants from 'expo-constants';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AnimatedSplash } from '../components/AnimatedSplash';
+import { OfflineGate } from '../components/Offline';
+import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
 import { AuthProvider } from '../context/AuthContext';
-import { DataProvider } from '../context/DataContext';
+import { DataProvider, useData } from '../context/DataContext';
 import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
+import { UiProvider } from '../context/UiContext';
 import { GOOGLE_WEB_CLIENT_ID } from '../lib/config';
-import { ensureFontLoaded } from '../lib/fonts';
+import { ensureFontLoaded, FONT_FACES } from '../lib/fonts';
 import { loadLocalStore } from '../lib/localStore';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -28,7 +32,7 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([loadLocalStore(), ensureFontLoaded('hind-siliguri')])
+    Promise.all([loadLocalStore(), ensureFontLoaded('hind-siliguri'), ensureFontLoaded('noto-serif')])
       .catch(() => {})
       .finally(() => {
         setReady(true);
@@ -44,12 +48,44 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
-              <AppStack />
+              <UiProvider>
+                <AppStack />
+                <SideMenu />
+                <OfflineGate />
+                <SplashGate />
+              </UiProvider>
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>
       </DataProvider>
     </SafeAreaProvider>
+  );
+}
+
+/** The website's loading screen, shown while the first recipes arrive (at least ~1.4 s, at most ~5 s). */
+function SplashGate() {
+  const { loaded } = useData();
+  const { theme } = useAppTheme();
+  const [minDone, setMinDone] = useState(false);
+  const [maxDone, setMaxDone] = useState(false);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    const a = setTimeout(() => setMinDone(true), 1400);
+    const b = setTimeout(() => setMaxDone(true), 5000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []);
+  const onHidden = useCallback(() => setGone(true), []);
+  if (gone) return null;
+  return (
+    <AnimatedSplash
+      visible={!(minDone && (loaded || maxDone))}
+      onHidden={onHidden}
+      appName={theme.appName}
+      fonts={{ brand: FONT_FACES['noto-serif'].bold, text: FONT_FACES['hind-siliguri'].regular }}
+    />
   );
 }
 
@@ -106,12 +142,13 @@ function AppStack() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.primary },
-          headerTintColor: '#FFFFFF',
-          headerTitleStyle: { fontFamily: font.bold, fontSize: 17 },
+          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTintColor: '#1F2937',
+          headerTitleStyle: { fontFamily: font.bold, fontSize: 17, color: '#1F2937' },
+          headerShadowVisible: true,
           contentStyle: { backgroundColor: colors.background },
           headerBackButtonDisplayMode: 'minimal',
         }}
@@ -119,8 +156,9 @@ function AppStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="recipe/[id]" options={{ title: 'রেসিপি' }} />
         <Stack.Screen name="category/[name]" options={{ title: 'ক্যাটাগরি' }} />
-        <Stack.Screen name="login" options={{ title: 'লগইন / একাউন্ট খুলুন' }} />
-        <Stack.Screen name="plans" options={{ title: 'প্ল্যান ও মূল্য' }} />
+        <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="notifications" options={{ title: 'নোটিফিকেশন' }} />
+        <Stack.Screen name="plans" options={{ title: 'মেম্বারশিপ' }} />
         <Stack.Screen name="checkout/[planId]" options={{ title: 'পেমেন্ট' }} />
         <Stack.Screen name="orders" options={{ title: 'আমার অর্ডার' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'প্রোফাইল এডিট' }} />

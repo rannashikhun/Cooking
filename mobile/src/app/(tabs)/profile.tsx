@@ -2,13 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { Avatar, Button, Card, T } from '../../components/ui';
+import { AppHeader } from '../../components/AppHeader';
+import { Gradient } from '../../components/Brand';
+import { DeleteAccountModal } from '../../components/DeleteAccount';
+import { AdminChatCard, CrownBadge, MenuGroup, MenuRow, QuotaBar } from '../../components/ProfileParts';
+import { Avatar, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
-import { useToast } from '../../context/ToastContext';
 import { PRIVACY_URL } from '../../lib/config';
 import { formatBengaliDate, toBengaliDigits } from '../../lib/format';
 import {
@@ -19,101 +22,75 @@ import {
   getUserPremiumQuota,
   getUserPremiumUnlockedIds,
   isPaidPlanActive,
-  sendDirectMessageAsUser,
 } from '../../lib/service';
 
-type RowProps = { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; badge?: number; danger?: boolean };
-
-function Row({ icon, label, onPress, badge, danger }: RowProps) {
-  const { colors } = useAppTheme();
-  const c = danger ? colors.accent : colors.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        paddingVertical: 13,
-        paddingHorizontal: 14,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <Ionicons name={icon} size={21} color={danger ? colors.accent : colors.primary} />
-      <T style={{ flex: 1 }} color={c}>
-        {label}
-      </T>
-      {badge ? (
-        <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-          <T bold size={11} color="#FFF">
-            {toBengaliDigits(badge)}
-          </T>
-        </View>
-      ) : null}
-      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-    </Pressable>
-  );
-}
-
-const PLAN_NAMES: Record<string, string> = { basic: 'বেসিক (ফ্রি)', standard: 'স্ট্যান্ডার্ড', pro: 'প্রো' };
+const PLAN_NAMES: Record<string, string> = { basic: 'বেসিক', standard: 'স্ট্যান্ডার্ড', pro: 'প্রো' };
 
 export default function Profile() {
   const { user, signOut, unreadMessages } = useAuth();
   const { recipes, plans } = useData();
   const { colors, theme } = useAppTheme();
-  const toast = useToast();
+  const [deleting, setDeleting] = useState(false);
+  const showPlans = theme.showMembershipTab || theme.purchasesEnabled;
 
-  const common = (
-    <Card style={{ padding: 0 }}>
-      <Row icon="bulb-outline" label="রান্নার টিপস" onPress={() => router.push('/tips')} />
-      <Row icon="newspaper-outline" label="ব্লগ" onPress={() => router.push('/blog')} />
-      {theme.purchasesEnabled ? (
-        <Row icon="pricetags-outline" label="প্ল্যান ও মূল্য" onPress={() => router.push('/plans')} />
-      ) : null}
-      <Row icon="information-circle-outline" label="যোগাযোগ ও আমাদের কথা" onPress={() => router.push('/about')} />
-      <Row icon="shield-checkmark-outline" label="গোপনীয়তা নীতি" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
-    </Card>
+  const moreGroup = (
+    <MenuGroup title="আরও">
+      <MenuRow icon="bulb-outline" label="রান্নার টিপস" onPress={() => router.push('/tips')} tint="#C69214" />
+      <MenuRow icon="newspaper-outline" label="ব্লগ" onPress={() => router.push('/blog')} tint="#2563EB" />
+      <MenuRow icon="call-outline" label="যোগাযোগ ও আমাদের কথা" onPress={() => router.push('/about')} />
+      <MenuRow icon="shield-checkmark-outline" label="গোপনীয়তা নীতি" onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} tint="#6B7280" last />
+    </MenuGroup>
   );
-
   const version = (
-    <T muted size={12} center style={{ marginTop: 8 }}>
+    <T muted size={11.5} center style={{ marginTop: 4 }}>
       {theme.appName} • সংস্করণ {toBengaliDigits(Constants.expoConfig?.version || '1.0.0')}
     </T>
   );
 
   if (!user) {
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
-          <Ionicons name="person-circle-outline" size={64} color={colors.primary} />
-          <T bold size={18}>
-            আপনি এখনো লগইন করেননি
-          </T>
-          <T muted center>
-            লগইন করলে প্রিয় রেসিপি, প্ল্যান আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।
-          </T>
-          <Button title="লগইন / একাউন্ট খুলুন" icon="log-in-outline" onPress={() => router.push('/login')} />
-        </Card>
-        {common}
-        {version}
-      </ScrollView>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <AppHeader />
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 28 }}>
+          <View style={{ borderRadius: 24, overflow: 'hidden', padding: 22, alignItems: 'center', gap: 10 }}>
+            <Gradient from={colors.primary} to="#2D6A3A" />
+            <View style={{ position: 'absolute', right: -30, top: -30, width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+            <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="person" size={34} color="#FFF" />
+            </View>
+            <T bold size={19} color="#FFF">
+              স্বাগতম!
+            </T>
+            <T center size={13.5} color="rgba(255,255,255,0.88)" style={{ lineHeight: 22 }}>
+              লগইন করলে প্রিয় রেসিপি, প্ল্যান আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।
+            </T>
+            <Pressable onPress={() => router.push('/login')} style={{ marginTop: 6, backgroundColor: '#FFF', paddingHorizontal: 26, paddingVertical: 11, borderRadius: 999, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <Ionicons name="log-in-outline" size={18} color={colors.primary} />
+              <T bold color={colors.primary}>
+                লগইন / একাউন্ট খুলুন
+              </T>
+            </Pressable>
+          </View>
+          {showPlans ? (
+            <MenuGroup>
+              <MenuRow icon="diamond-outline" label="মেম্বারশিপ প্ল্যান" hint="প্রিমিয়াম রেসিপি খুলুন" onPress={() => router.push('/plans')} tint="#C69214" last />
+            </MenuGroup>
+          ) : null}
+          {moreGroup}
+          {version}
+        </ScrollView>
+      </View>
     );
   }
 
   const paid = isPaidPlanActive(user);
   const expMs = getSubscriptionExpiresMillis(user.subscriptionExpiresAt);
   const isAdmin = user.role === 'admin';
-  const freeUsed = getUserFreeUnlockedIds(user, recipes).length;
+  const freeUsed = Math.min(getUserFreeUnlockedIds(user, recipes).length, FREE_RECIPE_LIMIT);
   const premiumUsed = getUserPremiumUnlockedIds(user, recipes).length;
   const premiumQuota = getUserPremiumQuota(user, plans, recipes);
-
-  const planLine = isAdmin
-    ? 'এডমিন — সব রেসিপি খোলা'
-    : paid
-      ? `${PLAN_NAMES[user.subscriptionPlan] || user.subscriptionPlan} প্ল্যান চালু`
-      : user.subscriptionStatus === 'expired' && user.subscriptionPlan !== 'basic'
-        ? 'প্ল্যানের মেয়াদ শেষ'
-        : 'ফ্রি একাউন্ট';
+  const planName = PLAN_NAMES[user.subscriptionPlan] || user.subscriptionPlan;
+  const expired = user.subscriptionStatus === 'expired' && user.subscriptionPlan !== 'basic';
 
   const confirmLogout = () =>
     Alert.alert('লগআউট', 'আপনি কি লগআউট করতে চান?', [
@@ -121,101 +98,122 @@ export default function Profile() {
       { text: 'হ্যাঁ, লগআউট', style: 'destructive', onPress: () => signOut() },
     ]);
 
-  const requestDeletion = () =>
-    Alert.alert(
-      'একাউন্ট মুছে ফেলার অনুরোধ',
-      'অনুরোধ পাঠালে এডমিন আপনার একাউন্ট ও এর সব তথ্য (প্রোফাইল, প্রিয় তালিকা, অর্ডার, কমেন্ট) মুছে দেবেন। এটা আর ফেরানো যাবে না। পাঠাবেন?',
-      [
-        { text: 'না', style: 'cancel' },
-        {
-          text: 'অনুরোধ পাঠান',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await sendDirectMessageAsUser({
-                user,
-                text: `[একাউন্ট মুছে ফেলার অনুরোধ] আমি আমার একাউন্ট (${formatUserContact(user.email, user.phoneNumber)}) ও এর সব তথ্য মুছে ফেলতে চাই।`,
-              });
-              toast('অনুরোধ পাঠানো হয়েছে। এডমিন শিগগিরই ব্যবস্থা নেবেন।');
-            } catch {
-              toast('অনুরোধ পাঠানো যায়নি, আবার চেষ্টা করুন।');
-            }
-          },
-        },
-      ]
-    );
+  const Stat = ({ n, label }: { n: number; label: string }) => (
+    <View style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+      <T bold size={17} color="#FFF">
+        {toBengaliDigits(n)}
+      </T>
+      <T size={11} color="rgba(255,255,255,0.85)">
+        {label}
+      </T>
+    </View>
+  );
+
+  const card = paid
+    ? { from: '#A9780A', to: '#E2B73B', text: '#FFF', sub: 'rgba(255,255,255,0.88)', light: true }
+    : { from: '#FFFDF8', to: '#F6EFDF', text: '#2C1108', sub: '#7A6F60', light: false };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar uri={user.photoURL} name={user.displayName} size={64} />
-        <View style={{ flex: 1 }}>
-          <T bold size={18} lines={1}>
-            {user.displayName || 'ব্যবহারকারী'}
-          </T>
-          <T muted size={13} lines={1}>
-            {formatUserContact(user.email, user.phoneNumber)}
-          </T>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <AppHeader />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 28 }}>
+        {/* Profile card */}
+        <View style={{ borderRadius: 24, overflow: 'hidden', padding: 18, gap: 16 }}>
+          <Gradient from={colors.primary} to="#2D6A3A" />
+          <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.07)' }} />
+          <View style={{ position: 'absolute', left: 90, bottom: -60, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(244,196,48,0.10)' }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ padding: 3, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.25)' }}>
+              <Avatar uri={user.photoURL} name={user.displayName} size={68} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T bold size={18.5} color="#FFF" lines={1}>
+                {user.displayName || 'ব্যবহারকারী'}
+              </T>
+              <T size={12.5} color="rgba(255,255,255,0.85)" lines={1}>
+                {formatUserContact(user.email, user.phoneNumber)}
+              </T>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999 }}>
+                {paid || isAdmin ? <CrownBadge size={13} /> : <Ionicons name="leaf" size={12} color="#CDE7C9" />}
+                <T size={11.5} bold color="#FFF">
+                  {isAdmin ? 'এডমিন' : paid ? `${planName} সদস্য` : 'বেসিক সদস্য'}
+                </T>
+              </View>
+            </View>
+            <Pressable onPress={() => router.push('/edit-profile')} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }} hitSlop={6}>
+              <Ionicons name="create-outline" size={19} color={colors.primary} />
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat n={(user.favoriteRecipeIds || []).length} label="প্রিয় রেসিপি" />
+            <Stat n={(user.viewedHistory || []).length} label="দেখা রেসিপি" />
+            <Stat n={premiumUsed} label="প্রিমিয়াম খোলা" />
+          </View>
         </View>
-        <Pressable onPress={() => router.push('/edit-profile')} hitSlop={10}>
-          <Ionicons name="create-outline" size={22} color={colors.primary} />
-        </Pressable>
-      </Card>
 
-      <Card style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Ionicons name="ribbon-outline" size={20} color={colors.gold} />
-          <T bold style={{ flex: 1 }}>
-            {planLine}
-          </T>
-        </View>
-        {paid && expMs ? (
-          <T muted size={13}>
-            মেয়াদ: {formatBengaliDate(expMs)} পর্যন্ত
-          </T>
-        ) : null}
+        {/* Member card */}
         {!isAdmin ? (
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1, backgroundColor: colors.background, borderRadius: 12, padding: 10 }}>
-              <T muted size={12}>
-                ফ্রি রেসিপি দেখা
-              </T>
-              <T bold size={16}>
-                {toBengaliDigits(Math.min(freeUsed, FREE_RECIPE_LIMIT))}/{toBengaliDigits(FREE_RECIPE_LIMIT)}
-              </T>
+          <View style={{ borderRadius: 22, overflow: 'hidden', padding: 18, gap: 14, borderWidth: paid ? 0 : 1, borderColor: '#EDE3CC' }}>
+            <Gradient from={card.from} to={card.to} />
+            <View style={{ position: 'absolute', right: -20, bottom: -30, opacity: paid ? 0.18 : 0.08 }}>
+              <CrownBadge size={130} color={paid ? '#FFF' : '#C69214'} />
             </View>
-            <View style={{ flex: 1, backgroundColor: colors.background, borderRadius: 12, padding: 10 }}>
-              <T muted size={12}>
-                প্রিমিয়াম আনলক
-              </T>
-              <T bold size={16}>
-                {toBengaliDigits(premiumUsed)}
-                {premiumQuota > 0 ? `/${toBengaliDigits(premiumQuota)}` : ''}
-              </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: paid ? 'rgba(255,255,255,0.2)' : '#FBF1D8', alignItems: 'center', justifyContent: 'center' }}>
+                <CrownBadge size={22} color={paid ? '#FFF' : '#C69214'} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T size={11.5} color={card.sub} style={{ letterSpacing: 0.4 }}>
+                  সদস্য কার্ড
+                </T>
+                <T bold size={17} color={card.text}>
+                  {paid ? `${planName} প্ল্যান` : expired ? `${planName} প্ল্যানের মেয়াদ শেষ` : 'বেসিক (ফ্রি) প্ল্যান'}
+                </T>
+              </View>
+              {paid && expMs ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <T size={10.5} color={card.sub}>
+                    মেয়াদ
+                  </T>
+                  <T bold size={12.5} color={card.text}>
+                    {formatBengaliDate(expMs)}
+                  </T>
+                </View>
+              ) : null}
             </View>
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <QuotaBar label="ফ্রি রেসিপি" used={freeUsed} total={FREE_RECIPE_LIMIT} light={card.light} />
+              <QuotaBar label="প্রিমিয়াম" used={premiumUsed} total={premiumQuota} light={card.light} />
+            </View>
+            {showPlans && !paid ? (
+              <Pressable onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#C69214', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 }}>
+                <CrownBadge size={15} color="#FFF" />
+                <T bold size={13} color="#FFF">
+                  {expired ? 'প্ল্যান রিনিউ করুন' : 'প্রিমিয়াম প্ল্যান দেখুন'}
+                </T>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
-        {theme.purchasesEnabled && !isAdmin && !paid ? (
-          <Button title="প্রিমিয়াম প্ল্যান নিন" variant="gold" small onPress={() => router.push('/plans')} />
-        ) : null}
-      </Card>
 
-      <Card style={{ padding: 0 }}>
-        <Row icon="chatbubbles-outline" label="এডমিনের সাথে কথা" badge={unreadMessages} onPress={() => router.push('/messages')} />
-        {theme.purchasesEnabled ? (
-          <Row icon="receipt-outline" label="আমার অর্ডার" onPress={() => router.push('/orders')} />
-        ) : null}
-        <Row icon="time-outline" label="সম্প্রতি দেখা রেসিপি" onPress={() => router.push('/history')} />
-        <Row icon="heart-outline" label="প্রিয় রেসিপি" onPress={() => router.push('/favorites')} />
-      </Card>
+        <AdminChatCard unread={unreadMessages} onPress={() => router.push('/messages')} />
 
-      {common}
+        <MenuGroup title="আমার রান্নাঘর">
+          <MenuRow icon="heart-outline" label="প্রিয় রেসিপি" onPress={() => router.navigate('/favorites')} tint="#E0245E" />
+          <MenuRow icon="time-outline" label="সম্প্রতি দেখা রেসিপি" onPress={() => router.push('/history')} tint="#7C3AED" />
+          {theme.purchasesEnabled ? <MenuRow icon="receipt-outline" label="আমার অর্ডার" onPress={() => router.push('/orders')} tint="#0EA5E9" /> : null}
+          <MenuRow icon="person-outline" label="প্রোফাইল এডিট" onPress={() => router.push('/edit-profile')} last />
+        </MenuGroup>
 
-      <Card style={{ padding: 0 }}>
-        <Row icon="log-out-outline" label="লগআউট" onPress={confirmLogout} danger />
-        <Row icon="trash-outline" label="একাউন্ট মুছে ফেলার অনুরোধ" onPress={requestDeletion} danger />
-      </Card>
-      {version}
-    </ScrollView>
+        {moreGroup}
+
+        <MenuGroup title="একাউন্ট">
+          <MenuRow icon="log-out-outline" label="লগআউট" onPress={confirmLogout} tint="#374151" />
+          <MenuRow icon="trash-outline" label="একাউন্ট মুছে ফেলুন" hint="সব তথ্যসহ স্থায়ীভাবে" onPress={() => setDeleting(true)} tint="#C0392B" last />
+        </MenuGroup>
+        {version}
+      </ScrollView>
+      <DeleteAccountModal visible={deleting} onClose={() => setDeleting(false)} />
+    </View>
   );
 }

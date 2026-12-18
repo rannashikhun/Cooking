@@ -1,9 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, Empty, Input, Loader, T } from '../../components/ui';
+import { Gradient } from '../../components/Brand';
+import { planDisplayName } from '../../components/PlanCard';
+import { Button, Empty, Input, Loader, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -12,11 +14,11 @@ import { submitSubscriptionOrder } from '../../lib/service';
 import type { PaymentMethodKey } from '../../lib/siteExtras';
 
 type Method = 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক';
-const METHODS: { key: PaymentMethodKey; name: Method; label: string; color: string }[] = [
-  { key: 'bkash', name: 'বিকাশ', label: 'বিকাশ (bKash)', color: '#E2136E' },
-  { key: 'nagad', name: 'নগদ', label: 'নগদ (Nagad)', color: '#EC6A1C' },
-  { key: 'rocket', name: 'রকেট', label: 'রকেট (Rocket)', color: '#8C3494' },
-  { key: 'bank', name: 'ব্যাংক', label: 'ব্যাংক ট্রান্সফার', color: '#1E3A8A' },
+const METHODS: { key: PaymentMethodKey; name: Method; label: string; color: string; tint: string }[] = [
+  { key: 'bkash', name: 'বিকাশ', label: 'বিকাশ (bKash)', color: '#E2136E', tint: '#FDEEF5' },
+  { key: 'nagad', name: 'নগদ', label: 'নগদ (Nagad)', color: '#EC6A1C', tint: '#FEF1E8' },
+  { key: 'rocket', name: 'রকেট', label: 'রকেট (Rocket)', color: '#8C3494', tint: '#F6EEF8' },
+  { key: 'bank', name: 'ব্যাংক', label: 'ব্যাংক ট্রান্সফার', color: '#1E3A8A', tint: '#EEF2FB' },
 ];
 
 export default function Checkout() {
@@ -56,7 +58,10 @@ export default function Checkout() {
   }
 
   const isFree = plan.tier === 'basic' && plan.priceAmount === 0;
-  const planName = plan.name === 'Basic' ? 'বেসিক' : plan.name;
+  const planName = planDisplayName(plan);
+  const noteText = isFree
+    ? 'বাটনে চাপলেই আপনার ফ্রি প্ল্যান সাথে সাথে চালু হয়ে যাবে।'
+    : 'তথ্য জমা দিয়ে অল্প সময় অপেক্ষা করুন, যাচাই শেষেই আপনার প্ল্যান চালু হয়ে যাবে।';
   const enabled = METHODS.filter((m) => siteExtras.methods[m.key]);
   const choices = (enabled.length ? enabled : METHODS).map((m) => m.name);
   const chosen: Method = choices.includes(method) ? method : choices[0];
@@ -111,123 +116,155 @@ export default function Checkout() {
   };
 
   if (done) {
+    const ok = done === 'active';
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, padding: 20, justifyContent: 'center' }}>
-        <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}>
-          <Ionicons name={done === 'active' ? 'checkmark-circle' : 'time'} size={64} color={done === 'active' ? colors.primary : colors.gold} />
-          <T bold size={20} center>
-            {done === 'active' ? `${planName} প্ল্যান চালু হয়েছে!` : 'আবেদন জমা হয়েছে'}
+        <View
+          style={{
+            alignItems: 'center',
+            gap: 12,
+            paddingVertical: 28,
+            paddingHorizontal: 20,
+            borderRadius: 18,
+            borderWidth: 1.5,
+            borderStyle: 'dashed',
+            backgroundColor: ok ? '#F1F8F2' : '#FFFBEB',
+            borderColor: ok ? colors.primary + '4D' : '#E5B83B80',
+          }}
+        >
+          <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? colors.primary + '1A' : '#E5B83B33' }}>
+            <Ionicons name={ok ? 'checkmark-circle' : 'time-outline'} size={32} color={ok ? colors.primary : '#9A7209'} />
+          </View>
+          <T bold size={19} center color={ok ? colors.primary : '#1A1A1A'}>
+            {ok ? `${planName} প্ল্যান সক্রিয় হয়েছে!` : 'পেমেন্টের প্রমাণ সফলভাবে জমা হয়েছে!'}
           </T>
-          <T muted center>
-            {done === 'active'
+          <T center size={14} color="#374151">
+            {ok
               ? 'এখন থেকে রেসিপি দেখা শুরু করুন।'
-              : 'এডমিন পেমেন্ট যাচাই করলেই প্ল্যান চালু হবে, আর আপনি নোটিফিকেশন পাবেন।'}
+              : `আপনার পাঠানো তথ্য${sender.trim() ? ` (প্রেরক: ${sender.trim()})` : ''}${txId.trim() ? ` (TxID: ${txId.trim()})` : ''} এডমিন যাচাই করছেন। অনুমোদন হলেই প্ল্যান চালু হবে, আর আপনি নোটিফিকেশন পাবেন।`}
           </T>
-          <Button title="রেসিপি দেখুন" onPress={() => router.replace('/recipes')} />
-          {done === 'pending' ? <Button title="আমার অর্ডার" variant="outline" onPress={() => router.replace('/orders')} /> : null}
-        </Card>
+          <Button title={ok ? 'রেসিপি দেখুন' : 'প্রোফাইলে স্ট্যাটাস দেখুন'} onPress={() => router.replace(ok ? '/recipes' : '/profile')} style={{ alignSelf: 'stretch' }} />
+          {!ok ? <Button title="আমার অর্ডার" variant="outline" onPress={() => router.replace('/orders')} style={{ alignSelf: 'stretch' }} /> : null}
+        </View>
       </View>
     );
   }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
-        <Card style={{ gap: 4 }}>
-          <T muted size={13}>
-            আপনি নিচ্ছেন
-          </T>
-          <T bold size={20}>
-            {planName} প্ল্যান
-          </T>
-          <T bold size={18} color={colors.primary}>
-            {plan.priceLabel}
-            {plan.durationLabel ? ` • ${plan.durationLabel}` : ''}
-          </T>
-          {plan.recipeLimit ? (
-            <T muted size={13}>
-              {toBengaliDigits(plan.recipeLimit)}টি রেসিপি দেখা যাবে
-            </T>
-          ) : null}
-        </Card>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        {/* Order summary, like the site */}
+        <View style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: '#FFF', elevation: 2, shadowColor: '#101828', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } }}>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 18, overflow: 'hidden' }}>
+            <Gradient from={colors.primary} to="#2D6A3A" />
+            <View pointerEvents="none" style={{ position: 'absolute', right: -32, top: -32, width: 112, height: 112, borderRadius: 56, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+            <View pointerEvents="none" style={{ position: 'absolute', right: 40, bottom: -40, width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+            <T size={12} color="rgba(255,255,255,0.72)">নির্বাচিত প্ল্যান</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 2 }}>
+              <View style={{ flexShrink: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <MaterialCommunityIcons name="crown" size={19} color="#F4C430" />
+                  <T bold size={20} color="#FFF">{planName}</T>
+                </View>
+                {plan.durationLabel ? <T size={12.5} color="rgba(255,255,255,0.78)">{plan.durationLabel}</T> : null}
+              </View>
+              <T bold size={26} color="#FFF">{plan.priceLabel}</T>
+            </View>
+          </View>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 12, gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T size={13} color="#4B5563">মোট মূল্য</T>
+              <T bold size={13.5} color="#1A1A1A">{plan.priceLabel}</T>
+            </View>
+            {plan.recipeLimit ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <T size={13} color="#4B5563">প্রিমিয়াম রেসিপি</T>
+                <T bold size={13.5} color="#1A1A1A">{toBengaliDigits(plan.recipeLimit)}টি</T>
+              </View>
+            ) : null}
+          </View>
+        </View>
 
-        {isFree ? (
-          <T muted>নিচের বাটনে চাপলেই আপনার ফ্রি প্ল্যান সাথে সাথে চালু হয়ে যাবে।</T>
-        ) : (
+        {!isFree ? (
           <>
-            <Card style={{ gap: 10 }}>
-              <T bold>১. এখানে টাকা পাঠান (Send Money)</T>
+            <StepBox bg="#FDF8FB" border="#E9C9DA" num="১" title="এই নম্বরে টাকা পাঠান" hint="Send Money করুন">
               {numbers.length === 0 ? (
-                <T muted size={13}>
-                  টাকা পাঠানোর নম্বর এখনো দেওয়া হয়নি। যোগাযোগ পাতা থেকে আমাদের সাথে কথা বলুন।
-                </T>
+                <View style={{ backgroundColor: '#FFF', borderRadius: 12, padding: 12 }}>
+                  <T size={13} color="#4B5563">টাকা পাঠানোর নম্বর এখনো দেওয়া হয়নি। যোগাযোগ পাতা থেকে আমাদের সাথে কথা বলুন।</T>
+                </View>
               ) : null}
               {numbers.map((n) => (
-                <View
-                  key={n.label}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: n.color, borderRadius: radius, padding: 12 }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <T bold size={13} color={n.color}>
-                      {n.label}
-                    </T>
-                    <T bold size={n.key === 'bank' ? 14 : 17} selectable>
-                      {n.number}
-                    </T>
+                <View key={n.label} style={{ flexDirection: 'row', alignItems: n.key === 'bank' ? 'flex-start' : 'center', gap: 12, backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#F0EDF2' }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: n.tint, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={n.key === 'bank' ? 'business-outline' : 'phone-portrait-outline'} size={18} color={n.color} />
                   </View>
-                  <Pressable onPress={() => copy(n.number, n.key === 'bank')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Ionicons name={copied === n.number ? 'checkmark' : 'copy-outline'} size={18} color={n.color} />
-                    <T size={13} color={n.color}>
-                      {copied === n.number ? 'কপি হয়েছে' : 'কপি'}
-                    </T>
+                  <View style={{ flex: 1 }}>
+                    <T bold size={12} color={n.color}>{n.label}</T>
+                    <T bold size={n.key === 'bank' ? 13.5 : 16.5} color="#1A1A1A" selectable>{n.number}</T>
+                  </View>
+                  <Pressable onPress={() => copy(n.number, n.key === 'bank')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, backgroundColor: copied === n.number ? colors.primary + '14' : '#F7F7F8' }}>
+                    <Ionicons name={copied === n.number ? 'checkmark' : 'copy-outline'} size={15} color={copied === n.number ? colors.primary : '#6B7280'} />
+                    <T bold size={12} color={copied === n.number ? colors.primary : '#6B7280'}>{copied === n.number ? 'কপি হয়েছে' : 'কপি'}</T>
                   </Pressable>
                 </View>
               ))}
-              {siteSettings?.paymentInstructions ? (
-                <T muted size={13}>
-                  {siteSettings.paymentInstructions}
-                </T>
-              ) : null}
-            </Card>
+              {siteSettings?.paymentInstructions ? <T size={12} color="#6B7280">{siteSettings.paymentInstructions}</T> : null}
+            </StepBox>
 
-            <Card style={{ gap: 12 }}>
-              <T bold>২. পেমেন্টের তথ্য দিন</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {choices.map((m) => (
-                  <Pressable
-                    key={m}
-                    onPress={() => setMethod(m)}
-                    style={{
-                      paddingHorizontal: 16,
-                      paddingVertical: 8,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: chosen === m ? colors.primary : '#D1D5DB',
-                      backgroundColor: chosen === m ? colors.primary : colors.card,
-                    }}
-                  >
-                    <T bold size={14} color={chosen === m ? '#FFF' : colors.text}>
-                      {m}
-                    </T>
-                  </Pressable>
-                ))}
+            <StepBox bg="#F5F8FC" border="#CFDCEB" num="২" title="যে মাধ্যমে টাকা পাঠিয়েছেন">
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {choices.map((m) => {
+                  const on = chosen === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => setMethod(m)}
+                      style={{ flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? colors.primary : '#FFF', borderWidth: 1, borderColor: on ? colors.primary : '#E5EAF0' }}
+                    >
+                      {on ? <Ionicons name="checkmark-circle" size={15} color="#FFF" /> : null}
+                      <T bold size={13.5} color={on ? '#FFF' : '#374151'}>{m}</T>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <Input label="যে নম্বর থেকে পাঠিয়েছেন" icon="call-outline" value={sender} onChangeText={setSender} keyboardType="phone-pad" placeholder="01XXXXXXXXX" maxLength={30} />
-              <Input label="ট্রানজেকশন আইডি (TxID)" icon="receipt-outline" value={txId} onChangeText={setTxId} autoCapitalize="characters" placeholder="যেমন: 9A7B3C2D1E" maxLength={60} />
-              <T muted size={12}>
-                যেকোনো একটি দিলেই হবে। তথ্য জমা দিয়ে অল্প সময় অপেক্ষা করুন, যাচাই শেষে প্ল্যান চালু হবে।
-              </T>
-            </Card>
+            </StepBox>
+
+            <StepBox bg="#F4F9F5" border="#C9DFCD" num="৩" title="টাকা পাঠানোর প্রমাণ" hint="নিচের যেকোনো একটি দিলেই হবে">
+              <Input label={`আপনার ${chosen} নম্বর`} icon="call-outline" value={sender} onChangeText={setSender} keyboardType="phone-pad" placeholder="017XXXXXXXX" maxLength={30} />
+              <Input label="ট্রানজেকশন আইডি (TxID)" icon="receipt-outline" value={txId} onChangeText={setTxId} autoCapitalize="characters" placeholder="যেমন: BH89K2L01P" maxLength={60} />
+            </StepBox>
           </>
-        )}
+        ) : null}
 
         {error ? (
-          <T color={colors.accent} size={14}>
-            {error}
-          </T>
+          <View style={{ backgroundColor: '#FEF2F2', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <T size={13.5} color="#B91C1C">{error}</T>
+          </View>
         ) : null}
-        <Button title={isFree ? 'ফ্রি প্ল্যান চালু করুন' : 'তথ্য জমা দিন'} icon="checkmark-done-outline" loading={loading} onPress={submit} />
+        <Button title={isFree ? 'ফ্রি প্ল্যান অ্যাক্টিভেট করুন' : 'ভেরিফিকেশনের জন্য জমা দিন'} icon="checkmark-circle-outline" loading={loading} onPress={submit} />
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, paddingHorizontal: 8 }}>
+          <Ionicons name="shield-checkmark-outline" size={15} color={colors.primary} />
+          <T size={12} color="#6B7280" style={{ flexShrink: 1, textAlign: 'center' }}>{noteText}</T>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function StepBox({ bg, border, num, title, hint, children }: { bg: string; border: string; num: string; title: string; hint?: string; children: React.ReactNode }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ backgroundColor: bg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: border, borderRadius: 16, padding: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' }}>
+          <T bold size={13.5} color={colors.primary}>{num}</T>
+        </View>
+        <View style={{ flexShrink: 1 }}>
+          <T bold size={14.5} color="#1A1A1A">{title}</T>
+          {hint ? <T size={12} color="#6B7280">{hint}</T> : null}
+        </View>
+      </View>
+      {children}
+    </View>
   );
 }

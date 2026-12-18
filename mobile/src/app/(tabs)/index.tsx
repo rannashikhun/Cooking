@@ -1,26 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CategoryBubble, RecipeCard } from '../../components/RecipeCard';
+import { AppHeader } from '../../components/AppHeader';
+import { CategoryStrip } from '../../components/CategoryStrip';
+import { RecipeCard } from '../../components/RecipeCard';
+import { SearchBox } from '../../components/SearchBox';
 import { Card, Empty, Loader, Pic, SectionTitle, T } from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { AppBanner, AppHomeSection } from '../../lib/appConfig';
 import { openBannerLink } from '../../lib/links';
+import { searchRecipes } from '../../lib/interest';
 import { localStore } from '../../lib/localStore';
+import { toBengaliDigits } from '../../lib/format';
 
 const DISMISSED_KEY = 'dismissed-notices';
 
 export default function Home() {
   const { theme, colors, radius } = useAppTheme();
   const { recipes, categories, tips, blogPosts, loaded, error } = useData();
-  const { user } = useAuth();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
+  const [q, setQ] = useState('');
+  const results = useMemo(() => (q.trim() ? searchRecipes(recipes, q) : []), [recipes, q]);
 
   const [dismissed, setDismissed] = useState<string[]>(() => {
     try {
@@ -36,7 +39,6 @@ export default function Home() {
   };
   const notices = theme.notices.filter((n) => n.show && (n.title || n.text) && !dismissed.includes(n.id));
   const banners = theme.banners.filter((b) => b.show && (b.imageUrl || b.title || b.text));
-  const cardW = (width - 16 * 2 - 12) / 2;
 
   const renderSection = (sec: AppHomeSection) => {
     if (!sec.show) return null;
@@ -49,12 +51,8 @@ export default function Home() {
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} action="সব রেসিপি" onAction={() => router.push('/recipes')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10, gap: 4 }}>
-              {list.map((c) => (
-                <CategoryBubble key={c.id} category={c} onPress={() => router.push(`/category/${encodeURIComponent(c.name)}`)} />
-              ))}
-            </ScrollView>
+            <SectionTitle title={sec.title} />
+            <CategoryStrip categories={list} />
           </View>
         );
       }
@@ -68,17 +66,7 @@ export default function Home() {
       }
       case 'latest': {
         const list = recipes.slice(0, n);
-        if (!list.length) return null;
-        return (
-          <View key={sec.key}>
-            <SectionTitle title={sec.title} action="আরও" onAction={() => router.push('/recipes')} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 }}>
-              {list.map((r) => (
-                <RecipeCard key={r.id} recipe={r} width={cardW} />
-              ))}
-            </View>
-          </View>
-        );
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} more /> : null;
       }
       case 'tips': {
         const list = tips.slice(0, n);
@@ -136,79 +124,62 @@ export default function Home() {
   const toneColor = (tone: string) => (tone === 'warning' ? colors.accent : tone === 'offer' ? colors.gold : colors.primary);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ paddingBottom: 30 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setTimeout(() => setRefreshing(false), 800); }} />}
-    >
-      <View style={{ backgroundColor: colors.primary, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 18, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {theme.logoUrl ? (
-            <Pic uri={theme.logoUrl} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFF' }} contentFit="contain" />
-          ) : (
-            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="restaurant" size={22} color="#FFF" />
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <T bold size={20} color="#FFF">
-              {theme.appName}
-            </T>
-            {theme.tagline ? (
-              <T size={12} color="#FFFFFFCC" lines={1}>
-                {theme.tagline}
-              </T>
-            ) : null}
-          </View>
-          {!user ? (
-            <Pressable onPress={() => router.push('/login')} style={{ backgroundColor: '#FFFFFF22', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-              <T bold size={12} color="#FFF">
-                লগইন
-              </T>
-            </Pressable>
-          ) : null}
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <AppHeader />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setTimeout(() => setRefreshing(false), 800); }} />}
+      >
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <SearchBox value={q} onChangeText={setQ} placeholder="কোন রেসিপি খুঁজছেন?" />
         </View>
-        <Pressable
-          onPress={() => router.push('/recipes')}
-          style={{ marginTop: 14, backgroundColor: '#FFF', borderRadius: 14, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 }}
-        >
-          <Ionicons name="search" size={18} color={colors.muted} />
-          <T muted>কোন রেসিপি খুঁজছেন?</T>
-        </Pressable>
-      </View>
 
-      {!loaded ? (
-        <Loader label="রেসিপি আসছে..." />
-      ) : error && recipes.length === 0 ? (
-        <Empty icon="cloud-offline-outline" title="ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না" text="সংযোগ চালু করে আবার চেষ্টা করুন।" />
-      ) : (
-        <>
-          {notices.map((nt) => (
-            <View
-              key={nt.id}
-              style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: toneColor(nt.tone) + '1A', borderColor: toneColor(nt.tone), borderWidth: 1, borderRadius: radius, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
-            >
-              <Ionicons name={nt.tone === 'warning' ? 'alert-circle' : nt.tone === 'offer' ? 'pricetag' : 'megaphone'} size={18} color={toneColor(nt.tone)} style={{ marginTop: 3 }} />
-              <View style={{ flex: 1 }}>
-                {nt.title ? <T bold size={14}>{nt.title}</T> : null}
-                {nt.text ? <T size={13}>{nt.text}</T> : null}
+        {q.trim() ? (
+          <View style={{ paddingTop: 12 }}>
+            <T muted size={12.5} style={{ paddingHorizontal: 18, marginBottom: 8 }}>
+              “{q.trim()}” খুঁজে {toBengaliDigits(results.length)}টি রেসিপি পাওয়া গেছে
+            </T>
+            {results.length ? (
+              results.slice(0, 40).map((r) => <RecipeCard key={r.id} recipe={r} layout="list" />)
+            ) : (
+              <Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ দিয়ে খুঁজে দেখুন।" />
+            )}
+          </View>
+        ) : !loaded ? (
+          <Loader label="রেসিপি আসছে..." />
+        ) : error && recipes.length === 0 ? (
+          <Empty icon="cloud-offline-outline" title="ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না" text="সংযোগ চালু করে আবার চেষ্টা করুন।" />
+        ) : (
+          <>
+            {notices.map((nt) => (
+              <View
+                key={nt.id}
+                style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: toneColor(nt.tone) + '14', borderColor: toneColor(nt.tone) + '55', borderWidth: 1, borderRadius: radius, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
+              >
+                <Ionicons name={nt.tone === 'warning' ? 'alert-circle' : nt.tone === 'offer' ? 'pricetag' : 'megaphone'} size={18} color={toneColor(nt.tone)} style={{ marginTop: 3 }} />
+                <View style={{ flex: 1 }}>
+                  {nt.title ? <T bold size={14}>{nt.title}</T> : null}
+                  {nt.text ? <T size={13}>{nt.text}</T> : null}
+                </View>
+                <Pressable onPress={() => dismiss(nt.id)} hitSlop={10}>
+                  <Ionicons name="close" size={18} color={colors.muted} />
+                </Pressable>
               </View>
-              <Pressable onPress={() => dismiss(nt.id)} hitSlop={10}>
-                <Ionicons name="close" size={18} color={colors.muted} />
-              </Pressable>
-            </View>
-          ))}
-          {theme.homeSections.map(renderSection)}
-        </>
-      )}
-    </ScrollView>
+            ))}
+            {theme.homeSections.map(renderSection)}
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
-function Row({ title, list, wide }: { title: string; list: import('../../lib/types').Recipe[]; wide?: boolean }) {
+function Row({ title, list, wide, more }: { title: string; list: import('../../lib/types').Recipe[]; wide?: boolean; more?: boolean }) {
   return (
     <View>
-      <SectionTitle title={title} />
+      <SectionTitle title={title} action={more ? 'আরও' : undefined} onAction={more ? () => router.navigate('/recipes') : undefined} />
       <FlatList
         horizontal
         data={list}

@@ -78,7 +78,21 @@ export interface AppConfig {
   appUpdate: { minVersionCode: number; latestVersionCode: number; message: string; storeUrl: string };
   /** Show plan buying (plans, checkout) in the app. Off by default for the Play Store. */
   purchasesEnabled: boolean;
+  /** Recipe page font key (same keys as the website's fonts); '' = follow the website's mobile recipe font. */
+  recipeFont: string;
+  /** Recipe page text size '100'..'120' (percent); '' = follow the website. */
+  recipeFontSize: string;
+  /** Show the মেম্বারশিপ tab in the bottom bar (and the menu link). */
+  showMembershipTab: boolean;
+  /** Show the small personalised category strip above the bottom bar. */
+  showCategoryBar: boolean;
 }
+
+export const RECIPE_FONT_KEYS = [
+  'bensen', 'atma', 'alkatra', 'galada', 'tiro-italic', 'noto-serif',
+  'tiro', 'hind-siliguri', 'anek-bangla', 'baloo-da-2', 'mina', 'noto-sans',
+] as const;
+export const RECIPE_FONT_SIZE_KEYS = ['100', '105', '110', '115', '120'] as const;
 
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
   banners: 'ব্যানার স্লাইড',
@@ -128,6 +142,10 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   maintenance: { enabled: false, message: 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।' },
   appUpdate: { minVersionCode: 0, latestVersionCode: 0, message: 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', storeUrl: '' },
   purchasesEnabled: false,
+  recipeFont: '',
+  recipeFontSize: '',
+  showMembershipTab: true,
+  showCategoryBar: true,
 };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -210,5 +228,9 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       storeUrl: str(r.appUpdate?.storeUrl, 300),
     },
     purchasesEnabled: bool(r.purchasesEnabled, false),
+    recipeFont: (RECIPE_FONT_KEYS as readonly string[]).includes(r.recipeFont) ? r.recipeFont : '',
+    recipeFontSize: (RECIPE_FONT_SIZE_KEYS as readonly string[]).includes(r.recipeFontSize) ? r.recipeFontSize : '',
+    showMembershipTab: bool(r.showMembershipTab, true),
+    showCategoryBar: bool(r.showCategoryBar, true),
   };
 }

@@ -2,13 +2,15 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native';
-import { Avatar, Button, Card, Empty, Input, T } from '../components/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Gradient } from '../components/Brand';
+import { Avatar, Button, Empty, Input, T } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { toBengaliDigits } from '../lib/format';
-import { updateUserProfileDetails } from '../lib/service';
+import { formatUserContact, updateUserProfileDetails } from '../lib/service';
 
 const MAX_PHOTO_CHARS = 135000;
 
@@ -81,24 +83,44 @@ export default function EditProfile() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <Card style={{ alignItems: 'center', gap: 10 }}>
-          <Pressable onPress={pick}>
-            <Avatar uri={photo} name={name} size={96} />
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        <View style={{ height: 110 }}>
+          <Gradient from={colors.primary} to="#2D6A3A" />
+          <View style={{ position: 'absolute', right: -30, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        </View>
+        <View style={{ alignItems: 'center', marginTop: -56, gap: 6 }}>
+          <Pressable onPress={pick} style={{ padding: 4, borderRadius: 60, backgroundColor: '#FFF' }}>
+            <Avatar uri={photo} name={name} size={104} />
+            <View style={{ position: 'absolute', right: 2, bottom: 4, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary, borderWidth: 3, borderColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="camera" size={16} color="#FFF" />
+            </View>
           </Pressable>
-          <Pressable onPress={pick}>
-            <T bold color={colors.primary}>
-              ছবি বদলান
+          <T bold size={17}>
+            {name.trim() || 'আপনার নাম'}
+          </T>
+          <T muted size={12.5}>
+            {formatUserContact(user.email, user.phoneNumber)}
+          </T>
+        </View>
+
+        <View style={{ padding: 16, gap: 14 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 20, borderWidth: 1, borderColor: '#EFEAE2', padding: 16, gap: 14 }}>
+            <T bold size={12.5} color="#8A847A">
+              ব্যক্তিগত তথ্য
             </T>
-          </Pressable>
-        </Card>
-        <Card style={{ gap: 14 }}>
-          <Input label="নাম" icon="person-outline" value={name} onChangeText={setName} maxLength={80} />
-          <Input label="ঠিকানা (ঐচ্ছিক)" icon="location-outline" value={address} onChangeText={setAddress} maxLength={200} />
-          <Input label="বয়স (ঐচ্ছিক)" icon="calendar-outline" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
-        </Card>
-        {error ? <T color={colors.accent}>{error}</T> : null}
-        <Button title="সংরক্ষণ করুন" icon="save-outline" loading={saving} onPress={save} />
+            <Input label="নাম" icon="person-outline" value={name} onChangeText={setName} maxLength={80} />
+            <Input label="ঠিকানা (ঐচ্ছিক)" icon="location-outline" value={address} onChangeText={setAddress} maxLength={200} />
+            <Input label="বয়স (ঐচ্ছিক)" icon="calendar-outline" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingHorizontal: 4 }}>
+            <Ionicons name="lock-closed-outline" size={14} color="#8A847A" style={{ marginTop: 3 }} />
+            <T size={12} color="#8A847A" style={{ flex: 1, lineHeight: 19 }}>
+              ইমেইল বা মোবাইল নম্বর বদলাতে এডমিনের সাথে কথা বলুন।
+            </T>
+          </View>
+          {error ? <T color={colors.accent}>{error}</T> : null}
+          <Button title="সংরক্ষণ করুন" icon="checkmark-circle-outline" loading={saving} onPress={save} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

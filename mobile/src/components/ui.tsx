@@ -27,10 +27,11 @@ type TProps = {
   lines?: number;
   style?: StyleProp<TextStyle>;
   selectable?: boolean;
+  onPress?: () => void;
 };
 
 /** App text: uses the font and size chosen in the admin software. */
-export function T({ children, size = 15, bold, color, muted, recipe, center, lines, style, selectable }: TProps) {
+export function T({ children, size = 15, bold, color, muted, recipe, center, lines, style, selectable, onPress }: TProps) {
   const th = useAppTheme();
   const fam = recipe ? th.recipeFont : th.font;
   const scale = recipe ? th.recipeScale : th.scale;
@@ -38,6 +39,7 @@ export function T({ children, size = 15, bold, color, muted, recipe, center, lin
     <Text
       numberOfLines={lines}
       selectable={selectable}
+      onPress={onPress}
       style={[
         {
           fontFamily: bold ? fam.bold : fam.regular,

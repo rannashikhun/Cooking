@@ -45,6 +45,8 @@ export interface AppThemeConfig {
   maintenance: AppConfig['maintenance'];
   appUpdate: AppConfig['appUpdate'];
   purchasesEnabled: boolean;
+  showMembershipTab: boolean;
+  showCategoryBar: boolean;
 }
 
 const EXTRA_COLORS = { gold: '#D4A017', muted: '#6B7280' };
@@ -107,14 +109,16 @@ function fromConfig(config: AppConfig, siteColors: Partial<ThemeColors>, site: S
     radius: 16,
     font: cleanFont(site?.homeFontMobile),
     fontSize: cleanSize(site?.homeFontSizeMobile),
-    recipeFont: cleanFont(site?.recipeFontMobile),
-    recipeFontSize: cleanSize(site?.recipeFontSizeMobile),
+    recipeFont: cleanFont(config.recipeFont || site?.recipeFontMobile || 'noto-serif'),
+    recipeFontSize: cleanSize(config.recipeFontSize || site?.recipeFontSizeMobile),
     homeSections: config.homeSections,
     banners: config.banners,
     notices: config.notices,
     maintenance: config.maintenance,
     appUpdate: config.appUpdate,
     purchasesEnabled: config.purchasesEnabled,
+    showMembershipTab: config.showMembershipTab,
+    showCategoryBar: config.showCategoryBar,
   };
 }
 
