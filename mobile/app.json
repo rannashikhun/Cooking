@@ -58,6 +58,12 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "rannashikhun",
+    "extra": {
+      "eas": {
+        "projectId": "9543b213-2d82-48c8-9cd1-819333b6d02a"
+      }
     }
   }
 }
