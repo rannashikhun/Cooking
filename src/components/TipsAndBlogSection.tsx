@@ -53,21 +53,21 @@ export const TipsSection: React.FC<{
           <article
             key={tip.id}
             onClick={() => onNavigate({ page: 'tip-detail', id: tip.id })}
-            className="p-6 rounded-2xl bg-white border border-gray-200 hover:border-[#1B4D24]/40 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between"
+            className="p-6 rounded-2xl bg-white border border-gray-200 hover:border-[color:var(--rs-primary)]/40 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
-                <span className="font-semibold text-[#1B4D24]">{tip.category}</span>
+                <span className="font-semibold text-[color:var(--rs-primary)]">{tip.category}</span>
                 <span>{tip.readTime}</span>
               </div>
               <h2 className="text-lg font-bold text-[#1A1A1A] flex items-start gap-2.5">
-                <Lightbulb className="w-5 h-5 text-[#D4A017] shrink-0 mt-0.5" />
+                <Lightbulb className="w-5 h-5 text-[color:var(--rs-gold)] shrink-0 mt-0.5" />
                 <span>{tip.title}</span>
               </h2>
               <p className="text-sm text-gray-600 mt-2.5 leading-relaxed">{tip.summary}</p>
             </div>
 
-            <span className="mt-4 text-xs font-bold text-[#B92B27] hover:underline self-start">
+            <span className="mt-4 text-xs font-bold text-[color:var(--rs-accent)] hover:underline self-start">
               সম্পূর্ণ পড়ুন →
             </span>
           </article>
@@ -88,7 +88,7 @@ export const TipDetailPage: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ page: 'tips' })}
-          className="px-5 py-2.5 rounded-xl bg-[#1B4D24] text-white text-sm font-bold cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-bold cursor-pointer"
         >
           সব টিপস দেখুন
         </button>
@@ -101,14 +101,14 @@ export const TipDetailPage: React.FC<{
       <button
         type="button"
         onClick={() => onNavigate({ page: 'tips' })}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[#1B4D24] cursor-pointer"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[color:var(--rs-primary)] cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         সব টিপসে ফিরে যান
       </button>
 
       <div className="bg-white rounded-3xl border border-gray-200 p-6 sm:p-9 shadow-xs space-y-4">
-        <p className="text-xs font-bold text-[#1B4D24]">
+        <p className="text-xs font-bold text-[color:var(--rs-primary)]">
           {tip.category} · {tip.readTime}
         </p>
         <h1 className="font-display-bn text-2xl sm:text-3xl font-bold text-[#1A1A1A]">
@@ -180,7 +180,7 @@ export const BlogSection: React.FC<{
             <div className="p-5 flex-1 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <span className="font-semibold text-[#B92B27]">{post.category}</span>
+                  <span className="font-semibold text-[color:var(--rs-accent)]">{post.category}</span>
                   <span aria-hidden="true">·</span>
                   <span>{post.readTime}</span>
                 </div>
@@ -221,7 +221,7 @@ export const BlogDetailPage: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ page: 'blog' })}
-          className="px-5 py-2.5 rounded-xl bg-[#1B4D24] text-white text-sm font-bold cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-bold cursor-pointer"
         >
           সব ব্লগে ফিরে যান
         </button>
@@ -235,7 +235,7 @@ export const BlogDetailPage: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ page: 'blog' })}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[#1B4D24] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-[color:var(--rs-primary)] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           সব ব্লগে ফিরে যান
@@ -255,7 +255,7 @@ export const BlogDetailPage: React.FC<{
           }}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold cursor-pointer transition-colors"
         >
-          <Share2 className="w-3.5 h-3.5 text-[#1B4D24]" />
+          <Share2 className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
           <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
         </button>
       </div>
@@ -269,8 +269,8 @@ export const BlogDetailPage: React.FC<{
         />
         <div className="p-6 sm:p-9 space-y-4">
           <div className="flex items-center gap-2 text-xs text-gray-500">
-            <BookOpen className="w-4 h-4 text-[#B92B27]" />
-            <span className="font-semibold text-[#B92B27]">{post.category}</span>
+            <BookOpen className="w-4 h-4 text-[color:var(--rs-accent)]" />
+            <span className="font-semibold text-[color:var(--rs-accent)]">{post.category}</span>
             <span aria-hidden="true">·</span>
             <Clock className="w-3.5 h-3.5" />
             <span>{post.readTime}</span>
@@ -330,21 +330,21 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
 
           <div className="space-y-4 pt-2 text-sm text-gray-700">
             <div className="flex items-start gap-3">
-              <Mail className="w-5 h-5 text-[#1B4D24] shrink-0 mt-0.5" />
+              <Mail className="w-5 h-5 text-[color:var(--rs-primary)] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#1A1A1A]">ইমেইল</p>
                 <p>{settings.contactEmail}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Phone className="w-5 h-5 text-[#B92B27] shrink-0 mt-0.5" />
+              <Phone className="w-5 h-5 text-[color:var(--rs-accent)] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#1A1A1A]">ফোন</p>
                 <p>{settings.contactPhone}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <MapPin className="w-5 h-5 text-[#D4A017] shrink-0 mt-0.5" />
+              <MapPin className="w-5 h-5 text-[color:var(--rs-gold)] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#1A1A1A]">ঠিকানা</p>
                 <p>{settings.contactAddress}</p>
@@ -356,12 +356,12 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
         <div className="md:col-span-3 bg-white rounded-2xl border border-gray-200 p-6 sm:p-7 shadow-xs">
           {sent ? (
             <div className="py-8 text-center space-y-3">
-              <p className="text-lg font-bold text-[#1B4D24]">আপনার বার্তা সফলভাবে পাঠানো হয়েছে!</p>
+              <p className="text-lg font-bold text-[color:var(--rs-primary)]">আপনার বার্তা সফলভাবে পাঠানো হয়েছে!</p>
               <p className="text-sm text-gray-600">আমরা খুব দ্রুত আপনার সাথে যোগাযোগ করব।</p>
               <button
                 type="button"
                 onClick={() => setSent(false)}
-                className="px-4 py-2 rounded-xl bg-[#1B4D24] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] text-white text-xs font-bold cursor-pointer"
               >
                 আরেকটি বার্তা পাঠান
               </button>
@@ -378,7 +378,7 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="আপনার নাম লিখুন"
-                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   />
                 </div>
                 <div>
@@ -389,7 +389,7 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   />
                 </div>
               </div>
@@ -403,7 +403,7 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="যেমন: প্রো মেম্বারশিপ সম্পর্কে জানতে চাই"
-                  className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 />
               </div>
 
@@ -416,7 +416,7 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="আপনার প্রশ্ন বা মতামত বিস্তারিত লিখুন..."
-                  className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 />
               </div>
 
@@ -425,7 +425,7 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-4 h-4" />
                 {submitting ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান'}

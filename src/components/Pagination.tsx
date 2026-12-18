@@ -56,7 +56,7 @@ export const Pagination: React.FC<PaginationProps> = ({
       type="button"
       disabled={isFirst}
       onClick={() => onPageChange(current - 1)}
-      className={`${btnBase} inline-flex items-center justify-center gap-2 font-bold border-2 border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/5 hover:border-[#1B4D24] active:scale-[0.98] disabled:border-gray-200 disabled:text-gray-300 disabled:bg-white disabled:cursor-not-allowed disabled:active:scale-100 transition-all cursor-pointer`}
+      className={`${btnBase} inline-flex items-center justify-center gap-2 font-bold border-2 border-[color:var(--rs-primary)]/25 bg-white text-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary)]/5 hover:border-[color:var(--rs-primary)] active:scale-[0.98] disabled:border-gray-200 disabled:text-gray-300 disabled:bg-white disabled:cursor-not-allowed disabled:active:scale-100 transition-all cursor-pointer`}
     >
       <ChevronLeft className={compact ? 'w-4 h-4' : 'w-5 h-5'} strokeWidth={2.5} />
       <span>ব্যাক পেজ</span>
@@ -68,7 +68,7 @@ export const Pagination: React.FC<PaginationProps> = ({
       type="button"
       disabled={isLast}
       onClick={() => onPageChange(current + 1)}
-      className={`${btnBase} inline-flex items-center justify-center gap-2 font-bold bg-[#1B4D24] text-white shadow-sm shadow-[#1B4D24]/20 hover:bg-[#143A1B] active:scale-[0.98] disabled:bg-gray-100 disabled:text-gray-300 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100 transition-all cursor-pointer`}
+      className={`${btnBase} inline-flex items-center justify-center gap-2 font-bold bg-[color:var(--rs-primary)] text-white shadow-sm shadow-[color:var(--rs-primary)]/20 hover:bg-[color:var(--rs-primary-dark)] active:scale-[0.98] disabled:bg-gray-100 disabled:text-gray-300 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100 transition-all cursor-pointer`}
     >
       <span>নেক্সট পেজ</span>
       <ChevronRight className={compact ? 'w-4 h-4' : 'w-5 h-5'} strokeWidth={2.5} />
@@ -91,8 +91,8 @@ export const Pagination: React.FC<PaginationProps> = ({
             aria-label={`পৃষ্ঠা ${bn(p)}`}
             className={`${numSize} inline-flex items-center justify-center font-bold transition-colors cursor-pointer ${
               p === current
-                ? 'bg-[#1B4D24] text-white shadow-sm shadow-[#1B4D24]/20'
-                : 'bg-white text-gray-700 border border-gray-200 hover:border-[#1B4D24] hover:text-[#1B4D24]'
+                ? 'bg-[color:var(--rs-primary)] text-white shadow-sm shadow-[color:var(--rs-primary)]/20'
+                : 'bg-white text-gray-700 border border-gray-200 hover:border-[color:var(--rs-primary)] hover:text-[color:var(--rs-primary)]'
             }`}
           >
             {bn(p)}
@@ -111,7 +111,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={isFirst}
           onClick={() => onPageChange(current - 1)}
           aria-label="ব্যাক পেজ"
-          className="h-9 pl-2 pr-3.5 inline-flex items-center gap-1 rounded-full bg-[#1B4D24]/[0.07] text-[#1B4D24] text-sm font-semibold active:scale-95 disabled:bg-gray-50 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
+          className="h-9 pl-2 pr-3.5 inline-flex items-center gap-1 rounded-full bg-[color:var(--rs-primary)]/[0.07] text-[color:var(--rs-primary)] text-sm font-semibold active:scale-95 disabled:bg-gray-50 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
         >
           <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
           ব্যাক
@@ -124,7 +124,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={isLast}
           onClick={() => onPageChange(current + 1)}
           aria-label="নেক্সট পেজ"
-          className="h-9 pl-3.5 pr-2 inline-flex items-center gap-1 rounded-full bg-[#1B4D24] text-white text-sm font-semibold active:scale-95 disabled:bg-gray-100 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
+          className="h-9 pl-3.5 pr-2 inline-flex items-center gap-1 rounded-full bg-[color:var(--rs-primary)] text-white text-sm font-semibold active:scale-95 disabled:bg-gray-100 disabled:text-gray-300 disabled:active:scale-100 transition-all cursor-pointer disabled:cursor-not-allowed"
         >
           নেক্সট
           <ChevronRight className="w-4 h-4" strokeWidth={2.5} />

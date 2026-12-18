@@ -251,9 +251,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     }}
                     className={`px-3 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 ${
                       isActive
-                        ? 'bg-[#1B4D24] text-white shadow-2xs'
+                        ? 'bg-[color:var(--rs-primary)] text-white shadow-2xs'
                         : isPersonalized
-                          ? 'bg-[#F4F8F4] text-[#1B4D24] border border-[#1B4D24]/30'
+                          ? 'bg-[#F4F8F4] text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/30'
                           : 'bg-white text-gray-700 border border-gray-200'
                     }`}
                   >
@@ -276,14 +276,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               type="button"
               onClick={() => onNavigate(tab.id)}
               className={`relative flex flex-col items-center justify-center h-full gap-0.5 px-0.5 transition-colors duration-150 active:scale-92 cursor-pointer ${
-                tab.isActive ? 'text-[#1B4D24] font-bold' : 'text-gray-500'
+                tab.isActive ? 'text-[color:var(--rs-primary)] font-bold' : 'text-gray-500'
               }`}
             >
               {tab.isActive && (
                 <motion.span
                   layoutId="mobile-bottom-nav-indicator"
                   transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-                  className="absolute top-0 w-7 h-[2.5px] rounded-b-full bg-[#1B4D24]"
+                  className="absolute top-0 w-7 h-[2.5px] rounded-b-full bg-[color:var(--rs-primary)]"
                 />
               )}
               <Icon

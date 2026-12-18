@@ -182,7 +182,7 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
                   type="button"
                   onClick={() => setPhotoZoomed(true)}
                   title="প্রোফাইল ছবি বড় করে দেখুন"
-                  className="relative group w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#1B4D24]/30 hover:border-[#1B4D24] bg-white shadow-sm cursor-pointer transition-all"
+                  className="relative group w-16 h-16 rounded-2xl overflow-hidden border-2 border-[color:var(--rs-primary)]/30 hover:border-[color:var(--rs-primary)] bg-white shadow-sm cursor-pointer transition-all"
                 >
                   <img
                     src={member.photoURL}
@@ -195,7 +195,7 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
                   </span>
                 </button>
               ) : (
-                <div className="w-16 h-16 rounded-2xl border-2 border-[#1B4D24]/20 bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center font-bold text-2xl">
+                <div className="w-16 h-16 rounded-2xl border-2 border-[color:var(--rs-primary)]/20 bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center font-bold text-2xl">
                   {(member.displayName || 'স').trim().charAt(0)}
                 </div>
               )}
@@ -227,7 +227,7 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
                   {online ? 'অনলাইন' : 'অফলাইন'}
                 </span>
                 {isAdminAcc && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#1B4D24] text-white text-[10px] font-bold inline-flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-md bg-[color:var(--rs-primary)] text-white text-[10px] font-bold inline-flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" />
                     এডমিন
                   </span>
@@ -244,8 +244,8 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
               </p>
 
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-gray-200 font-semibold text-[#1B4D24]">
-                  <Crown className="w-3 h-3 text-[#D4A017]" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-gray-200 font-semibold text-[color:var(--rs-primary)]">
+                  <Crown className="w-3 h-3 text-[color:var(--rs-gold)]" />
                   {PLAN_LABELS[member.subscriptionPlan] || member.subscriptionPlan}
                 </span>
                 <span className="inline-flex items-center gap-1 text-gray-500">
@@ -276,8 +276,8 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {/* Device, Login Area & Profile Address Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="p-3 rounded-2xl bg-[#F8FAF8] border border-[#1B4D24]/15 flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+            <div className="p-3 rounded-2xl bg-[#F8FAF8] border border-[color:var(--rs-primary)]/15 flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
                 {isMobileDevice ? (
                   <Smartphone className="w-4 h-4" />
                 ) : (
@@ -292,8 +292,8 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#FFFDF5] border border-[#D4A017]/25 flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#D4A017]/15 text-[#9A7209] flex items-center justify-center shrink-0">
+            <div className="p-3 rounded-2xl bg-[#FFFDF5] border border-[color:var(--rs-gold)]/25 flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[color:var(--rs-gold)]/15 text-[#9A7209] flex items-center justify-center shrink-0">
                 <Globe className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -326,9 +326,9 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
 
           {/* Direct Admin-to-User Messaging Panel */}
           <div className="rounded-2xl border border-gray-200 overflow-hidden bg-white">
-            <div className="px-4 py-2.5 bg-[#FAFAF8] border-b border-gray-100 flex items-center justify-between gap-2">
+            <div className="px-4 py-2.5 bg-[color:var(--rs-soft-bg)] border-b border-gray-100 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MessageCircle className="w-4 h-4 text-[#1B4D24]" />
+                <MessageCircle className="w-4 h-4 text-[color:var(--rs-primary)]" />
                 <p className="text-xs sm:text-sm font-bold text-[#1A1A1A]">
                   সদস্যকে সরাসরি মেসেজ পাঠান
                 </p>
@@ -344,7 +344,7 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
             >
               {loadingMsgs ? (
                 <div className="py-8 flex items-center justify-center gap-2 text-xs text-gray-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#1B4D24]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[color:var(--rs-primary)]" />
                   কথোপকথন লোড হচ্ছে...
                 </div>
               ) : messages.length === 0 ? (
@@ -367,13 +367,13 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
                       <div
                         className={`max-w-[85%] rounded-2xl px-3.5 py-2 shadow-2xs ${
                           isAdminMsg
-                            ? 'bg-[#1B4D24] text-white rounded-tr-sm'
+                            ? 'bg-[color:var(--rs-primary)] text-white rounded-tr-sm'
                             : 'bg-white border border-gray-200 text-[#1A1A1A] rounded-tl-sm'
                         }`}
                       >
                         <p
                           className={`text-[10px] font-bold mb-0.5 ${
-                            isAdminMsg ? 'text-emerald-200' : 'text-[#1B4D24]'
+                            isAdminMsg ? 'text-emerald-200' : 'text-[color:var(--rs-primary)]'
                           }`}
                         >
                           {isAdminMsg ? `এডমিন (${m.senderName || 'আপনি'})` : m.senderName || member.displayName}
@@ -400,7 +400,7 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
               className="p-3 bg-white border-t border-gray-100 space-y-2"
             >
               {sendFeedback && (
-                <p className="text-xs font-semibold text-[#1B4D24] flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-[color:var(--rs-primary)] flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   {sendFeedback}
                 </p>
@@ -413,12 +413,12 @@ export const AdminMemberPreviewModal: React.FC<AdminMemberPreviewModalProps> = (
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={1000}
                   placeholder={`${member.displayName}-কে মেসেজ লিখুন...`}
-                  className="flex-1 px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAFAF8] border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24] focus:bg-white transition-colors"
+                  className="flex-1 px-3.5 py-2.5 text-xs sm:text-sm bg-[color:var(--rs-soft-bg)] border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)] focus:bg-white transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                 >
                   {sending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

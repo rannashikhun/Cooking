@@ -11,6 +11,7 @@ import { CheckoutPage } from './components/CheckoutPage';
 import { EditProfilePage } from './components/EditProfilePage';
 import { Header } from './components/Header';
 import { HeroCarousel } from './components/HeroCarousel';
+import { HomeBanner } from './components/HomeBanner';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsMessagesPage } from './components/NotificationsMessagesPage';
 import { PricingSection } from './components/PricingSection';
@@ -65,6 +66,7 @@ import {
   withAppBase,
 } from './utils/appBase';
 import { applyRouteSeoMeta } from './utils/seoMeta';
+import { DEFAULT_SITE_THEME, useSiteTheme } from './utils/siteTheme';
 import { getResponsiveTypographyClass } from './utils/typography';
 import type {
   ActiveTab,
@@ -217,6 +219,9 @@ export default function App() {
   const [tips, setTips] = useState<CookingTip[]>(() => SEED_TIPS);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(() => SEED_BLOGS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => SEED_SETTINGS);
+  // Colours, logo and home page layout set from the admin desktop app (siteSettings/siteTheme).
+  const siteTheme = useSiteTheme();
+  const homeLayout = siteTheme.home;
 
   const [selectedFilter, setSelectedFilter] = useState<string>('সব');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -1007,14 +1012,68 @@ export default function App() {
     siteSettings.authFontSizeMobile
   );
 
+  // Desktop home recipe list (newest recipes + Minimal Category Strip + 'সকল রেসিপি পেজে যান' button).
+  // Kept here so the admin app can place it above or below the plans.
+  const homeDesktopFeed = homeLayout.showFeed ? (
+    <div className={`hidden md:block pb-10 ${homeTypoClass}`}>
+      <RecipeFeed
+        recipes={recipes}
+        selectedFilter="সব"
+        onFilterChange={() => navigate({ page: 'recipes' })}
+        searchQuery=""
+        onSearchChange={(q) => {
+          setSearchQuery(q);
+          navigate({ page: 'recipes' });
+        }}
+        onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+        favoriteIds={user?.favoriteRecipeIds || []}
+        onToggleFavorite={handleToggleFavorite}
+        hasActiveSubscription={hasActivePremiumAccess}
+        unlockedIds={effectiveUnlockedIds}
+        quotaLimit={effectiveQuotaLimit}
+        freeUnlockedIds={freeUnlockedIds}
+        premiumUnlockedIds={premiumUnlockedIds}
+        premiumQuotaLimit={premiumQuotaLimit}
+        freeQuotaLimit={FREE_RECIPE_LIMIT}
+        title={homeLayout.feedTitle}
+        hideSearchAndFilters
+        centerHeading
+        pageSize={homeLayout.feedCount}
+        currentPage={1}
+        hidePagination
+        categorySlot={
+          <CategoryStrip
+            embedded
+            categories={categories}
+            selectedCategory={selectedFilter}
+            onSelectCategory={navigateToCategory}
+          />
+        }
+      />
+      <div className="max-w-6xl mx-auto px-6 -mt-2 text-center">
+        <button
+          type="button"
+          onClick={() => {
+            setRecipesPage(1);
+            navigate({ page: 'recipes' });
+          }}
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+        >
+          সকল রেসিপি পেজে যান
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#1A1A1A] pb-28 md:pb-0">
       {routeLoading && (
         <div
           aria-hidden="true"
-          className="fixed top-0 left-0 right-0 z-[70] h-[3px] bg-[#1B4D24]/15 overflow-hidden pointer-events-none"
+          className="fixed top-0 left-0 right-0 z-[70] h-[3px] bg-[color:var(--rs-primary)]/15 overflow-hidden pointer-events-none"
         >
-          <div className="h-full w-2/5 bg-gradient-to-r from-[#1B4D24] via-[#D4A017] to-[#B92B27] animate-route-slide" />
+          <div className="h-full w-2/5 bg-gradient-to-r from-[color:var(--rs-primary)] via-[color:var(--rs-gold)] to-[color:var(--rs-accent)] animate-route-slide" />
         </div>
       )}
       <Header
@@ -1052,7 +1111,7 @@ export default function App() {
       />
 
       {toastMsg && (
-        <div className="fixed top-16 md:top-20 right-3 md:right-4 left-3 md:left-auto z-50 md:max-w-sm px-4 py-3 rounded-2xl bg-[#1B4D24] text-white text-sm font-semibold shadow-xl flex items-center gap-2 animate-toast-drop">
+        <div className="fixed top-16 md:top-20 right-3 md:right-4 left-3 md:left-auto z-50 md:max-w-sm px-4 py-3 rounded-2xl bg-[color:var(--rs-primary)] text-white text-sm font-semibold shadow-xl flex items-center gap-2 animate-toast-drop">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -1085,12 +1144,20 @@ export default function App() {
                 />
               </div>
 
-              <HeroCarousel
-                recipes={recipes}
-                onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+              <HomeBanner
+                banner={siteTheme.banner}
+                onButtonClick={() => navigate({ page: siteTheme.banner.buttonLink })}
               />
 
+              {homeLayout.showHero && (
+                <HeroCarousel
+                  recipes={recipes}
+                  onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+                />
+              )}
+
               {/* Mobile Primary Recipe Feed (10 newest recipes + 'সকল রেসিপি পেজে যান' button) */}
+              {homeLayout.showFeed && (
               <div className="md:hidden pb-5">
                 <RecipeFeed
                   recipes={recipes}
@@ -1108,7 +1175,9 @@ export default function App() {
                   premiumUnlockedIds={premiumUnlockedIds}
                   premiumQuotaLimit={premiumQuotaLimit}
                   freeQuotaLimit={FREE_RECIPE_LIMIT}
-                  pageSize={10}
+                  pageSize={
+                    homeLayout.feedCount === DEFAULT_SITE_THEME.home.feedCount ? 10 : homeLayout.feedCount
+                  }
                   currentPage={1}
                   hidePagination
                 />
@@ -1119,75 +1188,32 @@ export default function App() {
                       setRecipesPage(1);
                       navigate({ page: 'recipes' });
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
                   >
                     সকল রেসিপি পেজে যান
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
+              )}
             </div>
+
+            {/* Desktop recipe list above the plans when the admin app puts the plans last */}
+            {!homeLayout.pricingFirst && homeDesktopFeed}
 
             {/* 3-Column Subscription Plans on subtle spice line-art background */}
-            <div className={pricingTypoClass}>
-              <PricingSection
-                plans={plans}
-                currentTier={user?.subscriptionPlan}
-                onSelectPlan={handleSelectPlan}
-                showHeading
-              />
-            </div>
-
-            {/* Desktop Newest Recipes Feed (9 newest recipes + Minimal Category Strip + 'সকল রেসিপি পেজে যান' button) */}
-            <div className={`hidden md:block pb-10 ${homeTypoClass}`}>
-              <RecipeFeed
-                recipes={recipes}
-                selectedFilter="সব"
-                onFilterChange={() => navigate({ page: 'recipes' })}
-                searchQuery=""
-                onSearchChange={(q) => {
-                  setSearchQuery(q);
-                  navigate({ page: 'recipes' });
-                }}
-                onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
-                favoriteIds={user?.favoriteRecipeIds || []}
-                onToggleFavorite={handleToggleFavorite}
-                hasActiveSubscription={hasActivePremiumAccess}
-                unlockedIds={effectiveUnlockedIds}
-                quotaLimit={effectiveQuotaLimit}
-                freeUnlockedIds={freeUnlockedIds}
-                premiumUnlockedIds={premiumUnlockedIds}
-                premiumQuotaLimit={premiumQuotaLimit}
-                freeQuotaLimit={FREE_RECIPE_LIMIT}
-                title="নতুন ও বাছাইকৃত রেসিপি"
-                hideSearchAndFilters
-                centerHeading
-                pageSize={9}
-                currentPage={1}
-                hidePagination
-                categorySlot={
-                  <CategoryStrip
-                    embedded
-                    categories={categories}
-                    selectedCategory={selectedFilter}
-                    onSelectCategory={navigateToCategory}
-                  />
-                }
-              />
-              <div className="max-w-6xl mx-auto px-6 -mt-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRecipesPage(1);
-                    navigate({ page: 'recipes' });
-                  }}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
-                >
-                  সকল রেসিপি পেজে যান
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+            {homeLayout.showPricing && (
+              <div className={pricingTypoClass}>
+                <PricingSection
+                  plans={plans}
+                  currentTier={user?.subscriptionPlan}
+                  onSelectPlan={handleSelectPlan}
+                  showHeading
+                />
               </div>
-            </div>
+            )}
+
+            {homeLayout.pricingFirst && homeDesktopFeed}
           </>
         )}
 
@@ -1390,7 +1416,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigate({ page: 'login' })}
-                  className="px-5 py-2.5 rounded-xl bg-[#1B4D24] text-white text-sm font-bold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-bold cursor-pointer"
                 >
                   লগইন / নিবন্ধন পেজে যান
                 </button>
@@ -1439,7 +1465,7 @@ export default function App() {
         {route.page === 'profile' && (
           !authReady ? (
             <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[#1B4D24]/20 border-t-[#1B4D24] animate-spin" />
+              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
             </div>
           ) : (
             <ProfileView
@@ -1464,7 +1490,7 @@ export default function App() {
         {route.page === 'edit-profile' && (
           !authReady ? (
             <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[#1B4D24]/20 border-t-[#1B4D24] animate-spin" />
+              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
             </div>
           ) : (
             <EditProfilePage
@@ -1488,7 +1514,7 @@ export default function App() {
         {route.page === 'notifications' && (
           !authReady ? (
             <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[#1B4D24]/20 border-t-[#1B4D24] animate-spin" />
+              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
             </div>
           ) : (
             <NotificationsMessagesPage
@@ -1521,7 +1547,7 @@ export default function App() {
         {route.page === 'admin' && (
           !authReady ? (
             <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[#1B4D24]/20 border-t-[#1B4D24] animate-spin" />
+              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
             </div>
           ) : !user ? (
             <div className={authTypoClass}>
@@ -1550,7 +1576,7 @@ export default function App() {
       </main>
 
       {/* Desktop Quiet Footer */}
-      <footer className="hidden md:block border-t border-gray-100 bg-[#FAFAF8] py-10 px-6">
+      <footer className="hidden md:block border-t border-gray-100 bg-[color:var(--rs-soft-bg)] py-10 px-6">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <BrandMark siteName={siteSettings.siteName} compact />
@@ -1558,19 +1584,19 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-6 text-xs font-medium text-gray-600">
-            <button type="button" onClick={() => navigate({ page: 'recipes' })} className="hover:text-[#B92B27] cursor-pointer">
+            <button type="button" onClick={() => navigate({ page: 'recipes' })} className="hover:text-[color:var(--rs-accent)] cursor-pointer">
               রেসিপি
             </button>
-            <button type="button" onClick={() => navigate({ page: 'tips' })} className="hover:text-[#B92B27] cursor-pointer">
+            <button type="button" onClick={() => navigate({ page: 'tips' })} className="hover:text-[color:var(--rs-accent)] cursor-pointer">
               টিপস
             </button>
-            <button type="button" onClick={() => navigate({ page: 'pricing' })} className="hover:text-[#B92B27] cursor-pointer">
+            <button type="button" onClick={() => navigate({ page: 'pricing' })} className="hover:text-[color:var(--rs-accent)] cursor-pointer">
               সদস্যপদ
             </button>
-            <button type="button" onClick={() => navigate({ page: 'blog' })} className="hover:text-[#B92B27] cursor-pointer">
+            <button type="button" onClick={() => navigate({ page: 'blog' })} className="hover:text-[color:var(--rs-accent)] cursor-pointer">
               ব্লগ
             </button>
-            <button type="button" onClick={() => navigate({ page: 'contact' })} className="hover:text-[#B92B27] cursor-pointer">
+            <button type="button" onClick={() => navigate({ page: 'contact' })} className="hover:text-[color:var(--rs-accent)] cursor-pointer">
               যোগাযোগ
             </button>
           </div>

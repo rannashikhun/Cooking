@@ -778,7 +778,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         type="button"
         onClick={() => openCommentPhoto(c)}
         aria-label="ছবিটি বড় করে দেখুন"
-        className={`mt-2.5 block overflow-hidden rounded-xl border border-[#E8E0CD] bg-[#F3EDE0] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#1B4D24] ${
+        className={`mt-2.5 block overflow-hidden rounded-xl border border-[#E8E0CD] bg-[#F3EDE0] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[color:var(--rs-primary)] ${
           small ? 'max-w-[200px] sm:max-w-[240px]' : 'max-w-[260px] sm:max-w-[320px]'
         }`}
       >
@@ -825,7 +825,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ page: 'recipes' })}
-          className="px-5 py-2.5 rounded-xl bg-[#1B4D24] text-white text-sm font-bold cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-bold cursor-pointer"
         >
           সব রেসিপিতে ফিরে যান
         </button>
@@ -893,11 +893,11 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               onClick={() => onToggleFavorite(recipe.id)}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-sm font-semibold cursor-pointer transition-colors ${
                 isFavorite
-                  ? 'border-[#B92B27]/40 bg-[#B92B27]/8 text-[#B92B27]'
+                  ? 'border-[color:var(--rs-accent)]/40 bg-[color:var(--rs-accent)]/8 text-[color:var(--rs-accent)]'
                   : 'border-[#DCEBDF] bg-white hover:bg-[#F1F8F2] text-[#2B2B2B]'
               }`}
             >
-              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[#B92B27] text-[#B92B27]' : 'text-[#1E7B34]'}`} />
+              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[color:var(--rs-accent)] text-[color:var(--rs-accent)]' : 'text-[#1E7B34]'}`} />
               <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
             </button>
           </div>
@@ -965,7 +965,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ page: 'recipes' })}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#5A5044] hover:text-[#1B4D24] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#5A5044] hover:text-[color:var(--rs-primary)] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>সব রেসিপিতে ফিরুন</span>
@@ -987,7 +987,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2DAC6] bg-[#FCF9F2] hover:bg-[#F5EFE1] text-[#3D352B] text-xs font-bold cursor-pointer transition-colors"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#1B4D24]" />
+              <Share2 className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
               <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
             </button>
           )}
@@ -997,11 +997,11 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             onClick={() => onToggleFavorite(recipe.id)}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
               isFavorite
-                ? 'border-[#B92B27]/40 bg-[#B92B27]/8 text-[#B92B27]'
+                ? 'border-[color:var(--rs-accent)]/40 bg-[color:var(--rs-accent)]/8 text-[color:var(--rs-accent)]'
                 : 'border-[#E2DAC6] bg-[#FCF9F2] hover:bg-[#F5EFE1] text-[#3D352B]'
             }`}
           >
-            <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[#B92B27] text-[#B92B27]' : ''}`} />
+            <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[color:var(--rs-accent)] text-[color:var(--rs-accent)]' : ''}`} />
             <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
           </button>
         </div>
@@ -1012,7 +1012,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         {/* Subtle Vertical Diary Margin Line (Desktop) */}
         <div
           aria-hidden="true"
-          className="hidden sm:block absolute top-0 bottom-0 left-9 w-px bg-[#B92B27]/15 pointer-events-none"
+          className="hidden sm:block absolute top-0 bottom-0 left-9 w-px bg-[color:var(--rs-accent)]/15 pointer-events-none"
         />
 
         <div className="px-4 sm:pl-14 sm:pr-9 py-6 sm:py-8 space-y-6">
@@ -1022,12 +1022,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
-                className="text-[#1B4D24] hover:underline cursor-pointer"
+                className="text-[color:var(--rs-primary)] hover:underline cursor-pointer"
               >
                 {recipe.category}
               </button>
               <span aria-hidden="true" className="text-[#C7BFA9]">·</span>
-              <span className={recipe.isPremium ? 'text-[#A66E00]' : 'text-[#1B4D24]'}>
+              <span className={recipe.isPremium ? 'text-[#A66E00]' : 'text-[color:var(--rs-primary)]'}>
                 {recipe.isPremium ? 'প্রিমিয়াম (১০ টাকা)' : 'বিনামূল্যে'}
               </span>
               <span aria-hidden="true" className="text-[#C7BFA9]">·</span>
@@ -1065,14 +1065,14 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
           {/* Minimal Ruled Recipe Summary Strip */}
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-y border-[#E8E0CD] text-sm">
             <div className="flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-[#1B4D24] shrink-0" />
+              <Clock className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
               <div>
                 <dt className="text-[11px] text-[#7A6F60]">রান্নার সময়</dt>
                 <dd className="font-semibold text-[#1F1A14]">{recipe.cookTime}</dd>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <Users className="w-4 h-4 text-[#B92B27] shrink-0" />
+              <Users className="w-4 h-4 text-[color:var(--rs-accent)] shrink-0" />
               <div>
                 <dt className="text-[11px] text-[#7A6F60]">পরিবেশন</dt>
                 <dd className="font-semibold text-[#1F1A14]">{recipe.servings || '৪ জন'}</dd>
@@ -1104,7 +1104,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   <>
                     <span>
                       প্রিমিয়াম কোটা:{' '}
-                      <strong className="text-[#1B4D24] tabular-nums">
+                      <strong className="text-[color:var(--rs-primary)] tabular-nums">
                         {toBengaliDigits(premiumUnlockedIds.length)} / {toBengaliDigits(premiumQuota)}টি
                       </strong>{' '}
                       আনলকড
@@ -1113,7 +1113,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                       )}
                     </span>
                     {isPermanentlyUnlockedPremium && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-[#1B4D24] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-[color:var(--rs-primary)] font-bold">
                         <CheckCircle2 className="w-3 h-3" />
                         চিরস্থায়ী আনলকড
                       </span>
@@ -1122,7 +1122,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 ) : (
                   <span>
                     ফ্রি রেসিপি কোটা:{' '}
-                    <strong className="text-[#1B4D24] tabular-nums">
+                    <strong className="text-[color:var(--rs-primary)] tabular-nums">
                       {toBengaliDigits(Math.min(freeUnlockedIds.length, FREE_RECIPE_LIMIT))} /{' '}
                       {toBengaliDigits(FREE_RECIPE_LIMIT)}টি
                     </strong>{' '}
@@ -1130,7 +1130,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                     {paidActive ? (
                       <>
                         {' '}· প্রিমিয়াম বাকি{' '}
-                        <strong className="text-[#B92B27] tabular-nums">
+                        <strong className="text-[color:var(--rs-accent)] tabular-nums">
                           {toBengaliDigits(remainingNewPremium)}টি
                         </strong>
                       </>
@@ -1143,7 +1143,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'pricing' })}
-                className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                className="font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
               >
                 {paidActive ? 'কোটা বাড়ান / আপগ্রেড →' : 'প্রো প্ল্যান নিন →'}
               </button>
@@ -1158,7 +1158,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
           {/* Lock Screen: Premium OR Expired Plan OR Free/Pro Quota Reached */}
           {!loading && locked && (
-            <div className="rounded-2xl border border-[#D4A017]/50 bg-[#FFFDF6] p-6 sm:p-9 text-center space-y-4">
+            <div className="rounded-2xl border border-[color:var(--rs-gold)]/50 bg-[#FFFDF6] p-6 sm:p-9 text-center space-y-4">
               <div className="w-12 h-12 mx-auto rounded-full bg-[#E5B83B]/20 text-[#9A6E04] flex items-center justify-center">
                 <Crown className="w-6 h-6" />
               </div>
@@ -1186,7 +1186,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate({ page: 'recipes' })}
-                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
                   >
                     আপনার বাকি {toBengaliDigits(remainingNewPremium)}টি প্রিমিয়াম রেসিপি দেখুন →
                   </button>
@@ -1201,8 +1201,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                     onClick={() => onNavigate({ page: 'checkout', planId: plan.id })}
                     className={`p-4 rounded-xl text-left border transition-all cursor-pointer ${
                       plan.tier === 'pro'
-                        ? 'border-[#B92B27] bg-[#B92B27] text-white hover:bg-[#9E221F]'
-                        : 'border-[#D4A017] bg-[#D4A017] text-[#1A1A1A] hover:bg-[#C39212]'
+                        ? 'border-[color:var(--rs-accent)] bg-[color:var(--rs-accent)] text-white hover:bg-[#9E221F]'
+                        : 'border-[color:var(--rs-gold)] bg-[color:var(--rs-gold)] text-[#1A1A1A] hover:bg-[#C39212]'
                     }`}
                   >
                     <p className="text-base font-bold">{plan.name} প্ল্যান (১ মাস)</p>
@@ -1248,12 +1248,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                           }
                           className={`inline-flex items-start gap-2 text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
                             checked
-                              ? 'bg-[#EEF5EF] border-[#1B4D24]/30'
+                              ? 'bg-[#EEF5EF] border-[color:var(--rs-primary)]/30'
                               : 'bg-[#F6F1E4]/75 hover:bg-[#EFE8D5] border-[#E4DCC8]'
                           }`}
                         >
                           {checked ? (
-                            <CheckSquare className="w-4 h-4 text-[#1B4D24] shrink-0 mt-1" />
+                            <CheckSquare className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0 mt-1" />
                           ) : (
                             <Square className="w-4 h-4 text-[#8C8070] shrink-0 mt-1" />
                           )}
@@ -1294,7 +1294,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                         className="py-6 first:pt-2 last:pb-2 space-y-4"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-recipe-diary-heading text-base sm:text-lg tracking-wide text-[#1B4D24] tabular-nums">
+                          <span className="font-recipe-diary-heading text-base sm:text-lg tracking-wide text-[color:var(--rs-primary)] tabular-nums">
                             ধাপ {toBengaliDigits(idx + 1)}
                           </span>
                         </div>
@@ -1313,7 +1313,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                               });
                             }}
                             aria-label={`ধাপ ${toBengaliDigits(idx + 1)} ছবি বড় করে দেখুন`}
-                            className="group relative block w-full rounded-xl overflow-hidden border border-[#E4DCC8] bg-[#F3EDE0] cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-[#1B4D24]"
+                            className="group relative block w-full rounded-xl overflow-hidden border border-[#E4DCC8] bg-[#F3EDE0] cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-[color:var(--rs-primary)]"
                           >
                             <img
                               src={stepImg}
@@ -1344,8 +1344,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
               {/* Chef's Diary Postscript Note */}
               {content.chefTip && (
-                <aside className="p-5 sm:p-6 rounded-2xl bg-[#F1F6EF] border border-[#1B4D24]/20 space-y-1.5">
-                  <p className="font-recipe-diary-heading text-base text-[#1B4D24]">শেফের বিশেষ টিপস</p>
+                <aside className="p-5 sm:p-6 rounded-2xl bg-[#F1F6EF] border border-[color:var(--rs-primary)]/20 space-y-1.5">
+                  <p className="font-recipe-diary-heading text-base text-[color:var(--rs-primary)]">শেফের বিশেষ টিপস</p>
                   <p className="font-recipe-diary rf-diary-tip text-[#241E17] leading-[1.9] whitespace-pre-wrap break-words">
                     {content.chefTip}
                   </p>
@@ -1470,7 +1470,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                       {paidActive ? (
                         <>
                           {' '}· প্রিমিয়াম বাকি{' '}
-                          <strong className="text-[#B92B27] tabular-nums">
+                          <strong className="text-[color:var(--rs-accent)] tabular-nums">
                             {toBengaliDigits(remainingNewPremium)}টি
                           </strong>
                         </>
@@ -1483,7 +1483,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate({ page: 'pricing' })}
-                  className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                  className="font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                 >
                   {paidActive ? 'কোটা বাড়ান / আপগ্রেড →' : 'প্রো প্ল্যান নিন →'}
                 </button>
@@ -1496,7 +1496,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
             {/* Lock screen */}
             {!loading && locked && (
-              <div className="rounded-2xl border border-[#D4A017]/50 bg-[#FFFDF6] p-9 text-center space-y-4">
+              <div className="rounded-2xl border border-[color:var(--rs-gold)]/50 bg-[#FFFDF6] p-9 text-center space-y-4">
                 <div className="w-12 h-12 mx-auto rounded-full bg-[#E5B83B]/20 text-[#9A6E04] flex items-center justify-center">
                   <Crown className="w-6 h-6" />
                 </div>
@@ -1523,7 +1523,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate({ page: 'recipes' })}
-                      className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer transition-colors"
                     >
                       আপনার বাকি {toBengaliDigits(remainingNewPremium)}টি প্রিমিয়াম রেসিপি দেখুন →
                     </button>
@@ -1537,8 +1537,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                       onClick={() => onNavigate({ page: 'checkout', planId: plan.id })}
                       className={`p-4 rounded-xl text-left border transition-all cursor-pointer ${
                         plan.tier === 'pro'
-                          ? 'border-[#B92B27] bg-[#B92B27] text-white hover:bg-[#9E221F]'
-                          : 'border-[#D4A017] bg-[#D4A017] text-[#1A1A1A] hover:bg-[#C39212]'
+                          ? 'border-[color:var(--rs-accent)] bg-[color:var(--rs-accent)] text-white hover:bg-[#9E221F]'
+                          : 'border-[color:var(--rs-gold)] bg-[color:var(--rs-gold)] text-[#1A1A1A] hover:bg-[#C39212]'
                       }`}
                     >
                       <p className="text-base font-bold">{plan.name} প্ল্যান (১ মাস)</p>
@@ -1717,7 +1717,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
       <section id="rd-comments" className="scroll-mt-28 bg-[#FCF9F2] rounded-2xl sm:rounded-3xl border border-[#E4DCC8] p-5 sm:p-7 space-y-5 lg:bg-white lg:border-[#E2EFE4]">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#E4DCC8]">
           <div className="flex items-center gap-2">
-            <MessageSquare className="w-4.5 h-4.5 text-[#1B4D24]" />
+            <MessageSquare className="w-4.5 h-4.5 text-[color:var(--rs-primary)]" />
             <h2 className="font-display-bn text-lg sm:text-xl font-bold text-[#1F1A14]">
               মন্তব্য ও মতামত ({toBengaliDigits(comments.length)})
             </h2>
@@ -1732,7 +1732,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'login' })}
-              className="px-4 py-2 rounded-xl bg-[#1B4D24] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
             >
               লগইন করুন
             </button>
@@ -1745,7 +1745,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="রেসিপিটি কেমন লাগলো, প্রশ্ন থাকলে লিখুন, বা আপনার বানানো রান্নার ছবি দিন..."
-              className="w-full px-4 py-3 text-sm bg-white/90 border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[#1B4D24]"
+              className="w-full px-4 py-3 text-sm bg-white/90 border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
             />
             {(commentImage || commentImageBusy) && (
               <div className="relative inline-block">
@@ -1785,7 +1785,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 type="button"
                 onClick={() => commentFileInputRef.current?.click()}
                 disabled={commentImageBusy || commentLoading}
-                className="px-3.5 py-2.5 rounded-xl border border-[#DFD6C0] bg-white/80 hover:border-[#1B4D24] text-[#1B4D24] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="px-3.5 py-2.5 rounded-xl border border-[#DFD6C0] bg-white/80 hover:border-[color:var(--rs-primary)] text-[color:var(--rs-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 <ImagePlus className="w-4 h-4" />
                 {commentImage ? 'ছবি বদলান' : 'ছবি যোগ করুন'}
@@ -1793,7 +1793,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               <button
                 type="submit"
                 disabled={commentLoading || commentImageBusy}
-                className="px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-3.5 h-3.5" />
                 {commentLoading ? 'পোস্ট হচ্ছে...' : 'মন্তব্য পোস্ট করুন'}
@@ -1825,7 +1825,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                           className="w-9 h-9 rounded-full object-cover shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#1B4D24]/15 text-[#1B4D24] flex items-center justify-center text-sm font-bold shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)]/15 text-[color:var(--rs-primary)] flex items-center justify-center text-sm font-bold shrink-0">
                           {cmt.authorName.charAt(0)}
                         </div>
                       )}
@@ -1854,7 +1854,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                 });
                                 setReplyText('');
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                             >
                               <Reply className="w-3.5 h-3.5" />
                               রিপ্লাই দিন
@@ -1880,9 +1880,9 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   {isReplyingHere && user && (
                     <form
                       onSubmit={handleSubmitReply}
-                      className="ml-6 sm:ml-10 p-3.5 rounded-xl bg-[#F1F6EF] border border-[#1B4D24]/20 space-y-2.5"
+                      className="ml-6 sm:ml-10 p-3.5 rounded-xl bg-[#F1F6EF] border border-[color:var(--rs-primary)]/20 space-y-2.5"
                     >
-                      <div className="flex items-center justify-between text-xs font-bold text-[#1B4D24]">
+                      <div className="flex items-center justify-between text-xs font-bold text-[color:var(--rs-primary)]">
                         <span>@{replyTarget.replyToName}-কে রিপ্লাই দিচ্ছেন</span>
                         <button
                           type="button"
@@ -1901,12 +1901,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                           placeholder="আপনার উত্তর লিখুন..."
-                          className="flex-1 px-3.5 py-2 text-sm bg-white border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                          className="flex-1 px-3.5 py-2 text-sm bg-white border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                         />
                         <button
                           type="submit"
                           disabled={replyLoading}
-                          className="px-4 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+                          className="px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {replyLoading ? 'পাঠানো হচ্ছে...' : 'রিপ্লাই পাঠান'}
@@ -1917,7 +1917,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
                   {/* Threaded replies */}
                   {replies.length > 0 && (
-                    <div className="ml-5 sm:ml-10 space-y-2 border-l border-[#1B4D24]/25 pl-3.5 sm:pl-4">
+                    <div className="ml-5 sm:ml-10 space-y-2 border-l border-[color:var(--rs-primary)]/25 pl-3.5 sm:pl-4">
                       {replies.map((rep) => {
                         const canDeleteReply =
                           user && (user.role === 'admin' || user.uid === rep.authorUid);
@@ -1935,7 +1935,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                     className="w-7 h-7 rounded-full object-cover shrink-0"
                                   />
                                 ) : (
-                                  <div className="w-7 h-7 rounded-full bg-[#B92B27]/12 text-[#B92B27] flex items-center justify-center text-xs font-bold shrink-0">
+                                  <div className="w-7 h-7 rounded-full bg-[color:var(--rs-accent)]/12 text-[color:var(--rs-accent)] flex items-center justify-center text-xs font-bold shrink-0">
                                     {rep.authorName.charAt(0)}
                                   </div>
                                 )}
@@ -1943,7 +1943,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                     <span className="font-bold text-[#1F1A14]">{rep.authorName}</span>
                                     {rep.replyToName && (
-                                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1B4D24]">
+                                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[color:var(--rs-primary)]">
                                         <CornerDownRight className="w-3 h-3" />
                                         {rep.replyToName}
                                       </span>
@@ -1970,7 +1970,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                           });
                                           setReplyText('');
                                         }}
-                                        className="inline-flex items-center gap-1 text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                                       >
                                         <Reply className="w-3 h-3" />
                                         রিপ্লাই দিন
@@ -1995,9 +1995,9 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                             {isReplyingNested && user && (
                               <form
                                 onSubmit={handleSubmitReply}
-                                className="p-3 rounded-xl bg-[#F1F6EF] border border-[#1B4D24]/20 space-y-2"
+                                className="p-3 rounded-xl bg-[#F1F6EF] border border-[color:var(--rs-primary)]/20 space-y-2"
                               >
-                                <div className="flex items-center justify-between text-xs font-bold text-[#1B4D24]">
+                                <div className="flex items-center justify-between text-xs font-bold text-[color:var(--rs-primary)]">
                                   <span>@{replyTarget.replyToName}-কে রিপ্লাই দিচ্ছেন</span>
                                   <button
                                     type="button"
@@ -2016,12 +2016,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                                     value={replyText}
                                     onChange={(e) => setReplyText(e.target.value)}
                                     placeholder="আপনার উত্তর লিখুন..."
-                                    className="flex-1 px-3 py-2 text-sm bg-white border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                                    className="flex-1 px-3 py-2 text-sm bg-white border border-[#DFD6C0] rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                                   />
                                   <button
                                     type="submit"
                                     disabled={replyLoading}
-                                    className="px-4 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+                                    className="px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
                                   >
                                     <Send className="w-3.5 h-3.5" />
                                     {replyLoading ? 'পাঠানো হচ্ছে...' : 'রিপ্লাই পাঠান'}
@@ -2052,7 +2052,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
-              className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer whitespace-nowrap"
+              className="text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer whitespace-nowrap"
             >
               সব দেখুন →
             </button>
@@ -2074,12 +2074,12 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   />
                 </div>
                 <div className="min-w-0 flex-1 flex flex-col justify-between">
-                  <h3 className="text-sm font-bold text-[#1F1A14] group-hover:text-[#B92B27] line-clamp-2 leading-snug">
+                  <h3 className="text-sm font-bold text-[#1F1A14] group-hover:text-[color:var(--rs-accent)] line-clamp-2 leading-snug">
                     {rel.title}
                   </h3>
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#6D6254]">
                     <span>{rel.cookTime}</span>
-                    <span className={`font-bold whitespace-nowrap ${rel.isPremium ? 'text-[#B92B27]' : 'text-[#1B4D24]'}`}>
+                    <span className={`font-bold whitespace-nowrap ${rel.isPremium ? 'text-[color:var(--rs-accent)]' : 'text-[color:var(--rs-primary)]'}`}>
                       {rel.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
                     </span>
                   </div>
@@ -2166,7 +2166,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             {/* Minimal Vertical Diary Margin Rule (Desktop) */}
             <div
               aria-hidden="true"
-              className="hidden sm:block absolute top-0 bottom-0 left-7 w-px bg-[#B92B27]/15 pointer-events-none"
+              className="hidden sm:block absolute top-0 bottom-0 left-7 w-px bg-[color:var(--rs-accent)]/15 pointer-events-none"
             />
 
             {/* Diary Page Header */}
@@ -2175,7 +2175,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 {lightboxImage.label && (
                   <span
                     key={`label-${lightboxImage.stepIdx ?? 'hero'}`}
-                    className="px-2.5 py-0.5 rounded-full bg-[#1B4D24]/10 border border-[#1B4D24]/20 text-[#1B4D24] text-xs font-bold shrink-0 animate-diary-fade"
+                    className="px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)]/10 border border-[color:var(--rs-primary)]/20 text-[color:var(--rs-primary)] text-xs font-bold shrink-0 animate-diary-fade"
                   >
                     {lightboxImage.label}
                   </span>
@@ -2261,7 +2261,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => navigateLightboxStep('prev')}
-                    className="inline-flex items-center gap-1 hover:text-[#1B4D24] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-[color:var(--rs-primary)] transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>আগের পাতা</span>
@@ -2280,7 +2280,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => navigateLightboxStep('next')}
-                    className="inline-flex items-center gap-1 hover:text-[#1B4D24] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-[color:var(--rs-primary)] transition-colors cursor-pointer"
                   >
                     <span>পরের পাতা</span>
                     <ChevronRight className="w-3.5 h-3.5" />

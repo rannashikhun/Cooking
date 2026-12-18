@@ -234,7 +234,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       {showAnnouncement && announcementText && (
-        <div className="bg-[#1B4D24] text-white text-xs sm:text-sm py-1.5 px-4 text-center font-medium">
+        <div className="bg-[color:var(--rs-primary)] text-white text-xs sm:text-sm py-1.5 px-4 text-center font-medium">
           {announcementText}
         </div>
       )}
@@ -245,7 +245,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4D24] rounded-lg shrink-0"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--rs-primary)] rounded-lg shrink-0"
           >
             <BrandMark siteName={siteName} />
           </button>
@@ -260,13 +260,13 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => onNavigate(item.id)}
                   className={`relative py-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
-                      ? 'text-[#B92B27] font-semibold'
-                      : 'text-[#333333] hover:text-[#B92B27]'
+                      ? 'text-[color:var(--rs-accent)] font-semibold'
+                      : 'text-[#333333] hover:text-[color:var(--rs-accent)]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute left-0 right-0 bottom-0 h-[2.5px] bg-[#B92B27] rounded-full" />
+                    <span className="absolute left-0 right-0 bottom-0 h-[2.5px] bg-[color:var(--rs-accent)] rounded-full" />
                   )}
                 </button>
               );
@@ -297,7 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }}
                 placeholder="রেসিপি খুঁজুন..."
                 aria-label="রেসিপি খুঁজুন"
-                className="w-40 lg:w-52 pl-9 pr-7 py-1.5 text-[13px] bg-[#FAFAF8] border border-gray-200 hover:border-gray-300 focus:border-[#1B4D24] focus:bg-white rounded-full focus:outline-none transition-colors placeholder:text-gray-400"
+                className="w-40 lg:w-52 pl-9 pr-7 py-1.5 text-[13px] bg-[color:var(--rs-soft-bg)] border border-gray-200 hover:border-gray-300 focus:border-[color:var(--rs-primary)] focus:bg-white rounded-full focus:outline-none transition-colors placeholder:text-gray-400"
               />
               {searchQuery && (
                 <button
@@ -317,8 +317,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onNavigate('admin')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   activeTab === 'admin'
-                    ? 'bg-[#1B4D24] text-white'
-                    : 'bg-[#1B4D24]/10 text-[#1B4D24] hover:bg-[#1B4D24]/20'
+                    ? 'bg-[color:var(--rs-primary)] text-white'
+                    : 'bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary)]/20'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" />
@@ -335,13 +335,13 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-expanded={notifOpen}
                 className={`relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                   notifOpen || activeTab === 'notifications'
-                    ? 'border-[#1B4D24] bg-[#1B4D24]/10 text-[#1B4D24]'
+                    ? 'border-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)]'
                     : 'border-gray-200 hover:border-gray-300 bg-white text-[#1A1A1A]'
                 }`}
               >
                 <Bell className="w-4 h-4" />
                 {totalBellUnreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B92B27] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[color:var(--rs-accent)] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {totalBellUnreadCount > 9 ? '৯+' : toBengaliDigits(totalBellUnreadCount)}
                   </span>
                 )}
@@ -352,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('profile')}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#D8D3CA] hover:border-[#1B4D24] bg-white text-sm font-medium text-[#1A1A1A] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#D8D3CA] hover:border-[color:var(--rs-primary)] bg-white text-sm font-medium text-[#1A1A1A] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {user.photoURL ? (
                   <img
@@ -362,13 +362,13 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-6 h-6 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="w-6 h-6 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center text-xs font-bold">
+                  <span className="w-6 h-6 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center text-xs font-bold">
                     {user.displayName.charAt(0)}
                   </span>
                 )}
                 <span className="max-w-[110px] truncate">{user.displayName}</span>
                 {user.subscriptionPlan !== 'basic' && (
-                  <Crown className="w-3.5 h-3.5 text-[#D4A017] shrink-0" />
+                  <Crown className="w-3.5 h-3.5 text-[color:var(--rs-gold)] shrink-0" />
                 )}
               </button>
             ) : (
@@ -377,8 +377,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onOpenAuth()}
                 className={`text-[14px] font-semibold py-1.5 px-4 rounded-full border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'login'
-                    ? 'border-[#B92B27] bg-[#FDF5F3] text-[#B92B27]'
-                    : 'border-[#D8D3CA] bg-white text-[#1A1A1A] hover:border-[#1B4D24] hover:text-[#1B4D24]'
+                    ? 'border-[color:var(--rs-accent)] bg-[#FDF5F3] text-[color:var(--rs-accent)]'
+                    : 'border-[#D8D3CA] bg-white text-[#1A1A1A] hover:border-[color:var(--rs-primary)] hover:text-[color:var(--rs-primary)]'
                 }`}
               >
                 লগইন/নিবন্ধন
@@ -410,7 +410,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               aria-label="খুঁজুন"
               className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-gray-100 active:scale-92 transition-all duration-150 ${
-                mobileSearchOpen ? 'text-[#1B4D24] bg-[#1B4D24]/8' : 'text-[#1A1A1A]'
+                mobileSearchOpen ? 'text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/8' : 'text-[#1A1A1A]'
               }`}
             >
               {mobileSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
@@ -438,13 +438,13 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-expanded={notifOpen}
                 className={`relative min-w-[40px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-gray-100 active:scale-92 transition-all duration-150 ${
                   notifOpen || activeTab === 'notifications'
-                    ? 'text-[#1B4D24] bg-[#1B4D24]/8'
+                    ? 'text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/8'
                     : 'text-[#1A1A1A]'
                 }`}
               >
                 <Bell className="w-5 h-5" />
                 {totalBellUnreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#B92B27] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[color:var(--rs-accent)] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                     {totalBellUnreadCount > 9 ? '৯+' : toBengaliDigits(totalBellUnreadCount)}
                   </span>
                 )}
@@ -484,7 +484,7 @@ export const Header: React.FC<HeaderProps> = ({
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="fixed md:absolute top-13 md:top-[74px] right-2 sm:right-6 left-2 sm:left-auto sm:w-96 z-50 bg-white rounded-2xl border border-gray-200 shadow-2xl overflow-hidden origin-top-right"
             >
-            <div className="px-3.5 pt-3 pb-2.5 border-b border-gray-100 bg-[#FAFAF8] space-y-2.5">
+            <div className="px-3.5 pt-3 pb-2.5 border-b border-gray-100 bg-[color:var(--rs-soft-bg)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-gray-200 flex-1">
                   <button
@@ -492,7 +492,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClick={() => setNotifPanelTab('notifications')}
                     className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                       notifPanelTab === 'notifications'
-                        ? 'bg-[#1B4D24] text-white shadow-2xs'
+                        ? 'bg-[color:var(--rs-primary)] text-white shadow-2xs'
                         : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
@@ -503,7 +503,7 @@ export const Header: React.FC<HeaderProps> = ({
                         className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold tabular-nums ${
                           notifPanelTab === 'notifications'
                             ? 'bg-white/20 text-white'
-                            : 'bg-[#B92B27] text-white'
+                            : 'bg-[color:var(--rs-accent)] text-white'
                         }`}
                       >
                         {toBengaliDigits(unreadCount)}
@@ -515,7 +515,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClick={() => setNotifPanelTab('messages')}
                     className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                       notifPanelTab === 'messages'
-                        ? 'bg-[#1B4D24] text-white shadow-2xs'
+                        ? 'bg-[color:var(--rs-primary)] text-white shadow-2xs'
                         : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
@@ -526,7 +526,7 @@ export const Header: React.FC<HeaderProps> = ({
                         className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold tabular-nums ${
                           notifPanelTab === 'messages'
                             ? 'bg-white/20 text-white'
-                            : 'bg-[#B92B27] text-white'
+                            : 'bg-[color:var(--rs-accent)] text-white'
                         }`}
                       >
                         {toBengaliDigits(unreadDirectMessagesCount)}
@@ -550,7 +550,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     type="button"
                     onClick={onMarkAllNotificationsRead}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     সব পড়া হয়েছে চিহ্নিত করুন
@@ -588,7 +588,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onNavigate('notifications');
                       }
                     }}
-                    className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                    className="text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                   >
                     বড় স্ক্রিনে সকল মেসেজ দেখুন →
                   </button>
@@ -622,9 +622,9 @@ export const Header: React.FC<HeaderProps> = ({
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                             n.type === 'admin_message'
-                              ? 'bg-[#1B4D24] text-white'
+                              ? 'bg-[color:var(--rs-primary)] text-white'
                               : n.type === 'comment_reply'
-                                ? 'bg-[#1B4D24]/12 text-[#1B4D24]'
+                                ? 'bg-[color:var(--rs-primary)]/12 text-[color:var(--rs-primary)]'
                                 : n.type === 'payment_approved'
                                   ? 'bg-emerald-100 text-emerald-700'
                                   : n.type === 'payment_rejected' || n.type === 'free_limit_reached'
@@ -656,7 +656,7 @@ export const Header: React.FC<HeaderProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-xs font-bold text-[#1A1A1A] truncate">{n.title}</p>
                             {!n.isRead && (
-                              <span className="text-[10px] font-bold text-[#B92B27] shrink-0">নতুন</span>
+                              <span className="text-[10px] font-bold text-[color:var(--rs-accent)] shrink-0">নতুন</span>
                             )}
                           </div>
                           <p className="text-xs text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">
@@ -680,7 +680,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onNavigate('notifications');
                       }
                     }}
-                    className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                    className="text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                   >
                     সকল নোটিফিকেশন দেখুন →
                   </button>
@@ -715,7 +715,7 @@ export const Header: React.FC<HeaderProps> = ({
                       }
                     }}
                     placeholder="রেসিপি খুঁজুন (যেমন: বিরিয়ানি, ইলিশ)..."
-                    className="w-full pl-10 pr-9 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24] transition-colors"
+                    className="w-full pl-10 pr-9 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)] transition-colors"
                   />
                   {searchQuery && (
                     <button
@@ -780,16 +780,16 @@ export const Header: React.FC<HeaderProps> = ({
                         onClick={() => handleMobileNav(item.id)}
                         className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] ${
                           isActive
-                            ? 'border-[#1B4D24]/30 bg-[#F3F8F4] text-[#1B4D24]'
-                            : 'border-gray-100 bg-[#FAFAF8]/70 hover:bg-[#FAFAF8] hover:border-gray-200 text-[#1A1A1A]'
+                            ? 'border-[color:var(--rs-primary)]/30 bg-[#F3F8F4] text-[color:var(--rs-primary)]'
+                            : 'border-gray-100 bg-[color:var(--rs-soft-bg)]/70 hover:bg-[color:var(--rs-soft-bg)] hover:border-gray-200 text-[#1A1A1A]'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
                             className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
                               isActive
-                                ? 'bg-[#1B4D24] border-[#1B4D24] text-white'
-                                : 'bg-white border-gray-200/80 text-[#B92B27]'
+                                ? 'bg-[color:var(--rs-primary)] border-[color:var(--rs-primary)] text-white'
+                                : 'bg-white border-gray-200/80 text-[color:var(--rs-accent)]'
                             }`}
                           >
                             <Icon className="w-[17px] h-[17px]" strokeWidth={1.75} />
@@ -797,7 +797,7 @@ export const Header: React.FC<HeaderProps> = ({
                           <div className="min-w-0">
                             <p
                               className={`text-[14.5px] leading-tight ${
-                                isActive ? 'font-bold text-[#1B4D24]' : 'font-semibold text-[#1A1A1A]'
+                                isActive ? 'font-bold text-[color:var(--rs-primary)]' : 'font-semibold text-[#1A1A1A]'
                               }`}
                             >
                               {item.label}
@@ -809,7 +809,7 @@ export const Header: React.FC<HeaderProps> = ({
                         </div>
                         <ChevronRight
                           className={`w-4 h-4 shrink-0 ${
-                            isActive ? 'text-[#1B4D24]' : 'text-gray-300'
+                            isActive ? 'text-[color:var(--rs-primary)]' : 'text-gray-300'
                           }`}
                         />
                       </button>
@@ -822,8 +822,8 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={() => handleMobileNav('admin')}
                       className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border text-left transition-all ${
                         activeTab === 'admin'
-                          ? 'border-[#1B4D24] bg-[#1B4D24] text-white'
-                          : 'border-[#1B4D24]/20 bg-[#1B4D24]/8 text-[#1B4D24]'
+                          ? 'border-[color:var(--rs-primary)] bg-[color:var(--rs-primary)] text-white'
+                          : 'border-[color:var(--rs-primary)]/20 bg-[color:var(--rs-primary)]/8 text-[color:var(--rs-primary)]'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -831,7 +831,7 @@ export const Header: React.FC<HeaderProps> = ({
                           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                             activeTab === 'admin'
                               ? 'bg-white/15 text-white'
-                              : 'bg-white text-[#1B4D24] border border-[#1B4D24]/15'
+                              : 'bg-white text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/15'
                           }`}
                         >
                           <ShieldCheck className="w-[17px] h-[17px]" strokeWidth={1.75} />
@@ -850,7 +850,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="mt-5 pt-4 border-t border-gray-100">
                   <div className="flex items-center justify-between px-1 mb-3">
                     <p className="text-xs font-bold text-gray-600">রেসিপি ক্যাটাগরি</p>
-                    <span className="font-numeral-bn text-[11px] font-semibold text-[#1B4D24] bg-[#1B4D24]/8 px-2 py-0.5 rounded-full tabular-nums">
+                    <span className="font-numeral-bn text-[11px] font-semibold text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/8 px-2 py-0.5 rounded-full tabular-nums">
                       {toBengaliDigits(categories.filter((c) => c.isActive !== false).length)}টি
                     </span>
                   </div>
@@ -870,14 +870,14 @@ export const Header: React.FC<HeaderProps> = ({
                             }}
                             className={`flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border text-center transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                               isSelected
-                                ? 'bg-[#FDF2F0] border-[#B92B27]/45 ring-1 ring-[#B92B27]/20 shadow-2xs'
+                                ? 'bg-[#FDF2F0] border-[color:var(--rs-accent)]/45 ring-1 ring-[color:var(--rs-accent)]/20 shadow-2xs'
                                 : 'bg-[#FAF8F5] hover:bg-[#FDF4F1] border-gray-100 hover:border-[#E8C6BD]'
                             }`}
                           >
                             <span
                               className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
                                 isSelected
-                                  ? 'bg-white border-[#B92B27]/20 shadow-2xs'
+                                  ? 'bg-white border-[color:var(--rs-accent)]/20 shadow-2xs'
                                   : 'bg-white border-gray-200/70'
                               }`}
                             >
@@ -892,7 +892,7 @@ export const Header: React.FC<HeaderProps> = ({
                               <p
                                 className={`text-[12.5px] leading-snug break-words ${
                                   isSelected
-                                    ? 'font-semibold text-[#B92B27]'
+                                    ? 'font-semibold text-[color:var(--rs-accent)]'
                                     : 'font-medium text-[#1A1A1A]'
                                 }`}
                               >
@@ -900,7 +900,7 @@ export const Header: React.FC<HeaderProps> = ({
                               </p>
                               <p
                                 className={`font-numeral-bn text-[11px] font-semibold mt-0.5 tabular-nums ${
-                                  isSelected ? 'text-[#B92B27]/85' : 'text-[#1B4D24]'
+                                  isSelected ? 'text-[color:var(--rs-accent)]/85' : 'text-[color:var(--rs-primary)]'
                                 }`}
                               >
                                 {toBengaliDigits(recipeCount)}টি রেসিপি
@@ -918,7 +918,7 @@ export const Header: React.FC<HeaderProps> = ({
               {user ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2.5 px-2">
-                    <div className="w-9 h-9 rounded-full bg-[#1B4D24] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
+                    <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
                       {user.photoURL ? (
                         <img
                           src={user.photoURL}
@@ -932,7 +932,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-900 truncate">{user.displayName}</p>
-                      <p className="font-numeral-bn text-xs font-medium text-[#1B4D24] leading-snug tabular-nums">
+                      <p className="font-numeral-bn text-xs font-medium text-[color:var(--rs-primary)] leading-snug tabular-nums">
                         {(() => {
                           if (user.role === 'admin') {
                             return 'এডমিন · সীমাহীন রেসিপি';
@@ -983,7 +983,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setMobileMenuOpen(false);
                       onOpenAuth();
                     }}
-                    className="w-full py-2.5 rounded-xl bg-[#1B4D24] text-white text-sm font-semibold active:scale-[0.98] transition-transform duration-150"
+                    className="w-full py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-semibold active:scale-[0.98] transition-transform duration-150"
                   >
                     লগইন / নিবন্ধন করুন
                   </button>

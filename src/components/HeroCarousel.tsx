@@ -136,7 +136,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ recipes, onSelectRec
             <button
               type="button"
               onClick={handlePrev}
-              className="hidden lg:block w-[21%] h-[240px] shrink-0 rounded-2xl overflow-hidden relative group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B4D24] bg-neutral-900"
+              className="hidden lg:block w-[21%] h-[240px] shrink-0 rounded-2xl overflow-hidden relative group cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--rs-primary)] bg-neutral-900"
               aria-label={`আগের রেসিপি: ${prev.title}`}
             >
               <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -197,7 +197,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ recipes, onSelectRec
                       প্রিমিয়াম
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#1B4D24] text-white text-[11px] font-bold shadow">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)] text-white text-[11px] font-bold shadow">
                       বিনামূল্যে
                     </span>
                   )}
@@ -263,7 +263,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ recipes, onSelectRec
             <button
               type="button"
               onClick={handleNext}
-              className="hidden lg:block w-[21%] h-[240px] shrink-0 rounded-2xl overflow-hidden relative group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B4D24] bg-neutral-900"
+              className="hidden lg:block w-[21%] h-[240px] shrink-0 rounded-2xl overflow-hidden relative group cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--rs-primary)] bg-neutral-900"
               aria-label={`পরবর্তী রেসিপি: ${next.title}`}
             >
               <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -308,7 +308,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ recipes, onSelectRec
                 onClick={() => handleJump(idx)}
                 aria-label={`স্লাইড ${idx + 1}`}
                 className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  idx === safeIndex ? 'w-6 bg-[#1B4D24]' : 'w-1.5 bg-gray-300 hover:bg-gray-400'
+                  idx === safeIndex ? 'w-6 bg-[color:var(--rs-primary)]' : 'w-1.5 bg-gray-300 hover:bg-gray-400'
                 }`}
               />
             ))}

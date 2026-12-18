@@ -234,7 +234,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="রেসিপি খুঁজুন..."
-                className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-[#1B4D24] w-56"
+                className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-[color:var(--rs-primary)] w-56"
               />
             </div>
 
@@ -246,7 +246,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                   onClick={() => onFilterChange(f.id)}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     selectedFilter === f.id
-                      ? 'bg-[#1B4D24] text-white shadow-xs'
+                      ? 'bg-[color:var(--rs-primary)] text-white shadow-xs'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
@@ -284,7 +284,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
               onFilterChange('সব');
               onSearchChange('');
             }}
-            className="mt-4 px-4 py-2 rounded-xl bg-[#1B4D24] text-white text-sm font-semibold cursor-pointer"
+            className="mt-4 px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-semibold cursor-pointer"
           >
             সব রেসিপি দেখুন
           </button>
@@ -328,7 +328,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                       </span>
                     )
                   ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#1B4D24] text-white text-xs font-bold shadow">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)] text-white text-xs font-bold shadow">
                       বিনামূল্যে
                     </span>
                   )}
@@ -349,7 +349,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
 
                 {/* Bottom-Left Cuisine & Category Badges (no veg/non-veg badge) */}
                 <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B4D24]/95 text-white text-[11px] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)]/95 text-white text-[11px] font-semibold">
                     {recipe.category}
                   </span>
                 </div>
@@ -386,8 +386,8 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                   onClick={() => onSelectRecipe(recipe)}
                   className={`shrink-0 min-h-[40px] px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap transition-transform duration-150 active:scale-95 ${
                     isBlocked
-                      ? 'bg-[#B92B27] text-white'
-                      : 'bg-[#1B4D24] text-white'
+                      ? 'bg-[color:var(--rs-accent)] text-white'
+                      : 'bg-[color:var(--rs-primary)] text-white'
                   }`}
                 >
                   {isBlocked && <Lock className="w-3.5 h-3.5" />}
@@ -447,7 +447,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                       </span>
                     )
                   ) : (
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#1B4D24] text-white text-xs font-bold shadow-xs">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[color:var(--rs-primary)] text-white text-xs font-bold shadow-xs">
                       বিনামূল্যে
                     </span>
                   )}
@@ -463,7 +463,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                 <div>
                   <h3
                     onClick={() => onSelectRecipe(recipe)}
-                    className="text-lg font-bold text-[#1A1A1A] group-hover:text-[#B92B27] transition-colors cursor-pointer line-clamp-1"
+                    className="text-lg font-bold text-[#1A1A1A] group-hover:text-[color:var(--rs-accent)] transition-colors cursor-pointer line-clamp-1"
                   >
                     {recipe.title}
                   </h3>
@@ -486,8 +486,8 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
                     onClick={() => onSelectRecipe(recipe)}
                     className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isBlocked
-                        ? 'bg-[#B92B27] hover:bg-[#9C221F] text-white'
-                        : 'bg-[#1B4D24] hover:bg-[#143A1B] text-white'
+                        ? 'bg-[color:var(--rs-accent)] hover:bg-[#9C221F] text-white'
+                        : 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white'
                     }`}
                   >
                     {isBlocked && <Lock className="w-3.5 h-3.5" />}

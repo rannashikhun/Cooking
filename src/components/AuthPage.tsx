@@ -166,7 +166,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
   const inputCls =
-    'w-full h-11 sm:h-12 pl-11 pr-4 text-base text-[#1A1A1A] bg-[#F7F7F4] border border-transparent rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:bg-white focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
+    'w-full h-11 sm:h-12 pl-11 pr-4 text-base text-[#1A1A1A] bg-[#F7F7F4] border border-transparent rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:bg-white focus:border-[color:var(--rs-primary)] focus:ring-4 focus:ring-[color:var(--rs-primary)]/10 transition-all';
   const labelCls = 'block text-sm font-semibold text-gray-700 mb-1.5';
   const iconCls = 'w-[18px] h-[18px] text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none';
   const welcomeText = 'ইমেইল ঠিকানা, ফোন নম্বর অথবা Google দিয়ে সহজেই প্রবেশ করুন';
@@ -179,7 +179,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           <aside className="hidden md:flex flex-col justify-between bg-[#F3F7F2] p-9 relative overflow-hidden">
             <div>
               <BrandMark siteName={siteName} compact />
-              <h2 className="font-display-bn text-3xl font-bold leading-snug text-[#1B4D24] mt-8">
+              <h2 className="font-display-bn text-3xl font-bold leading-snug text-[color:var(--rs-primary)] mt-8">
                 {mode === 'login' ? 'আবার স্বাগতম!' : 'আমাদের সাথে যুক্ত হোন'}
               </h2>
               <p className="text-base text-gray-600 leading-relaxed mt-2">{welcomeText}</p>
@@ -187,7 +187,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <ul className="space-y-3 text-base text-gray-700 mt-8">
               {['পছন্দের রেসিপি সেভ করে রাখুন', 'রেসিপিতে মন্তব্য করুন', 'প্রিমিয়াম রেসিপি দেখুন'].map((t) => (
                 <li key={t} className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-white text-[#1B4D24] flex items-center justify-center shadow-sm">
+                  <span className="w-6 h-6 rounded-full bg-white text-[color:var(--rs-primary)] flex items-center justify-center shadow-sm">
                     <Check className="w-3.5 h-3.5" strokeWidth={3} />
                   </span>
                   {t}
@@ -197,7 +197,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'home' })}
-              className="mt-8 self-start inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-[#1B4D24] cursor-pointer transition-colors"
+              className="mt-8 self-start inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-[color:var(--rs-primary)] cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               হোমে ফিরে যান
@@ -212,7 +212,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'home' })}
-                className="md:hidden shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-gray-500 hover:text-[#1B4D24] cursor-pointer"
+                className="md:hidden shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-gray-500 hover:text-[color:var(--rs-primary)] cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 হোম
@@ -221,7 +221,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <p className="md:hidden -mt-2 mb-4 text-sm text-gray-500">{welcomeText}</p>
 
             {pendingPlan && (
-              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#F3F8F4] border border-[#1B4D24]/15 text-sm text-[#1B4D24] leading-relaxed">
+              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#F3F8F4] border border-[color:var(--rs-primary)]/15 text-sm text-[color:var(--rs-primary)] leading-relaxed">
                 <span className="font-bold">
                   {pendingPlan.name === 'Basic' ? 'বেসিক' : pendingPlan.name} প্ল্যান ({pendingPlan.priceLabel})
                 </span>{' '}
@@ -238,7 +238,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setError(null);
                 }}
                 className={`h-9 sm:h-10 text-sm font-bold rounded-lg transition-all cursor-pointer ${
-                  mode === 'login' ? 'bg-white text-[#1B4D24] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  mode === 'login' ? 'bg-white text-[color:var(--rs-primary)] shadow-sm' : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
                 লগইন
@@ -250,7 +250,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setError(null);
                 }}
                 className={`h-9 sm:h-10 text-sm font-bold rounded-lg transition-all cursor-pointer ${
-                  mode === 'signup' ? 'bg-white text-[#1B4D24] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  mode === 'signup' ? 'bg-white text-[color:var(--rs-primary)] shadow-sm' : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
                 নিবন্ধন (Sign Up)
@@ -364,7 +364,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 sm:h-12 !mt-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] active:scale-[0.99] text-white text-base font-bold transition-all cursor-pointer disabled:opacity-60"
+                className="w-full h-11 sm:h-12 !mt-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] active:scale-[0.99] text-white text-base font-bold transition-all cursor-pointer disabled:opacity-60"
               >
                 {loading
                   ? 'অপেক্ষা করুন...'

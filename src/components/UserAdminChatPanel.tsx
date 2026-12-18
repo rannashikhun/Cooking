@@ -110,7 +110,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
   const renderAdminAvatar = (sizeClass = 'w-11 h-11', iconClass = 'w-5 h-5') => (
     <div className="relative shrink-0">
       {resolvedAdminPhoto ? (
-        <div className={`${sizeClass} rounded-full overflow-hidden border border-[#1B4D24]/25 bg-white`}>
+        <div className={`${sizeClass} rounded-full overflow-hidden border border-[color:var(--rs-primary)]/25 bg-white`}>
           <img
             src={resolvedAdminPhoto}
             alt={resolvedAdminTitle}
@@ -120,7 +120,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
         </div>
       ) : (
         <div
-          className={`${sizeClass} rounded-full bg-[#1B4D24] text-white flex items-center justify-center`}
+          className={`${sizeClass} rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center`}
         >
           <ShieldCheck className={iconClass} />
         </div>
@@ -145,12 +145,12 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
     >
       {loading ? (
         <div className="py-10 flex items-center justify-center gap-2 text-xs text-gray-500">
-          <Loader2 className="w-4 h-4 animate-spin text-[#1B4D24]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[color:var(--rs-primary)]" />
           মেসেজ লোড হচ্ছে...
         </div>
       ) : messages.length === 0 ? (
         <div className="py-10 px-4 text-center space-y-2.5 max-w-sm mx-auto">
-          <div className="w-12 h-12 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center mx-auto">
             <MessageCircle className="w-6 h-6" />
           </div>
           <p className="text-sm font-bold text-[#1A1A1A]">
@@ -174,10 +174,10 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
                     src={resolvedAdminPhoto}
                     alt={m.senderName || 'এডমিন'}
                     referrerPolicy="no-referrer"
-                    className="w-7 h-7 rounded-full object-cover border border-[#1B4D24]/25 shrink-0"
+                    className="w-7 h-7 rounded-full object-cover border border-[color:var(--rs-primary)]/25 shrink-0"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-[#1B4D24] text-white flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5" />
                   </div>
                 ))}
@@ -185,11 +185,11 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
                 className={`max-w-[82%] sm:max-w-[74%] rounded-[20px] px-3.5 py-2.5 ${
                   isFromAdmin
                     ? 'bg-white border border-gray-200/80 text-[#1A1A1A] rounded-bl-sm'
-                    : 'bg-[#1B4D24] text-white rounded-br-sm'
+                    : 'bg-[color:var(--rs-primary)] text-white rounded-br-sm'
                 }`}
               >
                 {isFromAdmin && (
-                  <p className="text-[10.5px] font-bold text-[#1B4D24] mb-0.5">
+                  <p className="text-[10.5px] font-bold text-[color:var(--rs-primary)] mb-0.5">
                     {m.senderName || resolvedAdminTitle}
                   </p>
                 )}
@@ -224,12 +224,12 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
           onChange={(e) => setDraft(e.target.value)}
           maxLength={1000}
           placeholder="এডমিনকে আপনার মেসেজ লিখুন..."
-          className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-[#F3F4F6] border border-transparent rounded-full focus:outline-none focus:border-[#1B4D24]/35 focus:bg-white transition-colors"
+          className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-[#F3F4F6] border border-transparent rounded-full focus:outline-none focus:border-[color:var(--rs-primary)]/35 focus:bg-white transition-colors"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
-          className="px-4 py-2.5 rounded-full bg-[#1B4D24] hover:bg-[#143A1B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+          className="px-4 py-2.5 rounded-full bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
         >
           {sending ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -267,7 +267,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-[#1B4D24] font-medium truncate mt-0.5">
+                <p className="text-[11px] text-[color:var(--rs-primary)] font-medium truncate mt-0.5">
                   {lastMsg
                     ? `${lastMsg.senderRole === 'user' ? 'আপনি: ' : ''}${lastMsg.text}`
                     : 'যেকোনো প্রয়োজনে এডমিনকে মেসেজ করুন'}
@@ -277,7 +277,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
 
             <div className="px-3 py-3 text-xs text-gray-600 leading-relaxed space-y-1.5">
               <p className="font-semibold text-[#1A1A1A]">সরাসরি এডমিন আইডি</p>
-              <p className="inline-flex items-center gap-1.5 text-[11px] text-[#1B4D24] font-medium break-all">
+              <p className="inline-flex items-center gap-1.5 text-[11px] text-[color:var(--rs-primary)] font-medium break-all">
                 <Mail className="w-3.5 h-3.5 shrink-0" />
                 {officialAdminEmail}
               </p>
@@ -295,7 +295,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="text-sm font-bold text-[#1A1A1A] truncate">{resolvedAdminTitle}</p>
-                <span className="text-[11px] font-semibold text-[#1B4D24]">· এডমিন আইডি</span>
+                <span className="text-[11px] font-semibold text-[color:var(--rs-primary)]">· এডমিন আইডি</span>
               </div>
               <p className="text-[11px] text-gray-500 truncate">
                 {officialAdminEmail} · যেকোনো প্রয়োজনে এডমিনকে মেসেজ করুন
@@ -323,7 +323,7 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
       <div
         className={`${
           compact ? 'px-3.5 py-3' : 'px-4 py-3.5 sm:px-5 sm:py-4'
-        } bg-gradient-to-r from-[#EEF6EF] via-[#F7FBF8] to-[#FFFDF5] border-b border-[#1B4D24]/15`}
+        } bg-gradient-to-r from-[#EEF6EF] via-[#F7FBF8] to-[#FFFDF5] border-b border-[color:var(--rs-primary)]/15`}
       >
         <div className="flex items-start gap-3">
           {renderAdminAvatar('w-11 h-11', 'w-5 h-5')}
@@ -332,9 +332,9 @@ export const UserAdminChatPanel: React.FC<UserAdminChatPanelProps> = ({
               <p className="text-xs sm:text-sm font-bold text-[#1A1A1A] truncate">
                 {resolvedAdminTitle}
               </p>
-              <span className="text-[11px] font-semibold text-[#1B4D24]">· এডমিন আইডি</span>
+              <span className="text-[11px] font-semibold text-[color:var(--rs-primary)]">· এডমিন আইডি</span>
             </div>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#1B4D24] font-semibold break-all">
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[color:var(--rs-primary)] font-semibold break-all">
               <Mail className="w-3 h-3 shrink-0" />
               {officialAdminEmail}
             </p>

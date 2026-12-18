@@ -1,0 +1,21 @@
+@import "../../src/index.css";
+
+/* Tailwind must see the site's components too, since the app reuses them. */
+@source "../../src";
+@source ".";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: #f5f6f3;
+  overflow: hidden;
+}
+
+.rs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cfd5cc transparent;
+}

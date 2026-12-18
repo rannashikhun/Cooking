@@ -267,7 +267,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
       <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
               <HardDrive className="w-5 h-5" />
             </div>
             <div>
@@ -285,10 +285,10 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
 
         {/* Live Content Counts */}
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-[#FAFAF8] border border-gray-200/80 p-3.5">
+          <div className="rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200/80 p-3.5">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>মোট রেসিপি</span>
-              <UtensilsCrossed className="w-4 h-4 text-[#1B4D24]" />
+              <UtensilsCrossed className="w-4 h-4 text-[color:var(--rs-primary)]" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-[#1A1A1A] tabular-nums">
               {toBengaliDigits(recipes.length)} টি
@@ -296,10 +296,10 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             <p className="text-[11px] text-gray-500 mt-0.5">লেখা + কভার ও ধাপের ছবি</p>
           </div>
 
-          <div className="rounded-xl bg-[#FAFAF8] border border-gray-200/80 p-3.5">
+          <div className="rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200/80 p-3.5">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>মোট ব্লগ</span>
-              <BookOpen className="w-4 h-4 text-[#B92B27]" />
+              <BookOpen className="w-4 h-4 text-[color:var(--rs-accent)]" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-[#1A1A1A] tabular-nums">
               {toBengaliDigits(blogPosts.length)} টি
@@ -307,7 +307,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             <p className="text-[11px] text-gray-500 mt-0.5">লেখা + ব্লগ ছবি</p>
           </div>
 
-          <div className="rounded-xl bg-[#FAFAF8] border border-gray-200/80 p-3.5">
+          <div className="rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200/80 p-3.5">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>রান্নার টিপস</span>
               <ShieldCheck className="w-4 h-4 text-[#C69214]" />
@@ -318,10 +318,10 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             <p className="text-[11px] text-gray-500 mt-0.5">সম্পূর্ণ টিপস ও কৌশল</p>
           </div>
 
-          <div className="rounded-xl bg-[#FAFAF8] border border-gray-200/80 p-3.5">
+          <div className="rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200/80 p-3.5">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>ক্যাটাগরি</span>
-              <LayoutGrid className="w-4 h-4 text-[#1B4D24]" />
+              <LayoutGrid className="w-4 h-4 text-[color:var(--rs-primary)]" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-[#1A1A1A] tabular-nums">
               {toBengaliDigits(categories.length)} টি
@@ -337,7 +337,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
         <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#1B4D24] text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[color:var(--rs-primary)] text-white flex items-center justify-center shrink-0">
                 <Download className="w-4 h-4" />
               </div>
               <div>
@@ -353,13 +353,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             <div className="space-y-2.5 pt-1">
               <p className="text-xs font-bold text-gray-700">কোন কোন কনটেন্ট ব্যাকআপ নেবেন:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[#FAFAF8] hover:border-[#1B4D24]/40 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] hover:border-[color:var(--rs-primary)]/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={expRecipes}
                     onChange={(e) => setExpRecipes(e.target.checked)}
                     disabled={exporting}
-                    className="w-4 h-4 accent-[#1B4D24] shrink-0"
+                    className="w-4 h-4 accent-[color:var(--rs-primary)] shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#1A1A1A]">
@@ -369,13 +369,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[#FAFAF8] hover:border-[#1B4D24]/40 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] hover:border-[color:var(--rs-primary)]/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={expBlogs}
                     onChange={(e) => setExpBlogs(e.target.checked)}
                     disabled={exporting}
-                    className="w-4 h-4 accent-[#1B4D24] shrink-0"
+                    className="w-4 h-4 accent-[color:var(--rs-primary)] shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#1A1A1A]">
@@ -385,13 +385,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[#FAFAF8] hover:border-[#1B4D24]/40 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] hover:border-[color:var(--rs-primary)]/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={expTips}
                     onChange={(e) => setExpTips(e.target.checked)}
                     disabled={exporting}
-                    className="w-4 h-4 accent-[#1B4D24] shrink-0"
+                    className="w-4 h-4 accent-[color:var(--rs-primary)] shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#1A1A1A]">
@@ -401,13 +401,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[#FAFAF8] hover:border-[#1B4D24]/40 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] hover:border-[color:var(--rs-primary)]/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={expCategories}
                     onChange={(e) => setExpCategories(e.target.checked)}
                     disabled={exporting}
-                    className="w-4 h-4 accent-[#1B4D24] shrink-0"
+                    className="w-4 h-4 accent-[color:var(--rs-primary)] shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#1A1A1A]">
@@ -420,16 +420,16 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             </div>
 
             {/* Embed Images Option */}
-            <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#EEF6EF] border border-[#1B4D24]/20 cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#EEF6EF] border border-[color:var(--rs-primary)]/20 cursor-pointer">
               <input
                 type="checkbox"
                 checked={expEmbedImages}
                 onChange={(e) => setExpEmbedImages(e.target.checked)}
                 disabled={exporting}
-                className="w-4 h-4 mt-0.5 accent-[#1B4D24] shrink-0"
+                className="w-4 h-4 mt-0.5 accent-[color:var(--rs-primary)] shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#1B4D24] inline-flex items-center gap-1.5">
+                <p className="text-xs font-bold text-[color:var(--rs-primary)] inline-flex items-center gap-1.5">
                   <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                   <span>সকল ছবি ব্যাকআপ ফাইলের ভেতর সংযুক্ত (Embed) রাখুন</span>
                 </p>
@@ -441,13 +441,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
 
             {exportProgress && (
               <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1B4D24]">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[color:var(--rs-primary)]">
                   <span className="truncate">{exportProgress.stage}</span>
                   <span className="tabular-nums shrink-0">{toBengaliDigits(exportPercent)}%</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
                   <div
-                    className="h-full bg-[#1B4D24] rounded-full transition-all duration-200"
+                    className="h-full bg-[color:var(--rs-primary)] rounded-full transition-all duration-200"
                     style={{ width: `${exportPercent}%` }}
                   />
                 </div>
@@ -462,7 +462,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
 
             {lastExportInfo && !exporting && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#1B4D24]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--rs-primary)]">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে!</span>
                 </div>
@@ -484,7 +484,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             type="button"
             disabled={exporting || nothingSelectedForExport}
             onClick={handleExportBackup}
-            className="w-full py-3 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] disabled:opacity-55 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-3 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] disabled:opacity-55 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             {exporting ? (
               <>
@@ -504,7 +504,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
         <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#B92B27] text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[color:var(--rs-accent)] text-white flex items-center justify-center shrink-0">
                 <Upload className="w-4 h-4" />
               </div>
               <div>
@@ -533,13 +533,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                 className={`flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed text-center transition-colors ${
                   restoring || parsingFile
                     ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
-                    : 'border-[#1B4D24]/35 bg-[#F8FBF8] hover:bg-[#EEF6EF] hover:border-[#1B4D24]/60 cursor-pointer'
+                    : 'border-[color:var(--rs-primary)]/35 bg-[#F8FBF8] hover:bg-[#EEF6EF] hover:border-[color:var(--rs-primary)]/60 cursor-pointer'
                 }`}
               >
                 {parsingFile ? (
-                  <Loader2 className="w-7 h-7 text-[#1B4D24] animate-spin" />
+                  <Loader2 className="w-7 h-7 text-[color:var(--rs-primary)] animate-spin" />
                 ) : (
-                  <FileJson className="w-7 h-7 text-[#1B4D24]" />
+                  <FileJson className="w-7 h-7 text-[color:var(--rs-primary)]" />
                 )}
                 <div>
                   <p className="text-xs sm:text-sm font-bold text-[#1A1A1A]">
@@ -565,7 +565,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             {/* Parsed Backup Preview & Restore Controls */}
             {preview && (
               <div className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-[#FAFAF8] border border-gray-200 space-y-2">
+                <div className="p-3.5 rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#1A1A1A] break-all">
@@ -588,10 +588,10 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-semibold">
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[#1B4D24]">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[color:var(--rs-primary)]">
                       রেসিপি: {toBengaliDigits(preview.backup.recipes.length)} টি
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[#B92B27]">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[color:var(--rs-accent)]">
                       ব্লগ: {toBengaliDigits(preview.backup.blogPosts.length)} টি
                     </span>
                     <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[#9A6E04]">
@@ -616,7 +616,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={impRecipes && preview.backup.recipes.length > 0}
                         disabled={restoring || preview.backup.recipes.length === 0}
                         onChange={(e) => setImpRecipes(e.target.checked)}
-                        className="w-4 h-4 accent-[#1B4D24]"
+                        className="w-4 h-4 accent-[color:var(--rs-primary)]"
                       />
                       <span>রেসিপি ({toBengaliDigits(preview.backup.recipes.length)})</span>
                     </label>
@@ -626,7 +626,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={impBlogs && preview.backup.blogPosts.length > 0}
                         disabled={restoring || preview.backup.blogPosts.length === 0}
                         onChange={(e) => setImpBlogs(e.target.checked)}
-                        className="w-4 h-4 accent-[#1B4D24]"
+                        className="w-4 h-4 accent-[color:var(--rs-primary)]"
                       />
                       <span>ব্লগ ({toBengaliDigits(preview.backup.blogPosts.length)})</span>
                     </label>
@@ -636,7 +636,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={impTips && preview.backup.tips.length > 0}
                         disabled={restoring || preview.backup.tips.length === 0}
                         onChange={(e) => setImpTips(e.target.checked)}
-                        className="w-4 h-4 accent-[#1B4D24]"
+                        className="w-4 h-4 accent-[color:var(--rs-primary)]"
                       />
                       <span>টিপস ({toBengaliDigits(preview.backup.tips.length)})</span>
                     </label>
@@ -646,7 +646,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={impCategories && preview.backup.categories.length > 0}
                         disabled={restoring || preview.backup.categories.length === 0}
                         onChange={(e) => setImpCategories(e.target.checked)}
-                        className="w-4 h-4 accent-[#1B4D24]"
+                        className="w-4 h-4 accent-[color:var(--rs-primary)]"
                       />
                       <span>ক্যাটাগরি ({toBengaliDigits(preview.backup.categories.length)})</span>
                     </label>
@@ -660,7 +660,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                     <label
                       className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                         restoreMode === 'merge'
-                          ? 'border-[#1B4D24] bg-[#F4F8F4]'
+                          ? 'border-[color:var(--rs-primary)] bg-[#F4F8F4]'
                           : 'border-gray-200 bg-white hover:bg-gray-50'
                       }`}
                     >
@@ -674,7 +674,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                           setRestoreMode('merge');
                           setConfirmReplace(false);
                         }}
-                        className="mt-0.5 accent-[#1B4D24]"
+                        className="mt-0.5 accent-[color:var(--rs-primary)]"
                       />
                       <div>
                         <p className="text-xs font-bold text-[#1A1A1A]">
@@ -689,7 +689,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                     <label
                       className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                         restoreMode === 'add-missing'
-                          ? 'border-[#1B4D24] bg-[#F4F8F4]'
+                          ? 'border-[color:var(--rs-primary)] bg-[#F4F8F4]'
                           : 'border-gray-200 bg-white hover:bg-gray-50'
                       }`}
                     >
@@ -703,7 +703,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                           setRestoreMode('add-missing');
                           setConfirmReplace(false);
                         }}
-                        className="mt-0.5 accent-[#1B4D24]"
+                        className="mt-0.5 accent-[color:var(--rs-primary)]"
                       />
                       <div>
                         <p className="text-xs font-bold text-[#1A1A1A]">
@@ -718,7 +718,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                     <label
                       className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                         restoreMode === 'replace'
-                          ? 'border-[#B92B27] bg-red-50/70'
+                          ? 'border-[color:var(--rs-accent)] bg-red-50/70'
                           : 'border-gray-200 bg-white hover:bg-gray-50'
                       }`}
                     >
@@ -729,10 +729,10 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={restoreMode === 'replace'}
                         disabled={restoring}
                         onChange={() => setRestoreMode('replace')}
-                        className="mt-0.5 accent-[#B92B27]"
+                        className="mt-0.5 accent-[color:var(--rs-accent)]"
                       />
                       <div>
-                        <p className="text-xs font-bold text-[#B92B27]">
+                        <p className="text-xs font-bold text-[color:var(--rs-accent)]">
                           সম্পূর্ণ রিপ্লেস করুন (সতর্কতা)
                         </p>
                         <p className="text-[11px] text-gray-600">
@@ -749,7 +749,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
                         checked={confirmReplace}
                         disabled={restoring}
                         onChange={(e) => setConfirmReplace(e.target.checked)}
-                        className="w-4 h-4 mt-0.5 accent-[#B92B27] shrink-0"
+                        className="w-4 h-4 mt-0.5 accent-[color:var(--rs-accent)] shrink-0"
                       />
                       <span className="leading-relaxed">
                         <AlertTriangle className="w-3.5 h-3.5 inline mr-1 text-amber-700" />
@@ -763,13 +763,13 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
 
             {restoreProgress && (
               <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1B4D24]">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[color:var(--rs-primary)]">
                   <span className="truncate">{restoreProgress.stage}</span>
                   <span className="tabular-nums shrink-0">{toBengaliDigits(restorePercent)}%</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
                   <div
-                    className="h-full bg-[#1B4D24] rounded-full transition-all duration-200"
+                    className="h-full bg-[color:var(--rs-primary)] rounded-full transition-all duration-200"
                     style={{ width: `${restorePercent}%` }}
                   />
                 </div>
@@ -778,7 +778,7 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
 
             {restoreResult && !restoring && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#1B4D24]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--rs-primary)]">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>ব্যাকআপ রিস্টোর সম্পন্ন হয়েছে!</span>
                 </div>
@@ -841,8 +841,8 @@ export const AdminBackupTab: React.FC<AdminBackupTabProps> = ({
             onClick={handleRestoreBackup}
             className={`w-full py-3 px-4 rounded-xl text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50 ${
               restoreMode === 'replace'
-                ? 'bg-[#B92B27] hover:bg-[#9C221F]'
-                : 'bg-[#1B4D24] hover:bg-[#143A1B]'
+                ? 'bg-[color:var(--rs-accent)] hover:bg-[#9C221F]'
+                : 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)]'
             }`}
           >
             {restoring ? (

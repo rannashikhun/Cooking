@@ -292,7 +292,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
       <div
         className={`${
           compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
-        } bg-gradient-to-r from-[#EEF6EF] via-[#F7FBF8] to-[#FFFDF5] border-b border-[#1B4D24]/15 flex items-center justify-between gap-2.5`}
+        } bg-gradient-to-r from-[#EEF6EF] via-[#F7FBF8] to-[#FFFDF5] border-b border-[color:var(--rs-primary)]/15 flex items-center justify-between gap-2.5`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative shrink-0">
@@ -301,10 +301,10 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                 src={adminUser.photoURL}
                 alt={adminUser.displayName}
                 referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-full object-cover border-2 border-[#1B4D24]/30 bg-white shadow-2xs"
+                className="w-9 h-9 rounded-full object-cover border-2 border-[color:var(--rs-primary)]/30 bg-white shadow-2xs"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-[#1B4D24] text-white flex items-center justify-center shadow-2xs">
+              <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center shadow-2xs">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             )}
@@ -315,7 +315,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
               <p className="text-xs sm:text-sm font-bold text-[#1A1A1A] truncate">
                 {siteName} মেসেঞ্জার
               </p>
-              <span className="px-1.5 py-0.5 rounded bg-[#1B4D24] text-white text-[9px] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-[color:var(--rs-primary)] text-white text-[9px] font-bold">
                 এডমিন
               </span>
             </div>
@@ -336,7 +336,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="মেসেঞ্জারে সদস্য খুঁজুন..."
-            className="w-full pl-9 pr-3.5 py-2 text-xs bg-[#F3F4F6] border border-transparent focus:border-[#1B4D24]/30 focus:bg-white rounded-full focus:outline-none transition-colors"
+            className="w-full pl-9 pr-3.5 py-2 text-xs bg-[#F3F4F6] border border-transparent focus:border-[color:var(--rs-primary)]/30 focus:bg-white rounded-full focus:outline-none transition-colors"
           />
         </div>
       </div>
@@ -349,12 +349,12 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
       >
         {loadingThreads ? (
           <div className="py-10 flex items-center justify-center gap-2 text-xs text-gray-500">
-            <Loader2 className="w-4 h-4 animate-spin text-[#1B4D24]" />
+            <Loader2 className="w-4 h-4 animate-spin text-[color:var(--rs-primary)]" />
             কথোপকথন লোড হচ্ছে...
           </div>
         ) : filteredThreads.length === 0 && newChatSuggestions.length === 0 ? (
           <div className="py-10 px-4 text-center space-y-2">
-            <div className="w-10 h-10 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center mx-auto">
+            <div className="w-10 h-10 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center mx-auto">
               <MessageCircle className="w-5 h-5" />
             </div>
             <p className="text-xs sm:text-sm font-bold text-[#1A1A1A]">
@@ -398,7 +398,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                         className="w-11 h-11 rounded-full object-cover border border-gray-200 bg-white"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] border border-[#1B4D24]/20 flex items-center justify-center font-bold text-sm">
+                      <div className="w-11 h-11 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/20 flex items-center justify-center font-bold text-sm">
                         {name.trim().charAt(0)}
                       </div>
                     )}
@@ -427,14 +427,14 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                     <div className="flex items-center justify-between gap-2 mt-0.5">
                       <p
                         className={`text-[11px] truncate ${
-                          unread > 0 ? 'font-bold text-[#1B4D24]' : 'text-gray-500'
+                          unread > 0 ? 'font-bold text-[color:var(--rs-primary)]' : 'text-gray-500'
                         }`}
                       >
                         {t.lastSenderRole === 'admin' ? 'আপনি: ' : ''}
                         {t.lastMessage}
                       </p>
                       {unread > 0 && (
-                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#B92B27] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 tabular-nums font-numeral-bn">
+                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[color:var(--rs-accent)] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 tabular-nums font-numeral-bn">
                           {unread > 9 ? '৯+' : toBengaliDigits(unread)}
                         </span>
                       )}
@@ -445,9 +445,9 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
             })}
 
             {newChatSuggestions.length > 0 && (
-              <div className="bg-[#FAFAF8]">
+              <div className="bg-[color:var(--rs-soft-bg)]">
                 <p className="px-3.5 py-2 text-[10px] font-bold uppercase tracking-wide text-gray-500 flex items-center gap-1.5">
-                  <UserPlus className="w-3 h-3 text-[#1B4D24]" />
+                  <UserPlus className="w-3 h-3 text-[color:var(--rs-primary)]" />
                   নতুন কথোপকথন শুরু করুন
                 </p>
                 {newChatSuggestions.map((u) => {
@@ -468,7 +468,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                             className="w-9 h-9 rounded-full object-cover border border-gray-200"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center font-bold text-xs">
+                          <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center font-bold text-xs">
                             {(u.displayName || 'স').trim().charAt(0)}
                           </div>
                         )}
@@ -499,8 +499,8 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
   const renderActiveChat = () => {
     if (!activeTargetUser) {
       return (
-        <div className="h-full min-h-[360px] flex flex-col items-center justify-center p-6 text-center bg-[#FAFAF8] space-y-2.5">
-          <div className="w-12 h-12 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center">
+        <div className="h-full min-h-[360px] flex flex-col items-center justify-center p-6 text-center bg-[color:var(--rs-soft-bg)] space-y-2.5">
+          <div className="w-12 h-12 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center">
             <MessageCircle className="w-6 h-6" />
           </div>
           <p className="text-sm font-bold text-[#1A1A1A]">যেকোনো একটি কথোপকথন বেছে নিন</p>
@@ -535,7 +535,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                 className="w-9 h-9 rounded-full object-cover border border-gray-200 bg-white"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] border border-[#1B4D24]/20 flex items-center justify-center font-bold text-xs">
+              <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/20 flex items-center justify-center font-bold text-xs">
                 {(activeTargetUser.displayName || 'স').trim().charAt(0)}
               </div>
             )}
@@ -580,7 +580,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
         >
           {loadingMessages ? (
             <div className="py-10 flex items-center justify-center gap-2 text-xs text-gray-500">
-              <Loader2 className="w-4 h-4 animate-spin text-[#1B4D24]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[color:var(--rs-primary)]" />
               মেসেজ লোড হচ্ছে...
             </div>
           ) : messages.length === 0 ? (
@@ -610,7 +610,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                           className="w-6 h-6 rounded-full object-cover border border-gray-200"
                         />
                       ) : (
-                        <div className="w-6 h-6 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center text-[10px] font-bold">
+                        <div className="w-6 h-6 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center text-[10px] font-bold">
                           {(activeTargetUser.displayName || 'স').trim().charAt(0)}
                         </div>
                       )}
@@ -620,7 +620,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                   <div
                     className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-2xs ${
                       isFromAdmin
-                        ? 'bg-[#1B4D24] text-white rounded-br-sm'
+                        ? 'bg-[color:var(--rs-primary)] text-white rounded-br-sm'
                         : 'bg-white border border-gray-200 text-[#1A1A1A] rounded-bl-sm'
                     }`}
                   >
@@ -641,7 +641,7 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
                       src={adminUser.photoURL}
                       alt={adminUser.displayName}
                       referrerPolicy="no-referrer"
-                      className="w-6 h-6 rounded-full object-cover border border-[#1B4D24]/30 shrink-0"
+                      className="w-6 h-6 rounded-full object-cover border border-[color:var(--rs-primary)]/30 shrink-0"
                     />
                   )}
                 </div>
@@ -663,12 +663,12 @@ export const AdminMessengerPanel: React.FC<AdminMessengerPanelProps> = ({
               onChange={(e) => setDraft(e.target.value)}
               maxLength={1000}
               placeholder={`${activeTargetUser.displayName}-কে মেসেজ লিখুন...`}
-              className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-[#F3F4F6] border border-transparent rounded-full focus:outline-none focus:border-[#1B4D24]/35 focus:bg-white transition-colors"
+              className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-[#F3F4F6] border border-transparent rounded-full focus:outline-none focus:border-[color:var(--rs-primary)]/35 focus:bg-white transition-colors"
             />
             <button
               type="submit"
               disabled={sending || !draft.trim()}
-              className="px-4 py-2.5 rounded-full bg-[#1B4D24] hover:bg-[#143A1B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-full bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
             >
               {sending ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

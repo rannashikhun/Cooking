@@ -42,6 +42,11 @@ export function getAppBasePrefix(): string {
   return '';
 }
 
+/** Origin of the public site (the desktop app points this at the live site). */
+export function getSiteOrigin(): string {
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
 export function stripAppBase(pathname: string): string {
   const base = getAppBasePrefix();
   if (base && (pathname === base || pathname.startsWith(`${base}/`))) {

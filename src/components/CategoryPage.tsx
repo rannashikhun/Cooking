@@ -86,7 +86,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'home' })}
-              className="hover:text-[#1B4D24] cursor-pointer"
+              className="hover:text-[color:var(--rs-primary)] cursor-pointer"
             >
               হোম
             </button>
@@ -94,12 +94,12 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'recipes' })}
-              className="hover:text-[#1B4D24] cursor-pointer"
+              className="hover:text-[color:var(--rs-primary)] cursor-pointer"
             >
               সব রেসিপি
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-            <span className="text-[#B92B27] font-bold">{categoryName}</span>
+            <span className="text-[color:var(--rs-accent)] font-bold">{categoryName}</span>
           </nav>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -117,7 +117,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
                   <h1 className="font-display-bn text-2xl sm:text-3xl font-bold text-[#1A1A1A]">
                     {categoryName}
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] text-xs font-bold tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] text-xs font-bold tabular-nums">
                     <BookOpen className="w-3.5 h-3.5" />
                     {toBengaliDigits(categoryRecipeCount)}টি রেসিপি
                   </span>
@@ -131,7 +131,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'recipes' })}
-              className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 bg-white hover:border-[#1B4D24] hover:text-[#1B4D24] text-xs font-bold text-[#1A1A1A] transition-colors cursor-pointer shrink-0"
+              className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 bg-white hover:border-[color:var(--rs-primary)] hover:text-[color:var(--rs-primary)] text-xs font-bold text-[#1A1A1A] transition-colors cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               সব রেসিপি দেখুন

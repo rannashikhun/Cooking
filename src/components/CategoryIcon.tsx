@@ -390,7 +390,7 @@ export const CategoryStrip: React.FC<CategoryStripProps> = ({
           type="button"
           onClick={() => handleScrollBy('left')}
           aria-label="পূর্ববর্তী ক্যাটাগরি"
-          className="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/95 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-[#1A1A1A] hover:text-[#B92B27] transition-all cursor-pointer active:scale-95"
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/95 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-[#1A1A1A] hover:text-[color:var(--rs-accent)] transition-all cursor-pointer active:scale-95"
         >
           <ChevronLeft className="w-4 h-4 md:w-5 md:h-5" />
         </button>
@@ -408,7 +408,7 @@ export const CategoryStrip: React.FC<CategoryStripProps> = ({
             onClick={() => onSelectCategory('সব')}
             className={`group rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${tileSizingClass} ${
               selectedCategory === 'সব'
-                ? 'bg-[#F8EAE6] ring-1.5 ring-[#B92B27]/60'
+                ? 'bg-[#F8EAE6] ring-1.5 ring-[color:var(--rs-accent)]/60'
                 : 'bg-[#FDF5F3] hover:bg-[#F9EAE6]'
             }`}
           >
@@ -434,7 +434,7 @@ export const CategoryStrip: React.FC<CategoryStripProps> = ({
               onClick={() => onSelectCategory(cat.name)}
               className={`group rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${tileSizingClass} ${
                 isSelected
-                  ? 'bg-[#F8EAE6] ring-1.5 ring-[#B92B27]/60'
+                  ? 'bg-[#F8EAE6] ring-1.5 ring-[color:var(--rs-accent)]/60'
                   : 'bg-[#FDF5F3] hover:bg-[#F9EAE6]'
               }`}
             >
@@ -464,7 +464,7 @@ export const CategoryStrip: React.FC<CategoryStripProps> = ({
           type="button"
           onClick={() => handleScrollBy('right')}
           aria-label="পরবর্তী ক্যাটাগরি"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/95 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-[#1A1A1A] hover:text-[#B92B27] transition-all cursor-pointer active:scale-95"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/95 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-[#1A1A1A] hover:text-[color:var(--rs-accent)] transition-all cursor-pointer active:scale-95"
         >
           <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
         </button>

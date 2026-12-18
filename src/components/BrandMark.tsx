@@ -1,5 +1,6 @@
 import React from 'react';
 import { resolvePublicAsset } from '../utils/appBase';
+import { useSiteTheme } from '../utils/siteTheme';
 
 interface BrandMarkProps {
   siteName?: string;
@@ -7,6 +8,7 @@ interface BrandMarkProps {
 }
 
 export const BrandMark: React.FC<BrandMarkProps> = ({ siteName = 'রান্না শিখুন', compact = false }) => {
+  const { logoUrl } = useSiteTheme();
   const words = siteName.trim().split(/\s+/);
   const firstLine = words[0] || 'রান্না';
   const secondLine = words.slice(1).join(' ') || '';
@@ -14,7 +16,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ siteName = 'রান্�
   return (
     <div className="inline-flex items-center gap-2.5 shrink-0 select-none">
       <img
-        src={resolvePublicAsset('assets/logo-icon.png')}
+        src={logoUrl || resolvePublicAsset('assets/logo-icon.png')}
         alt={siteName}
         className={compact ? 'h-8 w-auto object-contain shrink-0' : 'h-11 w-auto object-contain shrink-0'}
       />
@@ -31,7 +33,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ siteName = 'রান্�
           <span
             className={`font-display-bn ${
               compact ? 'text-[17px]' : 'text-[22px]'
-            } font-bold tracking-tight text-[#1B4D24] whitespace-nowrap`}
+            } font-bold tracking-tight text-[color:var(--rs-primary)] whitespace-nowrap`}
           >
             {secondLine}
           </span>

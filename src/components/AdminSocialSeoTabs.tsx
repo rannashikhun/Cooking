@@ -14,7 +14,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { resolvePublicAsset, withAppBase } from '../utils/appBase';
+import { getSiteOrigin, resolvePublicAsset, withAppBase } from '../utils/appBase';
 import {
   buildRobotsTxt,
   buildSitemapXml,
@@ -96,7 +96,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
     } catch {
       // ignore
     }
-    return typeof window !== 'undefined' ? window.location.host : 'rannashikhun.com';
+    return getSiteOrigin().replace(/^https?:\/\//, '') || 'rannashikhun.com';
   }, [effectiveBase]);
 
   const previewData = useMemo(() => {
@@ -111,7 +111,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
           image: rec.imageUrl || resolvePublicAsset('assets/og-cover.jpg'),
           url: effectiveBase
             ? `${effectiveBase}/recipe/${encodeURIComponent(rec.id)}`
-            : `${typeof window !== 'undefined' ? window.location.origin : ''}${withAppBase(`/recipe/${encodeURIComponent(rec.id)}`)}`,
+            : `${getSiteOrigin()}${withAppBase(`/recipe/${encodeURIComponent(rec.id)}`)}`,
         };
       }
     }
@@ -126,7 +126,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
           image: post.imageUrl || resolvePublicAsset('assets/og-cover.jpg'),
           url: effectiveBase
             ? `${effectiveBase}/blog/${encodeURIComponent(post.id)}`
-            : `${typeof window !== 'undefined' ? window.location.origin : ''}${withAppBase(`/blog/${encodeURIComponent(post.id)}`)}`,
+            : `${getSiteOrigin()}${withAppBase(`/blog/${encodeURIComponent(post.id)}`)}`,
         };
       }
     }
@@ -137,7 +137,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
       image: socialShareImageUrl || resolvePublicAsset('assets/og-cover.jpg'),
       url: effectiveBase
         ? `${effectiveBase}/`
-        : `${typeof window !== 'undefined' ? window.location.origin : ''}${withAppBase('/')}`,
+        : `${getSiteOrigin()}${withAppBase('/')}`,
     };
   }, [
     previewTarget,
@@ -166,7 +166,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
       {/* Header Banner */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
             <Share2 className="w-5 h-5" />
           </div>
           <div>
@@ -181,7 +181,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 disabled:opacity-60"
+          className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 disabled:opacity-60"
         >
           {saving ? 'সংরক্ষণ হচ্ছে...' : 'শেয়ার সেটিংস সংরক্ষণ করুন'}
         </button>
@@ -200,7 +200,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                     showRecipeShareButton
-                      ? 'bg-[#1B4D24] text-white'
+                      ? 'bg-[color:var(--rs-primary)] text-white'
                       : 'bg-gray-200 text-gray-700'
                   }`}
                 >
@@ -220,7 +220,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
               onClick={onToggleRecipeShareButton}
               className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition-colors disabled:opacity-60 ${
                 showRecipeShareButton
-                  ? 'bg-[#1B4D24] hover:bg-[#143A1B] text-white'
+                  ? 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white'
                   : 'bg-gray-700 hover:bg-gray-800 text-white'
               }`}
             >
@@ -249,7 +249,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
           <div className="space-y-3 pb-5 border-b border-gray-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ImagePlus className="w-4 h-4 text-[#1B4D24]" />
+                <ImagePlus className="w-4 h-4 text-[color:var(--rs-primary)]" />
                 <label className="text-sm font-bold text-[#1A1A1A]">
                   সাইটের মূল শেয়ার ইমেজ (১২০০×৬৩০ পিক্সেল প্রস্তাবিত)
                 </label>
@@ -258,7 +258,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeSocialShareImageUrl('')}
-                  className="text-xs font-semibold text-[#B92B27] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                 >
                   ডিফল্ট ছবিতে ফিরুন
                 </button>
@@ -266,7 +266,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer">
+              <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer">
                 <Upload className="w-4 h-4" />
                 <span>
                   {uploading ? 'ইমেজ প্রস্তুত হচ্ছে...' : 'ডিভাইস থেকে ইমেজ আপলোড করুন'}
@@ -324,7 +324,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
                   onChangeSocialShareDescription(seoDescription || DEFAULT_SEO_DESCRIPTION);
                   onNotify('SEO শিরোনাম ও বিবরণ থেকে কপি করা হয়েছে।');
                 }}
-                className="text-xs font-semibold text-[#1B4D24] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
               >
                 SEO লেখা থেকে কপি করুন
               </button>
@@ -392,7 +392,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+              className="px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'সংরক্ষণ হচ্ছে...' : 'শেয়ার সেটিংস সংরক্ষণ করুন'}
             </button>
@@ -441,7 +441,7 @@ export const AdminSocialShareTab: React.FC<AdminSocialShareTabProps> = ({
             {/* Simulated Facebook / Messenger / WhatsApp Large Link Card */}
             <div className="rounded-xl border border-gray-200 overflow-hidden bg-white shadow-xs">
               <div className="px-3 py-1.5 bg-[#F8FAF8] border-b border-gray-100 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#1B4D24]">
+                <span className="text-[11px] font-bold text-[color:var(--rs-primary)]">
                   {previewData.badge}
                 </span>
               </div>
@@ -729,7 +729,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
       {/* Header Banner */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
             <Globe className="w-5 h-5" />
           </div>
           <div>
@@ -744,7 +744,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 disabled:opacity-60"
+          className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 disabled:opacity-60"
         >
           {saving ? 'সংরক্ষণ হচ্ছে...' : 'SEO সেটিংস সংরক্ষণ করুন'}
         </button>
@@ -756,19 +756,19 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
         <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-[#1B4D24]" />
+              <Search className="w-4 h-4 text-[color:var(--rs-primary)]" />
               <h3 className="text-sm font-bold text-[#1A1A1A]">
                 Google সার্চ রেজাল্ট প্রিভিউ (SERP Snippet)
               </h3>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EF] text-[#1B4D24] text-[11px] font-bold">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EF] text-[color:var(--rs-primary)] text-[11px] font-bold">
               লাইভ প্রিভিউ
             </span>
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-[#FAFAFA] p-4 sm:p-5 space-y-1.5">
             <div className="flex items-center gap-2 text-xs text-[#202124]">
-              <span className="w-6 h-6 rounded-full bg-[#1B4D24] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+              <span className="w-6 h-6 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
                 র
               </span>
               <div className="min-w-0">
@@ -797,16 +797,16 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
         <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#1B4D24]" />
+              <Sparkles className="w-4 h-4 text-[color:var(--rs-primary)]" />
               <h3 className="text-sm font-bold text-[#1A1A1A]">SEO স্বাস্থ্য ও প্রস্তুতি স্কোর</h3>
             </div>
             <span
               className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums ${
                 seoScore >= 85
-                  ? 'bg-[#EEF5EF] text-[#1B4D24]'
+                  ? 'bg-[#EEF5EF] text-[color:var(--rs-primary)]'
                   : seoScore >= 60
                     ? 'bg-[#FFFBEB] text-[#B45309]'
-                    : 'bg-red-50 text-[#B92B27]'
+                    : 'bg-red-50 text-[color:var(--rs-accent)]'
               }`}
             >
               {seoScore}% প্রস্তুত
@@ -815,7 +815,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
 
           <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
             <div
-              className="h-full bg-[#1B4D24] transition-all duration-300"
+              className="h-full bg-[color:var(--rs-primary)] transition-all duration-300"
               style={{ width: `${seoScore}%` }}
             />
           </div>
@@ -828,7 +828,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   {chk.ok ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#1B4D24] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
                   ) : (
                     <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
                   )}
@@ -929,11 +929,11 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const current = `${window.location.origin}${withAppBase('/').replace(/\/+$/, '')}`;
+                    const current = `${getSiteOrigin()}${withAppBase('/').replace(/\/+$/, '')}`;
                     onChangeCanonicalBaseUrl(current);
                     onNotify('বর্তমান সাইটের URL বসানো হয়েছে।');
                   }}
-                  className="text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                 >
                   বর্তমান URL বসান
                 </button>
@@ -975,10 +975,10 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
       </div>
 
       {/* SECTION B: Google Search Console Verification & Webmaster Tools */}
-      <div className="bg-white rounded-2xl border border-[#1B4D24]/30 p-5 sm:p-6 space-y-5">
+      <div className="bg-white rounded-2xl border border-[color:var(--rs-primary)]/30 p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
           <div>
-            <h3 className="text-base font-bold text-[#1B4D24]">
+            <h3 className="text-base font-bold text-[color:var(--rs-primary)]">
               ২. Google Search Console ও Webmaster ভেরিফিকেশন
             </h3>
             <p className="text-xs text-gray-600 mt-0.5">
@@ -989,7 +989,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
             href="https://search.google.com/search-console"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold shrink-0 self-start"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold shrink-0 self-start"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Google Search Console খুলুন
@@ -1000,11 +1000,11 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
           {/* Method 1: HTML Meta Tag */}
           <div className="p-4 rounded-xl bg-[#F8FAF8] border border-[#DCE6DC] space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#1B4D24]">
+              <span className="text-xs font-bold text-[color:var(--rs-primary)]">
                 পদ্ধতি ১: HTML Tag (মেটা ট্যাগ — সবচেয়ে সহজ)
               </span>
               {cleanGscCode && (
-                <span className="px-2 py-0.5 rounded-full bg-[#1B4D24] text-white text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-[color:var(--rs-primary)] text-white text-[10px] font-bold">
                   সক্রিয়
                 </span>
               )}
@@ -1035,11 +1035,11 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
           {/* Method 2: HTML File Verification */}
           <div className="p-4 rounded-xl bg-[#F8FAF8] border border-[#DCE6DC] space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#1B4D24]">
+              <span className="text-xs font-bold text-[color:var(--rs-primary)]">
                 পদ্ধতি ২: HTML File ভেরিফিকেশন (googleXXXX.html)
               </span>
               {/^google[a-zA-Z0-9_-]+\.html$/i.test(cleanGscFile) && (
-                <span className="px-2 py-0.5 rounded-full bg-[#1B4D24] text-white text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-[color:var(--rs-primary)] text-white text-[10px] font-bold">
                   সক্রিয়
                 </span>
               )}
@@ -1137,12 +1137,12 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
       <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2">
-            <FileCode2 className="w-4 h-4 text-[#1B4D24]" />
+            <FileCode2 className="w-4 h-4 text-[color:var(--rs-primary)]" />
             <h3 className="text-base font-bold text-[#1A1A1A]">
               ৩. Sitemap.xml, Robots.txt এবং Schema.org স্ট্রাকচার্ড ডেটা
             </h3>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EF] text-[#1B4D24] text-xs font-bold tabular-nums">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EF] text-[color:var(--rs-primary)] text-xs font-bold tabular-nums">
             মোট {totalSitemapUrls}টি URL অন্তর্ভুক্ত
           </span>
         </div>
@@ -1175,7 +1175,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
                 onClick={() =>
                   downloadTextFile('sitemap.xml', generatedSitemapXml, 'application/xml;charset=utf-8')
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B4D24] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[color:var(--rs-primary)] text-white text-xs font-bold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 sitemap.xml ডাউনলোড
@@ -1203,7 +1203,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
               <button
                 type="button"
                 onClick={() => handleCopyText(robotsUrl, 'robots.txt URL কপি করা হয়েছে!')}
-                className="text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
               >
                 URL কপি করুন
               </button>
@@ -1241,7 +1241,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
         <div className="p-4 rounded-xl border border-gray-200 bg-[#F8FAF8] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-[#1B4D24]">
+              <p className="text-xs font-bold text-[color:var(--rs-primary)]">
                 Schema.org রিচ রেজাল্ট (JSON-LD) স্বয়ংক্রিয়ভাবে যুক্ত
               </p>
               <p className="text-[11px] text-gray-600">
@@ -1269,7 +1269,7 @@ export const AdminSeoSettingsTab: React.FC<AdminSeoSettingsTabProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="px-6 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+          className="px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
         >
           {saving ? 'সংরক্ষণ হচ্ছে...' : 'SEO সেটিংস সংরক্ষণ করুন'}
         </button>

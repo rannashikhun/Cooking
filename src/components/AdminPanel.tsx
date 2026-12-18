@@ -126,9 +126,14 @@ interface AdminPanelProps {
   siteSettings: SiteSettings;
   onSiteSettingsSaved?: (updated: SiteSettings) => void;
   onNavigate?: (route: PageRoute) => void;
+  /**
+   * Set by the admin desktop app, which picks the section from its own sidebar.
+   * When set, this panel's own heading and tab buttons are hidden.
+   */
+  desktopSection?: { tab: AdminTab; memberView?: MemberFilterView };
 }
 
-type AdminTab =
+export type AdminTab =
   | 'recipes'
   | 'categories'
   | 'plans'
@@ -141,7 +146,7 @@ type AdminTab =
   | 'backup'
   | 'recycle-bin'
   | 'settings';
-type MemberFilterView = 'all' | 'premium' | 'pending';
+export type MemberFilterView = 'all' | 'premium' | 'pending';
 
 const toBengaliDigits = (val: string | number): string => {
   const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -243,6 +248,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   siteSettings,
   onSiteSettingsSaved,
   onNavigate,
+  desktopSection,
 }) => {
   const isFullAdmin = currentUser.role === 'admin';
   const isModerator =
@@ -257,6 +263,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     useState<Exclude<AdminTab, 'users'>>('recipes');
   const [memberFilterView, setMemberFilterView] = useState<MemberFilterView>('all');
   const [membersPage, setMembersPage] = useState(1);
+
+  // Desktop app: follow the section picked in its sidebar.
+  const desktopTab = desktopSection?.tab;
+  const desktopMemberView = desktopSection?.memberView;
+  useEffect(() => {
+    if (!desktopTab) return;
+    setActiveTab(desktopTab);
+    setAdminView(desktopTab === 'users' ? 'dashboard' : 'customize');
+    if (desktopTab === 'users') setMemberFilterView(desktopMemberView || 'all');
+  }, [desktopTab, desktopMemberView]);
 
   // Tab-specific filters: All Members
   const [allSearch, setAllSearch] = useState('');
@@ -653,7 +669,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   if (isSuperAdminEmail(currentUser.email) && !isVerifiedEmail) {
     return (
-      <div className="max-w-lg mx-auto my-12 p-8 bg-white rounded-3xl border border-[#D4A017]/50 text-center space-y-4">
+      <div className="max-w-lg mx-auto my-12 p-8 bg-white rounded-3xl border border-[color:var(--rs-gold)]/50 text-center space-y-4">
         <p className="text-lg font-bold text-[#1A1A1A]">এডমিন ইমেইল ভেরিফিকেশন প্রয়োজন</p>
         <p className="text-sm text-gray-600 leading-relaxed">
           নিরাপত্তার জন্য এডমিন প্যানেল ব্যবহার করার আগে আপনার ইমেইল ({currentUser.email}) ভেরিফাই করা আবশ্যক। ইনবক্সে পাঠানো লিংকে ক্লিক করে নিচের বাটনে চাপ দিন।
@@ -668,7 +684,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 window.location.reload();
               }
             }}
-            className="px-4 py-2.5 rounded-xl bg-[#1B4D24] text-white text-xs font-bold cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-xs font-bold cursor-pointer"
           >
             ভেরিফিকেশন সম্পন্ন করেছি (রিফ্রেশ)
           </button>
@@ -686,7 +702,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         </div>
         {toast && (
-          <p className={`text-xs font-semibold ${toast.type === 'error' ? 'text-red-600' : 'text-[#1B4D24]'}`}>
+          <p className={`text-xs font-semibold ${toast.type === 'error' ? 'text-red-600' : 'text-[color:var(--rs-primary)]'}`}>
             {toast.msg}
           </p>
         )}
@@ -1859,10 +1875,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
 
   return (
-    <section className={`${adminTypoClass} max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-24`}>
+    <section
+      className={
+        desktopSection
+          ? `${adminTypoClass} w-full pb-12`
+          : `${adminTypoClass} max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-24`
+      }
+    >
+      {!desktopSection && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1B4D24]">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[color:var(--rs-primary)]">
             <ShieldCheck className="w-4 h-4" />
             {!isFullAdmin
               ? 'মোডারেটর কন্ট্রোল প্যানেল'
@@ -1900,7 +1923,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-[#1A1A1A] cursor-pointer self-start shadow-2xs transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-[#1B4D24]" />
+              <ArrowLeft className="w-4 h-4 text-[color:var(--rs-primary)]" />
               ড্যাশবোর্ডে ফিরুন
             </button>
           ) : (
@@ -1911,7 +1934,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setAdminView('customize');
                 setActiveTab(lastCustomizeTab);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer self-start shadow-xs transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer self-start shadow-xs transition-colors"
             >
               <SlidersHorizontal className="w-4 h-4" />
               কাস্টমাইজ
@@ -1919,11 +1942,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )
         )}
       </div>
+      )}
 
       {toast && (
         <div
           className={`fixed top-4 right-4 z-[95] max-w-md px-4 py-3 rounded-xl text-white text-sm font-semibold flex items-center gap-2 shadow-xl ${
-            toast.type === 'error' ? 'bg-[#B92B27]' : 'bg-[#1B4D24]'
+            toast.type === 'error' ? 'bg-[color:var(--rs-accent)]' : 'bg-[color:var(--rs-primary)]'
           }`}
         >
           {toast.type === 'error' ? (
@@ -1943,19 +1967,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             onClick={() => handleSelectKpiView('all')}
             className={`text-left bg-white rounded-2xl border p-4 sm:p-5 transition-all cursor-pointer hover:shadow-sm ${
               activeTab === 'users' && memberFilterView === 'all'
-                ? 'border-[#1B4D24] ring-2 ring-[#1B4D24]/15'
-                : 'border-gray-200 hover:border-[#1B4D24]/50'
+                ? 'border-[color:var(--rs-primary)] ring-2 ring-[color:var(--rs-primary)]/15'
+                : 'border-gray-200 hover:border-[color:var(--rs-primary)]/50'
             }`}
           >
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>মোট সদস্য</span>
-              <Users className="w-4 h-4 text-[#1B4D24]" />
+              <Users className="w-4 h-4 text-[color:var(--rs-primary)]" />
             </div>
             <p className="mt-2 text-2xl font-bold text-[#1A1A1A] tabular-nums">
               {toBengaliDigits(totalMembersCount)} জন
             </p>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold">
-              <span className="text-[#1B4D24]">সব সদস্য দেখুন →</span>
+              <span className="text-[color:var(--rs-primary)]">সব সদস্য দেখুন →</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold font-numeral-bn tabular-nums">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {toBengaliDigits(onlineMembersCount)} অনলাইন
@@ -1968,13 +1992,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             onClick={() => handleSelectKpiView('premium')}
             className={`text-left bg-white rounded-2xl border p-4 sm:p-5 transition-all cursor-pointer hover:shadow-sm ${
               activeTab === 'users' && memberFilterView === 'premium'
-                ? 'border-[#D4A017] ring-2 ring-[#D4A017]/20'
-                : 'border-gray-200 hover:border-[#D4A017]/60'
+                ? 'border-[color:var(--rs-gold)] ring-2 ring-[color:var(--rs-gold)]/20'
+                : 'border-gray-200 hover:border-[color:var(--rs-gold)]/60'
             }`}
           >
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>প্রিমিয়াম মেম্বার</span>
-              <Crown className="w-4 h-4 text-[#D4A017]" />
+              <Crown className="w-4 h-4 text-[color:var(--rs-gold)]" />
             </div>
             <p className="mt-2 text-2xl font-bold text-[#9A7209] tabular-nums">
               {toBengaliDigits(premiumMembersCount)} জন
@@ -1989,18 +2013,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             onClick={() => handleSelectKpiView('pending')}
             className={`text-left bg-white rounded-2xl border p-4 sm:p-5 transition-all cursor-pointer hover:shadow-sm ${
               activeTab === 'users' && memberFilterView === 'pending'
-                ? 'border-[#B92B27] ring-2 ring-[#B92B27]/15'
-                : 'border-gray-200 hover:border-[#B92B27]/50'
+                ? 'border-[color:var(--rs-accent)] ring-2 ring-[color:var(--rs-accent)]/15'
+                : 'border-gray-200 hover:border-[color:var(--rs-accent)]/50'
             }`}
           >
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>অপেক্ষমাণ পেমেন্ট</span>
-              <Clock className="w-4 h-4 text-[#B92B27]" />
+              <Clock className="w-4 h-4 text-[color:var(--rs-accent)]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#B92B27] tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-[color:var(--rs-accent)] tabular-nums">
               {toBengaliDigits(pendingOrders.length)} টি
             </p>
-            <p className="mt-1.5 text-[11px] font-semibold text-[#B92B27]">
+            <p className="mt-1.5 text-[11px] font-semibold text-[color:var(--rs-accent)]">
               অপেক্ষমাণ ও পেইড ইতিহাস দেখুন →
             </p>
           </button>
@@ -2008,9 +2032,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
               <span>মোট আয় (অনুমোদিত)</span>
-              <Wallet className="w-4 h-4 text-[#1B4D24]" />
+              <Wallet className="w-4 h-4 text-[color:var(--rs-primary)]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#1B4D24] tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-[color:var(--rs-primary)] tabular-nums">
               {toBengaliDigits(totalRevenueAmount)} টাকা
             </p>
           </div>
@@ -2018,7 +2042,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       )}
 
       {/* Navigation Tabs — Dedicated Customize Page (Full Admin) OR 3-Tab Scoped Panel (Moderator) */}
-      {(adminView === 'customize' || !isFullAdmin) && (
+      {!desktopSection && (adminView === 'customize' || !isFullAdmin) && (
         <div className="mt-6 flex flex-col items-center gap-2.5">
           {isFullAdmin ? (
             <>
@@ -2053,7 +2077,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }}
                       className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#1B4D24] text-white'
+                          ? 'bg-[color:var(--rs-primary)] text-white'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                       }`}
                     >
@@ -2093,8 +2117,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                         active
                           ? tab.id === 'recycle-bin'
-                            ? 'bg-[#B92B27] text-white'
-                            : 'bg-[#1B4D24] text-white'
+                            ? 'bg-[color:var(--rs-accent)] text-white'
+                            : 'bg-[color:var(--rs-primary)] text-white'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                       }`}
                     >
@@ -2125,7 +2149,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#1B4D24] text-white'
+                        ? 'bg-[color:var(--rs-primary)] text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
@@ -2147,11 +2171,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             ref={pendingSectionRef}
             className={`bg-white rounded-2xl border-2 overflow-hidden transition-all ${
               memberFilterView === 'pending'
-                ? 'border-[#B92B27] shadow-sm'
-                : 'border-[#D4A017]/50'
+                ? 'border-[color:var(--rs-accent)] shadow-sm'
+                : 'border-[color:var(--rs-gold)]/50'
             }`}
           >
-            <div className="px-5 py-4 bg-[#FFFBEB] border-b border-[#D4A017]/30 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-4 bg-[#FFFBEB] border-b border-[color:var(--rs-gold)]/30 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-[#B8860B]" />
                 <h2 className="text-base font-bold text-[#1A1A1A] font-numeral-bn">
@@ -2169,7 +2193,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setPendingTierFilter('all');
                     setPendingSortBy('newest');
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#B92B27] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   ফিল্টার রিসেট
@@ -2179,7 +2203,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Pending Payment Tab Specific Filter Bar */}
             {memberFilterView === 'pending' && (
-              <div className="px-5 py-3 bg-[#FFFDF5] border-b border-[#D4A017]/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="px-5 py-3 bg-[#FFFDF5] border-b border-[color:var(--rs-gold)]/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -2187,7 +2211,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={pendingSearch}
                     onChange={(e) => setPendingSearch(e.target.value)}
                     placeholder="নাম, প্রেরক নম্বর বা TxID খুঁজুন..."
-                    className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#B92B27]"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-accent)]"
                   />
                 </div>
                 <select
@@ -2195,7 +2219,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) =>
                     setPendingMethodFilter(e.target.value as 'all' | 'bkash' | 'nagad' | 'other')
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#B92B27]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-accent)]"
                 >
                   <option value="all">সব পেমেন্ট মাধ্যম</option>
                   <option value="bkash">বিকাশ (bKash)</option>
@@ -2207,7 +2231,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) =>
                     setPendingTierFilter(e.target.value as 'all' | 'standard' | 'pro')
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#B92B27]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-accent)]"
                 >
                   <option value="all">সব পেইড প্ল্যান</option>
                   <option value="standard">স্ট্যান্ডার্ড প্ল্যান</option>
@@ -2218,7 +2242,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) =>
                     setPendingSortBy(e.target.value as 'newest' | 'oldest' | 'amount_desc')
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#B92B27]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-accent)]"
                 >
                   <option value="newest">সাজানো: নতুন আবেদন আগে</option>
                   <option value="oldest">সাজানো: পুরোনো আবেদন আগে</option>
@@ -2245,7 +2269,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {o.userName} ({formatUserContact(o.userEmail)})
                       </p>
                       <p className="text-xs text-gray-700">
-                        প্ল্যান: <span className="font-bold text-[#1B4D24]">{o.planName}</span> · মূল্য:{' '}
+                        প্ল্যান: <span className="font-bold text-[color:var(--rs-primary)]">{o.planName}</span> · মূল্য:{' '}
                         <span className="font-bold tabular-nums font-numeral-bn">
                           ৳ {toBengaliDigits(o.amount)} টাকা
                         </span>
@@ -2253,7 +2277,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <p className="text-xs text-gray-700">
                         মাধ্যম: <span className="font-semibold">{o.paymentMethod}</span> · প্রেরক নম্বর:{' '}
                         <span className="font-semibold tabular-nums">{o.senderNumber || '-'}</span> · TxID:{' '}
-                        <span className="font-bold text-[#B92B27] select-all">{o.transactionId || '-'}</span>
+                        <span className="font-bold text-[color:var(--rs-accent)] select-all">{o.transactionId || '-'}</span>
                       </p>
                     </div>
 
@@ -2264,7 +2288,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           await approveSubscriptionOrderAdmin(o, plans);
                           notify(`${o.userName}-এর ${o.planName} প্ল্যান অনুমোদন ও কোটা যোগ করা হয়েছে!`);
                         }}
-                        className="px-4 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         অনুমোদন করুন
@@ -2313,7 +2337,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold font-numeral-bn cursor-pointer transition-colors ${
                       memberFilterView === opt.id
-                        ? 'bg-[#1B4D24] text-white'
+                        ? 'bg-[color:var(--rs-primary)] text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
@@ -2325,7 +2349,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Tab-Tailored Member Filters */}
             {memberFilterView === 'all' && (
-              <div className="px-5 py-3.5 bg-[#FAFAF8] border-b border-gray-100 space-y-2.5">
+              <div className="px-5 py-3.5 bg-[color:var(--rs-soft-bg)] border-b border-gray-100 space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2334,7 +2358,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       value={allSearch}
                       onChange={(e) => setAllSearch(e.target.value)}
                       placeholder="নাম, ইমেইল বা ফোন খুঁজুন..."
-                      className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                     />
                   </div>
                   <select
@@ -2342,7 +2366,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setAllActiveFilter(e.target.value as 'all' | 'online' | 'offline')
                     }
-                    className={`px-3 py-2 text-xs bg-white border rounded-xl focus:outline-none focus:border-[#1B4D24] ${
+                    className={`px-3 py-2 text-xs bg-white border rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)] ${
                       allActiveFilter === 'online'
                         ? 'border-emerald-300 text-emerald-800 font-bold bg-emerald-50/40'
                         : 'border-gray-200'
@@ -2355,7 +2379,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <select
                     value={allPlanFilter}
                     onChange={(e) => setAllPlanFilter(e.target.value as 'all' | PlanTier)}
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   >
                     <option value="all">প্ল্যান: সব প্ল্যান</option>
                     <option value="basic">ফ্রি / বেসিক</option>
@@ -2367,7 +2391,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setAllStatusFilter(e.target.value as 'all' | 'active' | 'expired')
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   >
                     <option value="all">অবস্থা: সব অবস্থা</option>
                     <option value="active">সক্রিয়</option>
@@ -2380,7 +2404,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         e.target.value as 'all' | 'exhausted' | 'remaining' | 'unused'
                       )
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   >
                     <option value="all">কোটা: সব ব্যবহার</option>
                     <option value="exhausted">কোটা শেষ (লিমিট পূর্ণ)</option>
@@ -2392,7 +2416,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setAllSortBy(e.target.value as 'newest' | 'oldest' | 'name' | 'most_used')
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   >
                     <option value="newest">সাজানো: নতুন সদস্য আগে</option>
                     <option value="oldest">সাজানো: পুরোনো সদস্য আগে</option>
@@ -2403,7 +2427,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {hasActiveAllFilter && (
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-500 font-numeral-bn">
-                      ফিল্টার ফলাফল: <strong className="text-[#1B4D24]">{toBengaliDigits(filteredMembers.length)}</strong> জন সদস্য
+                      ফিল্টার ফলাফল: <strong className="text-[color:var(--rs-primary)]">{toBengaliDigits(filteredMembers.length)}</strong> জন সদস্য
                     </span>
                     <button
                       type="button"
@@ -2415,7 +2439,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setAllQuotaFilter('all');
                         setAllSortBy('newest');
                       }}
-                      className="inline-flex items-center gap-1 font-bold text-[#B92B27] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       সব ফিল্টার রিসেট করুন
@@ -2426,7 +2450,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
             {memberFilterView === 'premium' && (
-              <div className="px-5 py-3.5 bg-[#FFFDF5] border-b border-[#D4A017]/20 space-y-2.5">
+              <div className="px-5 py-3.5 bg-[#FFFDF5] border-b border-[color:var(--rs-gold)]/20 space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2435,7 +2459,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       value={premiumSearch}
                       onChange={(e) => setPremiumSearch(e.target.value)}
                       placeholder="প্রিমিয়াম সদস্যের নাম, ইমেইল বা ফোন..."
-                      className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A017]"
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-gold)]"
                     />
                   </div>
                   <select
@@ -2443,7 +2467,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setPremiumActiveFilter(e.target.value as 'all' | 'online' | 'offline')
                     }
-                    className={`px-3 py-2 text-xs bg-white border rounded-xl focus:outline-none focus:border-[#D4A017] ${
+                    className={`px-3 py-2 text-xs bg-white border rounded-xl focus:outline-none focus:border-[color:var(--rs-gold)] ${
                       premiumActiveFilter === 'online'
                         ? 'border-emerald-300 text-emerald-800 font-bold bg-emerald-50/40'
                         : 'border-gray-200'
@@ -2458,7 +2482,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setPremiumTierFilter(e.target.value as 'all' | 'standard' | 'pro')
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A017]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-gold)]"
                   >
                     <option value="all">পেইড প্ল্যান: সব প্রিমিয়াম</option>
                     <option value="standard">শুধু স্ট্যান্ডার্ড</option>
@@ -2476,7 +2500,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           | 'healthy'
                       )
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A017]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-gold)]"
                   >
                     <option value="all">মেয়াদ ও কোটা: সবগুলো</option>
                     <option value="expiring_soon">মেয়াদ শীঘ্রই শেষ (৭ দিনের মধ্যে)</option>
@@ -2491,7 +2515,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         e.target.value as 'expiry_soonest' | 'usage_highest' | 'newest' | 'name'
                       )
                     }
-                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A017]"
+                    className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-gold)]"
                   >
                     <option value="expiry_soonest">সাজানো: মেয়াদ আগে শেষ হবে</option>
                     <option value="usage_highest">সাজানো: বেশি কোটা ব্যবহৃত আগে</option>
@@ -2513,7 +2537,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setPremiumHealthFilter('all');
                         setPremiumSortBy('expiry_soonest');
                       }}
-                      className="inline-flex items-center gap-1 font-bold text-[#B92B27] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       ফিল্টার রিসেট করুন
@@ -2577,10 +2601,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* 20-Per-Page Member Pagination Bar */}
-                <div className="px-5 py-3.5 bg-[#FAFAF8] border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="px-5 py-3.5 bg-[color:var(--rs-soft-bg)] border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-gray-600 font-numeral-bn tabular-nums">
                     মোট <strong className="text-[#1A1A1A]">{toBengaliDigits(filteredMembers.length)}</strong> জনের মধ্যে{' '}
-                    <strong className="text-[#1B4D24]">
+                    <strong className="text-[color:var(--rs-primary)]">
                       {toBengaliDigits(memberRangeStart)}–{toBengaliDigits(memberRangeEnd)}
                     </strong>{' '}
                     জন দেখানো হচ্ছে (প্রতি পেজে ২০ জন)
@@ -2614,13 +2638,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   শুধুমাত্র পেইড প্ল্যানের সদস্যদের তালিকা · একই সদস্যের একাধিক আপগ্রেড একসাথে দেখানো হয়েছে
                 </p>
               </div>
-              <span className="text-xs font-bold font-numeral-bn text-[#1B4D24] bg-[#EEF6EF] px-3 py-1.5 rounded-lg tabular-nums">
+              <span className="text-xs font-bold font-numeral-bn text-[color:var(--rs-primary)] bg-[#EEF6EF] px-3 py-1.5 rounded-lg tabular-nums">
                 {toBengaliDigits(filteredGroupedPaidOrders.length)} জন পেইড সদস্য · {toBengaliDigits(paidOrdersOnly.length)} টি অর্ডার
               </span>
             </div>
 
             {/* Paid Subscription History Filter Bar */}
-            <div className="mb-4 p-3 rounded-xl bg-[#FAFAF8] border border-gray-100 space-y-2.5">
+            <div className="mb-4 p-3 rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-100 space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2629,7 +2653,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={paidHistorySearch}
                     onChange={(e) => setPaidHistorySearch(e.target.value)}
                     placeholder="নাম, নম্বর বা TxID খুঁজুন..."
-                    className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                   />
                 </div>
                 <select
@@ -2639,7 +2663,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       e.target.value as 'all' | 'active' | 'pending' | 'rejected'
                     )
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 >
                   <option value="all">স্ট্যাটাস: সবগুলো</option>
                   <option value="active">অনুমোদিত</option>
@@ -2653,7 +2677,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       e.target.value as 'all' | 'bkash' | 'nagad' | 'other'
                     )
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 >
                   <option value="all">মাধ্যম: সব মাধ্যম</option>
                   <option value="bkash">বিকাশ (bKash)</option>
@@ -2665,7 +2689,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) =>
                     setPaidHistoryUpgradeFilter(e.target.value as 'all' | 'multiple' | 'single')
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 >
                   <option value="all">ধরন: সব পেইড সদস্য</option>
                   <option value="multiple">একাধিকবার আপগ্রেড করেছে</option>
@@ -2678,7 +2702,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       e.target.value as 'latest' | 'amount_desc' | 'upgrades_desc'
                     )
                   }
-                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#1B4D24]"
+                  className="px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[color:var(--rs-primary)]"
                 >
                   <option value="latest">সাজানো: সর্বশেষ অর্ডার আগে</option>
                   <option value="amount_desc">সাজানো: বেশি পরিশোধ আগে</option>
@@ -2688,7 +2712,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {hasActivePaidHistoryFilter && (
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-500 font-numeral-bn">
-                    পাওয়া গেছে: <strong className="text-[#1B4D24]">{toBengaliDigits(filteredGroupedPaidOrders.length)}</strong> জন পেইড সদস্য
+                    পাওয়া গেছে: <strong className="text-[color:var(--rs-primary)]">{toBengaliDigits(filteredGroupedPaidOrders.length)}</strong> জন পেইড সদস্য
                   </span>
                   <button
                     type="button"
@@ -2699,7 +2723,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setPaidHistoryUpgradeFilter('all');
                       setPaidHistorySortBy('latest');
                     }}
-                    className="inline-flex items-center gap-1 font-bold text-[#B92B27] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     ফিল্টার রিসেট করুন
@@ -2720,12 +2744,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {paginatedGroupedPaidOrders.map((group) => {
                   const memberThemes = [
                     {
-                      card: 'bg-[#F2F8F3] border-[#C6E2CB] border-l-[#1B4D24]',
+                      card: 'bg-[#F2F8F3] border-[#C6E2CB] border-l-[color:var(--rs-primary)]',
                       header: 'bg-[#E5F3E8]/85 border-b-[#CFE7D4]',
-                      serial: 'bg-[#1B4D24] text-white',
-                      avatarRing: 'border-[#1B4D24]/35 hover:border-[#1B4D24]',
-                      avatarFallback: 'bg-[#1B4D24]/15 text-[#1B4D24] border-[#1B4D24]/25',
-                      totalPill: 'bg-[#1B4D24] text-white',
+                      serial: 'bg-[color:var(--rs-primary)] text-white',
+                      avatarRing: 'border-[color:var(--rs-primary)]/35 hover:border-[color:var(--rs-primary)]',
+                      avatarFallback: 'bg-[color:var(--rs-primary)]/15 text-[color:var(--rs-primary)] border-[color:var(--rs-primary)]/25',
+                      totalPill: 'bg-[color:var(--rs-primary)] text-white',
                       rowBorder: 'border-[#D7EAD9]',
                     },
                     {
@@ -2747,12 +2771,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       rowBorder: 'border-[#D6E5FB]',
                     },
                     {
-                      card: 'bg-[#FDF4F4] border-[#F2CCCC] border-l-[#B92B27]',
+                      card: 'bg-[#FDF4F4] border-[#F2CCCC] border-l-[color:var(--rs-accent)]',
                       header: 'bg-[#FAE8E8]/90 border-b-[#F3D5D5]',
-                      serial: 'bg-[#B92B27] text-white',
-                      avatarRing: 'border-[#B92B27]/35 hover:border-[#B92B27]',
-                      avatarFallback: 'bg-[#B92B27]/15 text-[#B92B27] border-[#B92B27]/25',
-                      totalPill: 'bg-[#B92B27] text-white',
+                      serial: 'bg-[color:var(--rs-accent)] text-white',
+                      avatarRing: 'border-[color:var(--rs-accent)]/35 hover:border-[color:var(--rs-accent)]',
+                      avatarFallback: 'bg-[color:var(--rs-accent)]/15 text-[color:var(--rs-accent)] border-[color:var(--rs-accent)]/25',
+                      totalPill: 'bg-[color:var(--rs-accent)] text-white',
                       rowBorder: 'border-[#F5DADA]',
                     },
                     {
@@ -2852,7 +2876,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <button
                                       type="button"
                                       onClick={openGroupMember}
-                                      className="text-sm font-bold text-[#1A1A1A] hover:text-[#1B4D24] hover:underline truncate cursor-pointer text-left"
+                                      className="text-sm font-bold text-[#1A1A1A] hover:text-[color:var(--rs-primary)] hover:underline truncate cursor-pointer text-left"
                                     >
                                       {group.userName}
                                     </button>
@@ -2939,7 +2963,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       {o.planName}
                                     </span>
                                     {isLatestUpgrade && (
-                                      <span className="px-1.5 py-0.5 rounded-md bg-[#1B4D24]/10 text-[#1B4D24] text-[10px] font-bold">
+                                      <span className="px-1.5 py-0.5 rounded-md bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] text-[10px] font-bold">
                                         সর্বশেষ
                                       </span>
                                     )}
@@ -2952,7 +2976,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <p className="text-xs text-gray-600 mt-1 break-all">
                                     মাধ্যম: <span className="font-semibold text-gray-800">{o.paymentMethod}</span> · নম্বর:{' '}
                                     <span className="font-semibold text-gray-800 tabular-nums">{o.senderNumber || '-'}</span> · TxID:{' '}
-                                    <span className="font-bold text-[#B92B27] select-all">
+                                    <span className="font-bold text-[color:var(--rs-accent)] select-all">
                                       {o.transactionId || '-'}
                                     </span>
                                   </p>
@@ -2960,11 +2984,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </div>
 
                               {/* Redesigned Status + Taka Amount Display */}
-                              <div className="inline-flex items-center gap-2.5 bg-[#FAFAF8] border border-gray-200/90 rounded-xl px-3 py-1.5 shrink-0">
+                              <div className="inline-flex items-center gap-2.5 bg-[color:var(--rs-soft-bg)] border border-gray-200/90 rounded-xl px-3 py-1.5 shrink-0">
                                 <span
                                   className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg ${
                                     isApproved
-                                      ? 'bg-[#E6F4EA] text-[#1B4D24]'
+                                      ? 'bg-[#E6F4EA] text-[color:var(--rs-primary)]'
                                       : isPending
                                         ? 'bg-[#FEF3C7] text-[#92400E]'
                                         : 'bg-red-50 text-red-600'
@@ -3018,7 +3042,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="mt-4 pt-3.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-gray-600 font-numeral-bn tabular-nums">
                   মোট <strong className="text-[#1A1A1A]">{toBengaliDigits(filteredGroupedPaidOrders.length)}</strong> জন পেইড সদস্যের মধ্যে{' '}
-                  <strong className="text-[#1B4D24]">
+                  <strong className="text-[color:var(--rs-primary)]">
                     {toBengaliDigits(paidHistoryRangeStart)}–{toBengaliDigits(paidHistoryRangeEnd)}
                   </strong>{' '}
                   জন দেখানো হচ্ছে (প্রতি পেজে ২০ জন)
@@ -3046,11 +3070,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {activeTab === 'recipes' && (
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Hidden drafts (prepared recipes not yet on the site) */}
-          <div className="lg:col-span-12 bg-white rounded-2xl border border-[#1B4D24]/20 p-4 sm:p-5 space-y-3">
+          <div className="lg:col-span-12 bg-white rounded-2xl border border-[color:var(--rs-primary)]/20 p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-[#1A1A1A] flex items-center gap-2">
-                  <EyeOff className="w-4 h-4 text-[#1B4D24]" />
+                  <EyeOff className="w-4 h-4 text-[color:var(--rs-primary)]" />
                   খসড়া রেসিপি (লুকানো)
                 </h2>
                 <p className="text-xs text-gray-500 mt-1">
@@ -3061,7 +3085,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 disabled={draftListLoading}
                 onClick={() => loadImportList()}
-                className="text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer disabled:opacity-50"
+                className="text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer disabled:opacity-50"
               >
                 {draftListLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}
               </button>
@@ -3119,14 +3143,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           disabled={draftPublishingSlug !== null}
                           onClick={() => handlePublishDraft(item.slug)}
-                          className="px-3.5 py-2 rounded-lg text-xs font-bold bg-[#1B4D24] text-white hover:bg-[#143A1B] cursor-pointer disabled:opacity-50"
+                          className="px-3.5 py-2 rounded-lg text-xs font-bold bg-[color:var(--rs-primary)] text-white hover:bg-[color:var(--rs-primary-dark)] cursor-pointer disabled:opacity-50"
                         >
                           {isPublishing ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setDraftOpenSlug(isOpen ? null : item.slug)}
-                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer"
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[color:var(--rs-primary)]/25 bg-white text-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary)]/10 cursor-pointer"
                         >
                           {isOpen ? 'পুরোটা বন্ধ করুন' : 'পুরোটা দেখুন'}
                         </button>
@@ -3134,7 +3158,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           disabled={importLoadingSlug !== null || draftPublishingSlug !== null}
                           onClick={() => handleImportRecipe(item.slug)}
-                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[#1B4D24]/25 bg-white text-[#1B4D24] hover:bg-[#1B4D24]/10 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-[color:var(--rs-primary)]/25 bg-white text-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary)]/10 cursor-pointer disabled:opacity-50"
                         >
                           {importLoadingSlug === item.slug ? 'বসানো হচ্ছে...' : 'বদলে প্রকাশ করুন'}
                         </button>
@@ -3233,7 +3257,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={resetRecipeForm}
-                      className="text-xs font-semibold text-[#B92B27] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                     >
                       নতুন যোগে ফিরুন
                     </button>
@@ -3245,8 +3269,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       expandedEditor === 'recipe'
-                        ? 'bg-[#1B4D24] text-white border-[#1B4D24] hover:bg-[#143A1B]'
-                        : 'bg-[#F8F8F5] text-[#1B4D24] border-[#1B4D24]/25 hover:bg-[#1B4D24]/10'
+                        ? 'bg-[color:var(--rs-primary)] text-white border-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)]'
+                        : 'bg-[#F8F8F5] text-[color:var(--rs-primary)] border-[color:var(--rs-primary)]/25 hover:bg-[color:var(--rs-primary)]/10'
                     }`}
                   >
                     {expandedEditor === 'recipe' ? (
@@ -3328,7 +3352,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     )}
 
-                    <label className="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-[#1B4D24]/40 hover:border-[#1B4D24] bg-[#FAFAF8] hover:bg-[#1B4D24]/5 text-xs font-bold text-[#1B4D24] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                    <label className="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-[color:var(--rs-primary)]/40 hover:border-[color:var(--rs-primary)] bg-[color:var(--rs-soft-bg)] hover:bg-[color:var(--rs-primary)]/5 text-xs font-bold text-[color:var(--rs-primary)] flex items-center justify-center gap-2 cursor-pointer transition-colors">
                       <Upload className="w-4 h-4 shrink-0" />
                       <span>
                         {rImageUploading
@@ -3353,7 +3377,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowQuickCatForm((prev) => !prev)}
-                          className="text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                          className="text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                         >
                           {showQuickCatForm ? 'বন্ধ করুন' : '+ নতুন ক্যাটাগরি'}
                         </button>
@@ -3391,8 +3415,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   {showQuickCatForm && (
-                    <div className="p-3.5 rounded-xl bg-[#FAFAF8] border border-[#1B4D24]/25 space-y-3">
-                      <p className="text-xs font-bold text-[#1B4D24]">
+                    <div className="p-3.5 rounded-xl bg-[color:var(--rs-soft-bg)] border border-[color:var(--rs-primary)]/25 space-y-3">
+                      <p className="text-xs font-bold text-[color:var(--rs-primary)]">
                         নতুন ক্যাটাগরি ও আইকন যোগ করুন
                       </p>
                       <input
@@ -3419,7 +3443,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               title={preset.label}
                               className={`p-1.5 rounded-lg flex items-center justify-center border cursor-pointer transition-all ${
                                 !quickCatIconUrl && quickCatIconKey === preset.key
-                                  ? 'bg-[#FDF5F3] border-[#B92B27] ring-1 ring-[#B92B27]'
+                                  ? 'bg-[#FDF5F3] border-[color:var(--rs-accent)] ring-1 ring-[color:var(--rs-accent)]'
                                   : 'bg-white border-gray-200 hover:bg-gray-50'
                               }`}
                             >
@@ -3429,7 +3453,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-gray-300 bg-white text-[11px] font-semibold text-[#1B4D24] cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-gray-300 bg-white text-[11px] font-semibold text-[color:var(--rs-primary)] cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
                           <span>
                             {quickCatUploading
@@ -3450,7 +3474,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           disabled={quickCatSaving}
                           onClick={handleSaveQuickCategory}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#1B4D24] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          className="px-3.5 py-1.5 rounded-lg bg-[color:var(--rs-primary)] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                         >
                           {quickCatSaving ? 'সংরক্ষণ হচ্ছে...' : 'যোগ করুন'}
                         </button>
@@ -3497,7 +3521,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="checkbox"
                         checked={rIsPremium}
                         onChange={(e) => setRIsPremium(e.target.checked)}
-                        className="w-4 h-4 accent-[#B92B27]"
+                        className="w-4 h-4 accent-[color:var(--rs-accent)]"
                       />
                       প্রিমিয়াম (সাবস্ক্রিপশন প্রয়োজন)
                     </label>
@@ -3507,7 +3531,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="checkbox"
                         checked={rIsFeatured}
                         onChange={(e) => setRIsFeatured(e.target.checked)}
-                        className="w-4 h-4 accent-[#1B4D24]"
+                        className="w-4 h-4 accent-[color:var(--rs-primary)]"
                       />
                       হিরো স্লাইডার (৫টি — নতুন যোগ হলে পুরানোটি অটো সরবে)
                     </label>
@@ -3547,7 +3571,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={() =>
                           setRSteps((prev) => [...prev, { text: '', imageUrl: '' }])
                         }
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         ধাপ যোগ করুন
@@ -3564,10 +3588,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {rSteps.map((stepItem, idx) => (
                         <div
                           key={idx}
-                          className="p-3.5 rounded-xl bg-[#FAFAF8] border border-gray-200 space-y-2.5"
+                          className="p-3.5 rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200 space-y-2.5"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#1B4D24]">
+                            <span className="text-xs font-bold text-[color:var(--rs-primary)]">
                               ধাপ {toBengaliDigits(idx + 1)}
                             </span>
                             {rSteps.length > 1 && (
@@ -3645,7 +3669,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </div>
                             )}
 
-                            <label className="flex-1 py-2 px-3 rounded-lg border border-dashed border-gray-300 hover:border-[#1B4D24] bg-white text-[11px] font-semibold text-[#1B4D24] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                            <label className="flex-1 py-2 px-3 rounded-lg border border-dashed border-gray-300 hover:border-[color:var(--rs-primary)] bg-white text-[11px] font-semibold text-[color:var(--rs-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
                               <ImagePlus className="w-3.5 h-3.5 shrink-0" />
                               <span>
                                 {rStepUploadingIdx === idx
@@ -3672,7 +3696,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={() =>
                           setRSteps((prev) => [...prev, { text: '', imageUrl: '' }])
                         }
-                        className="w-full py-2 rounded-xl border border-dashed border-[#1B4D24]/40 hover:border-[#1B4D24] text-xs font-bold text-[#1B4D24] inline-flex items-center justify-center gap-1.5 cursor-pointer bg-[#FAFAF8]"
+                        className="w-full py-2 rounded-xl border border-dashed border-[color:var(--rs-primary)]/40 hover:border-[color:var(--rs-primary)] text-xs font-bold text-[color:var(--rs-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer bg-[color:var(--rs-soft-bg)]"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         আরও একটি ধাপ যোগ করুন
@@ -3695,7 +3719,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     {editingRecipeId ? 'পরিবর্তন সংরক্ষণ করুন' : 'রেসিপি প্রকাশ করুন'}
@@ -3725,7 +3749,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <h3 className="text-sm font-bold text-[#1A1A1A] truncate">{r.title}</h3>
                         {!isFullAdmin && isOwnRecipe && (
-                          <span className="px-2 py-0.5 rounded-md bg-[#EEF6EF] text-[#1B4D24] text-[10px] font-bold shrink-0">
+                          <span className="px-2 py-0.5 rounded-md bg-[#EEF6EF] text-[color:var(--rs-primary)] text-[10px] font-bold shrink-0">
                             আপনার পোস্ট
                           </span>
                         )}
@@ -3799,7 +3823,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   type="button"
                   onClick={resetCategoryForm}
-                  className="text-xs font-semibold text-[#B92B27] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                 >
                   নতুন যোগে ফিরুন
                 </button>
@@ -3838,7 +3862,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="checkbox"
                     checked={catIsActive}
                     onChange={(e) => setCatIsActive(e.target.checked)}
-                    className="w-4 h-4 accent-[#1B4D24]"
+                    className="w-4 h-4 accent-[color:var(--rs-primary)]"
                   />
                   হোম ও মেনুতে দেখান
                 </label>
@@ -3862,7 +3886,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }}
                       className={`p-2 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-all ${
                         selected
-                          ? 'bg-[#FDF5F3] border-[#B92B27] ring-1.5 ring-[#B92B27]/50'
+                          ? 'bg-[#FDF5F3] border-[color:var(--rs-accent)] ring-1.5 ring-[color:var(--rs-accent)]/50'
                           : 'bg-white border-gray-200 hover:bg-gray-50'
                       }`}
                     >
@@ -3898,7 +3922,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                   </div>
                 )}
-                <label className="flex-1 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#1B4D24]/35 hover:border-[#1B4D24] bg-[#FAFAF8] text-xs font-bold text-[#1B4D24] flex items-center justify-center gap-2 cursor-pointer">
+                <label className="flex-1 py-2.5 px-3 rounded-xl border-2 border-dashed border-[color:var(--rs-primary)]/35 hover:border-[color:var(--rs-primary)] bg-[color:var(--rs-soft-bg)] text-xs font-bold text-[color:var(--rs-primary)] flex items-center justify-center gap-2 cursor-pointer">
                   <Upload className="w-4 h-4 shrink-0" />
                   <span>
                     {catIconUploading
@@ -3938,7 +3962,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="submit"
               disabled={catSaving}
-              className="w-full py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Plus className="w-4 h-4" />
               {catSaving
@@ -3981,7 +4005,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate({ page: 'category', categoryName: cat.name })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1B4D24]/25 bg-[#F4F8F4] hover:bg-[#1B4D24] hover:text-white text-[#1B4D24] text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[color:var(--rs-primary)]/25 bg-[#F4F8F4] hover:bg-[color:var(--rs-primary)] hover:text-white text-[color:var(--rs-primary)] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>পেজ দেখুন</span>
@@ -4063,7 +4087,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setTipSummary('');
                         setTipContent('');
                       }}
-                      className="text-xs font-semibold text-[#B92B27] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                     >
                       নতুন যোগে ফিরুন
                     </button>
@@ -4075,8 +4099,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       expandedEditor === 'tip'
-                        ? 'bg-[#1B4D24] text-white border-[#1B4D24] hover:bg-[#143A1B]'
-                        : 'bg-[#F8F8F5] text-[#1B4D24] border-[#1B4D24]/25 hover:bg-[#1B4D24]/10'
+                        ? 'bg-[color:var(--rs-primary)] text-white border-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)]'
+                        : 'bg-[#F8F8F5] text-[color:var(--rs-primary)] border-[color:var(--rs-primary)]/25 hover:bg-[color:var(--rs-primary)]/10'
                     }`}
                   >
                     {expandedEditor === 'tip' ? (
@@ -4141,7 +4165,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs sm:text-sm font-bold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs sm:text-sm font-bold cursor-pointer"
                 >
                   {editingTipId ? 'টিপস আপডেট করুন' : 'নতুন টিপস যোগ করুন'}
                 </button>
@@ -4156,7 +4180,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="font-medium truncate">{t.title}</span>
                         {!isFullAdmin && isOwnTip && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#EEF6EF] text-[#1B4D24] text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[#EEF6EF] text-[color:var(--rs-primary)] text-[10px] font-bold shrink-0">
                             আপনার পোস্ট
                           </span>
                         )}
@@ -4237,7 +4261,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setBlogContent('');
                         setBlogImage('');
                       }}
-                      className="text-xs font-semibold text-[#B92B27] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                     >
                       নতুন যোগে ফিরুন
                     </button>
@@ -4249,8 +4273,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       expandedEditor === 'blog'
-                        ? 'bg-[#B92B27] text-white border-[#B92B27] hover:bg-[#9E221F]'
-                        : 'bg-[#FDF5F3] text-[#B92B27] border-[#B92B27]/25 hover:bg-[#B92B27]/10'
+                        ? 'bg-[color:var(--rs-accent)] text-white border-[color:var(--rs-accent)] hover:bg-[#9E221F]'
+                        : 'bg-[#FDF5F3] text-[color:var(--rs-accent)] border-[color:var(--rs-accent)]/25 hover:bg-[color:var(--rs-accent)]/10'
                     }`}
                   >
                     {expandedEditor === 'blog' ? (
@@ -4317,7 +4341,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   )}
 
-                  <label className="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-[#B92B27]/35 hover:border-[#B92B27] bg-[#FAFAF8] hover:bg-[#FDF5F3] text-xs font-bold text-[#B92B27] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                  <label className="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-[color:var(--rs-accent)]/35 hover:border-[color:var(--rs-accent)] bg-[color:var(--rs-soft-bg)] hover:bg-[#FDF5F3] text-xs font-bold text-[color:var(--rs-accent)] flex items-center justify-center gap-2 cursor-pointer transition-colors">
                     <Upload className="w-4 h-4 shrink-0" />
                     <span>
                       {blogImageUploading
@@ -4359,7 +4383,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#B92B27] hover:bg-[#9E221F] text-white text-xs sm:text-sm font-bold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[color:var(--rs-accent)] hover:bg-[#9E221F] text-white text-xs sm:text-sm font-bold cursor-pointer"
                 >
                   {editingBlogId ? 'ব্লগ আপডেট করুন' : 'নতুন ব্লগ প্রকাশ করুন'}
                 </button>
@@ -4374,7 +4398,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="font-medium truncate">{b.title}</span>
                         {!isFullAdmin && isOwnBlog && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#FDF5F3] text-[#B92B27] text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[#FDF5F3] text-[color:var(--rs-accent)] text-[10px] font-bold shrink-0">
                             আপনার পোস্ট
                           </span>
                         )}
@@ -4435,14 +4459,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="mt-6 space-y-6">
           {/* Direct User <-> Admin Chat Threads Inbox */}
           <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-            <div className="px-5 py-4 bg-[#F4F9F5] border-b border-[#1B4D24]/15 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-4 bg-[#F4F9F5] border-b border-[color:var(--rs-primary)]/15 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MessageCircle className="w-5 h-5 text-[#1B4D24]" />
+                <MessageCircle className="w-5 h-5 text-[color:var(--rs-primary)]" />
                 <h2 className="text-base font-bold text-[#1A1A1A]">
                   সদস্যদের সরাসরি মেসেজ ({toBengaliDigits(sortedDirectThreads.length)})
                 </h2>
                 {unreadDirectMessagesTotal > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#B92B27] text-white text-[11px] font-bold font-numeral-bn tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-[color:var(--rs-accent)] text-white text-[11px] font-bold font-numeral-bn tabular-nums">
                     {toBengaliDigits(unreadDirectMessagesTotal)} অপঠিত
                   </span>
                 )}
@@ -4497,7 +4521,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="w-11 h-11 rounded-full object-cover border border-gray-200"
                             />
                           ) : (
-                            <div className="w-11 h-11 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] border border-[#1B4D24]/20 flex items-center justify-center font-bold text-sm">
+                            <div className="w-11 h-11 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/20 flex items-center justify-center font-bold text-sm">
                               {(t.userName || 'স').trim().charAt(0)}
                             </div>
                           )}
@@ -4523,7 +4547,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {online ? 'অনলাইন' : 'অফলাইন'}
                             </span>
                             {unread > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#B92B27] text-white text-[10px] font-bold font-numeral-bn tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full bg-[color:var(--rs-accent)] text-white text-[10px] font-bold font-numeral-bn tabular-nums">
                                 {toBengaliDigits(unread)} নতুন মেসেজ
                               </span>
                             )}
@@ -4532,7 +4556,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {t.userContact || (matched ? formatUserContact(matched.email, matched.phoneNumber) : '')}
                           </p>
                           <p className="text-xs text-gray-700 mt-1 line-clamp-1">
-                            <span className="font-bold text-[#1B4D24]">
+                            <span className="font-bold text-[color:var(--rs-primary)]">
                               {t.lastSenderRole === 'admin' ? 'আপনি: ' : 'সদস্য: '}
                             </span>
                             {t.lastMessage}
@@ -4543,7 +4567,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={openThreadMember}
-                        className="px-3.5 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
+                        className="px-3.5 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         মেসেজ ও প্রোফাইল খুলুন
@@ -4574,7 +4598,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="flex items-center gap-2 text-xs">
                       <span className="font-bold text-[#1A1A1A]">{m.name}</span>
                       <span className="text-gray-500">({m.email})</span>
-                      <span className={m.status === 'unread' ? 'text-[#B92B27] font-bold' : 'text-gray-400'}>
+                      <span className={m.status === 'unread' ? 'text-[color:var(--rs-accent)] font-bold' : 'text-gray-400'}>
                         · {m.status === 'unread' ? 'নতুন' : 'পঠিত'}
                       </span>
                     </div>
@@ -4752,7 +4776,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="p-4 rounded-xl bg-[#F8F8F5] border border-gray-200 space-y-3">
-            <p className="text-xs font-bold text-[#1B4D24]">ম্যানুয়াল পেমেন্ট নম্বর (বিকাশ / নগদ)</p>
+            <p className="text-xs font-bold text-[color:var(--rs-primary)]">ম্যানুয়াল পেমেন্ট নম্বর (বিকাশ / নগদ)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">বিকাশ নম্বর</label>
@@ -4790,7 +4814,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="checkbox"
                 checked={sShowAnnounce}
                 onChange={(e) => setSShowAnnounce(e.target.checked)}
-                className="w-4 h-4 accent-[#1B4D24]"
+                className="w-4 h-4 accent-[color:var(--rs-primary)]"
               />
               উপরের ঘোষণা ব্যানার দেখান
             </label>
@@ -4849,7 +4873,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           <button
             type="submit"
-            className="px-6 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer"
           >
             সেটিংস সংরক্ষণ করুন
           </button>
@@ -4973,7 +4997,7 @@ const PlanEditorCard: React.FC<{
           type="checkbox"
           checked={isActive}
           onChange={(e) => setIsActive(e.target.checked)}
-          className="w-4 h-4 accent-[#1B4D24]"
+          className="w-4 h-4 accent-[color:var(--rs-primary)]"
         />
         সক্রিয় রাখুন
       </label>
@@ -4994,7 +5018,7 @@ const PlanEditorCard: React.FC<{
             isActive,
           })
         }
-        className="w-full py-2 rounded-xl bg-[#1B4D24] text-white text-xs font-bold cursor-pointer"
+        className="w-full py-2 rounded-xl bg-[color:var(--rs-primary)] text-white text-xs font-bold cursor-pointer"
       >
         সংরক্ষণ করুন
       </button>
@@ -5080,7 +5104,7 @@ const UserControlRow: React.FC<{
             className="relative group/avatar shrink-0 cursor-pointer"
           >
             {user.photoURL ? (
-              <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-200 group-hover/avatar:border-[#1B4D24] bg-[#1B4D24]/10 flex items-center justify-center transition-all">
+              <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-200 group-hover/avatar:border-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/10 flex items-center justify-center transition-all">
                 <img
                   src={user.photoURL}
                   alt={user.displayName}
@@ -5092,7 +5116,7 @@ const UserControlRow: React.FC<{
                 </span>
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-200 group-hover/avatar:border-[#1B4D24] bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center font-bold text-sm transition-all">
+              <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-200 group-hover/avatar:border-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center font-bold text-sm transition-all">
                 <span>{(user.displayName || 'স').trim().charAt(0)}</span>
               </div>
             )}
@@ -5109,7 +5133,7 @@ const UserControlRow: React.FC<{
               <button
                 type="button"
                 onClick={() => onPreviewMember(user)}
-                className="font-semibold text-[#1A1A1A] hover:text-[#1B4D24] hover:underline truncate max-w-[170px] cursor-pointer text-left"
+                className="font-semibold text-[#1A1A1A] hover:text-[color:var(--rs-primary)] hover:underline truncate max-w-[170px] cursor-pointer text-left"
               >
                 {user.displayName}
               </button>
@@ -5129,7 +5153,7 @@ const UserControlRow: React.FC<{
                 {online ? 'অনলাইন' : 'অফলাইন'}
               </span>
               {isAdminAccount && (
-                <span className="px-1.5 py-0.5 rounded bg-[#1B4D24]/10 text-[#1B4D24] text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] text-[10px] font-bold">
                   এডমিন
                 </span>
               )}
@@ -5142,7 +5166,7 @@ const UserControlRow: React.FC<{
                 <button
                   type="button"
                   onClick={() => onPreviewMember(user)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#B92B27] text-white text-[10px] font-bold font-numeral-bn cursor-pointer hover:bg-[#991F1C]"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[color:var(--rs-accent)] text-white text-[10px] font-bold font-numeral-bn cursor-pointer hover:bg-[#991F1C]"
                 >
                   <MessageCircle className="w-2.5 h-2.5" />
                   {toBengaliDigits(unreadMessagesCount)} মেসেজ
@@ -5199,7 +5223,7 @@ const UserControlRow: React.FC<{
       </td>
       <td className="py-3 px-4 min-w-[215px]">
         {isAdminAccount ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF6EF] text-[#1B4D24] text-xs font-bold">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF6EF] text-[color:var(--rs-primary)] text-xs font-bold">
             সীমাহীন অ্যাক্সেস
           </span>
         ) : (
@@ -5213,7 +5237,7 @@ const UserControlRow: React.FC<{
               <button
                 type="button"
                 onClick={() => setShowQuotaDetails((v) => !v)}
-                className="text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer shrink-0"
+                className="text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer shrink-0"
               >
                 {showQuotaDetails ? 'সংক্ষিপ্ত' : 'বিস্তারিত'}
               </button>
@@ -5222,10 +5246,10 @@ const UserControlRow: React.FC<{
               <div
                 className={`h-full rounded-full transition-all ${
                   primaryPercent >= 100
-                    ? 'bg-[#B92B27]'
+                    ? 'bg-[color:var(--rs-accent)]'
                     : paidActive
-                      ? 'bg-[#D4A017]'
-                      : 'bg-[#1B4D24]'
+                      ? 'bg-[color:var(--rs-gold)]'
+                      : 'bg-[color:var(--rs-primary)]'
                 }`}
                 style={{ width: `${primaryPercent}%` }}
               />
@@ -5236,9 +5260,9 @@ const UserControlRow: React.FC<{
                 : `বাকি ফ্রি: ${toBengaliDigits(freeRemaining)}টি${premiumUsed > 0 ? ` · পূর্বের প্রিমিয়াম: ${toBengaliDigits(premiumUsed)}টি` : ''}`}
             </p>
             {showQuotaDetails && (
-              <div className="mt-1.5 p-2.5 rounded-xl bg-[#FAFAF8] border border-gray-200 text-[11px] space-y-1 text-gray-700 tabular-nums">
+              <div className="mt-1.5 p-2.5 rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200 text-[11px] space-y-1 text-gray-700 tabular-nums">
                 <p>
-                  <span className="font-semibold text-[#1B4D24]">ফ্রি রেসিপি:</span>{' '}
+                  <span className="font-semibold text-[color:var(--rs-primary)]">ফ্রি রেসিপি:</span>{' '}
                   দেখেছে {toBengaliDigits(freeUsed)}টি · বাকি {toBengaliDigits(freeRemaining)}টি (সর্বোচ্চ ১০টি)
                 </p>
                 <p>
@@ -5272,7 +5296,7 @@ const UserControlRow: React.FC<{
                     setConfirmDelete(false);
                   }
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-[#B92B27] hover:bg-[#991F1C] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-[color:var(--rs-accent)] hover:bg-[#991F1C] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 {deleting ? 'মুছছে...' : 'নিশ্চিত ডিলিট'}
@@ -5293,7 +5317,7 @@ const UserControlRow: React.FC<{
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="px-3 py-1.5 rounded-lg bg-[#B92B27] hover:bg-[#991F1C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 rounded-lg bg-[color:var(--rs-accent)] hover:bg-[#991F1C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
               ডিলিট করুন
@@ -5315,7 +5339,7 @@ const UserControlRow: React.FC<{
               );
               onUpdated();
             }}
-            className="px-3 py-1.5 rounded-lg bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer"
           >
             আপডেট
           </button>

@@ -40,28 +40,28 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             const isCurrent = currentTier === plan.tier;
 
             const borderClass = isGold
-              ? 'border-2 border-[#D4A017]'
+              ? 'border-2 border-[color:var(--rs-gold)]'
               : isRed
-                ? 'border-2 border-[#B92B27]'
-                : 'border-2 border-[#1B4D24]';
+                ? 'border-2 border-[color:var(--rs-accent)]'
+                : 'border-2 border-[color:var(--rs-primary)]';
 
             const headerClass = isGold
               ? 'bg-gradient-to-r from-[#B8860B] via-[#CFA021] to-[#E2B73B] text-white'
               : isRed
-                ? 'bg-gradient-to-r from-[#9E1C19] via-[#B92B27] to-[#D14E28] text-white'
-                : 'bg-gradient-to-r from-[#143A1B] via-[#1B4D24] to-[#266832] text-white';
+                ? 'bg-gradient-to-r from-[#9E1C19] via-[color:var(--rs-accent)] to-[#D14E28] text-white'
+                : 'bg-gradient-to-r from-[color:var(--rs-primary-dark)] via-[color:var(--rs-primary)] to-[#266832] text-white';
 
             const checkColor = isGold
               ? 'text-[#C69214]'
               : isRed
-                ? 'text-[#B92B27]'
-                : 'text-[#1B4D24]';
+                ? 'text-[color:var(--rs-accent)]'
+                : 'text-[color:var(--rs-primary)]';
 
             const buttonClass = isGold
               ? 'bg-[#C99A22] hover:bg-[#B58817] text-white'
               : isRed
                 ? 'bg-[#C84326] hover:bg-[#AF361C] text-white'
-                : 'bg-[#1B4D24] hover:bg-[#143A1B] text-white';
+                : 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white';
 
             const displayName = plan.name === 'Basic' ? 'বেসিক' : plan.name;
 
@@ -149,7 +149,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                           onClick={isBasicLocked ? undefined : () => onSelectPlan(plan)}
                           className={`w-full max-w-[210px] py-2.5 px-5 rounded-full text-sm font-bold whitespace-nowrap transition-all ${
                             isBasicLocked
-                              ? 'bg-[#1B4D24]/10 text-[#1B4D24] border border-[#1B4D24]/25 cursor-default shadow-none'
+                              ? 'bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/25 cursor-default shadow-none'
                               : `shadow-xs active:scale-[0.98] cursor-pointer ${buttonClass}`
                           }`}
                         >
@@ -164,7 +164,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
           })}
         </div>
         <p className="mt-6 text-center text-xs text-gray-600 max-w-2xl mx-auto leading-relaxed">
-          <span className="font-semibold text-[#1B4D24]">বিঃদ্রঃ</span> যেকোনো প্ল্যান আপগ্রেড করলে শুধু{' '}
+          <span className="font-semibold text-[color:var(--rs-primary)]">বিঃদ্রঃ</span> যেকোনো প্ল্যান আপগ্রেড করলে শুধু{' '}
           <span className="font-semibold text-[#1A1A1A]">প্রিমিয়াম রেসিপির কোটা</span> বৃদ্ধি পাবে — প্রতিটি অ্যাকাউন্ট থেকে ফ্রি রেসিপি সর্বোচ্চ{' '}
           <span className="font-numeral-bn font-semibold text-[#1A1A1A]">১০</span>টিই দেখা যাবে।
         </p>

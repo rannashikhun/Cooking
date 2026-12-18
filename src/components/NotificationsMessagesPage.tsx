@@ -136,7 +136,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
     return (
       <section className={`${scopeClass} max-w-lg mx-auto px-4 py-14 text-center`}>
         <div className="bg-white rounded-2xl border border-gray-200 p-8 space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center">
             <UserIcon className="w-7 h-7" />
           </div>
           <h1 className="font-display-bn text-xl font-bold text-[#1A1A1A]">
@@ -148,7 +148,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
           <button
             type="button"
             onClick={() => onNavigate({ page: 'login' })}
-            className="w-full py-3 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+            className="w-full py-3 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer transition-colors"
           >
             লগইন / নিবন্ধন পেজে যান
           </button>
@@ -173,7 +173,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
             onClick={() => onTabChange('notifications')}
             className={`inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
               activeTab === 'notifications'
-                ? 'bg-[#1B4D24] text-white shadow-xs'
+                ? 'bg-[color:var(--rs-primary)] text-white shadow-xs'
                 : 'text-gray-700 hover:text-[#1A1A1A] hover:bg-white/70'
             }`}
           >
@@ -184,7 +184,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                 className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center tabular-nums font-numeral-bn ${
                   activeTab === 'notifications'
                     ? 'bg-white/20 text-white'
-                    : 'bg-[#B92B27] text-white'
+                    : 'bg-[color:var(--rs-accent)] text-white'
                 }`}
               >
                 {unreadNotifCount > 99 ? '৯৯+' : toBengaliDigits(unreadNotifCount)}
@@ -199,7 +199,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
             onClick={() => onTabChange('messages')}
             className={`inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
               activeTab === 'messages'
-                ? 'bg-[#1B4D24] text-white shadow-xs'
+                ? 'bg-[color:var(--rs-primary)] text-white shadow-xs'
                 : 'text-gray-700 hover:text-[#1A1A1A] hover:bg-white/70'
             }`}
           >
@@ -210,7 +210,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                 className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center tabular-nums font-numeral-bn ${
                   activeTab === 'messages'
                     ? 'bg-white/20 text-white'
-                    : 'bg-[#B92B27] text-white'
+                    : 'bg-[color:var(--rs-accent)] text-white'
                 }`}
               >
                 {unreadDirectMessagesCount > 99
@@ -258,7 +258,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                   <button
                     type="button"
                     onClick={onMarkAllNotificationsRead}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold text-[#1B4D24] bg-[#EEF6EF] hover:bg-[#E1EFE3] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold text-[color:var(--rs-primary)] bg-[#EEF6EF] hover:bg-[#E1EFE3] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <CheckCheck className="w-4 h-4 shrink-0" />
                     সব পড়া হয়েছে
@@ -273,7 +273,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                     onClick={() => setNotifFilter('all')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                       notifFilter === 'all'
-                        ? 'bg-[#1B4D24] text-white'
+                        ? 'bg-[color:var(--rs-primary)] text-white'
                         : 'bg-[#F3F4F6] text-gray-700 hover:bg-gray-200/80'
                     }`}
                   >
@@ -284,7 +284,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                     onClick={() => setNotifFilter('unread')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                       notifFilter === 'unread'
-                        ? 'bg-[#1B4D24] text-white'
+                        ? 'bg-[color:var(--rs-primary)] text-white'
                         : 'bg-[#F3F4F6] text-gray-700 hover:bg-gray-200/80'
                     }`}
                   >
@@ -300,7 +300,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                       value={notifSearch}
                       onChange={(e) => setNotifSearch(e.target.value)}
                       placeholder="নোটিফিকেশন খুঁজুন..."
-                      className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F3F4F6] border border-transparent focus:border-[#1B4D24]/30 focus:bg-white rounded-full focus:outline-none transition-colors"
+                      className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F3F4F6] border border-transparent focus:border-[color:var(--rs-primary)]/30 focus:bg-white rounded-full focus:outline-none transition-colors"
                     />
                     {notifSearch && (
                       <button
@@ -361,7 +361,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                       <div
                         className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                           n.type === 'comment_reply'
-                            ? 'bg-[#1B4D24]/12 text-[#1B4D24]'
+                            ? 'bg-[color:var(--rs-primary)]/12 text-[color:var(--rs-primary)]'
                             : n.type === 'payment_approved'
                               ? 'bg-emerald-100 text-emerald-700'
                               : n.type === 'payment_rejected' || n.type === 'free_limit_reached'
@@ -415,7 +415,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                               <span aria-hidden="true">·</span>
                               <span
                                 className={`font-bold inline-flex items-center gap-0.5 ${
-                                  hasPricingAction ? 'text-[#B92B27]' : 'text-[#1B4D24]'
+                                  hasPricingAction ? 'text-[color:var(--rs-accent)]' : 'text-[color:var(--rs-primary)]'
                                 }`}
                               >
                                 {hasRecipeAction
@@ -432,7 +432,7 @@ export const NotificationsMessagesPage: React.FC<NotificationsMessagesPageProps>
                       {!n.isRead && (
                         <span
                           aria-label="অপঠিত"
-                          className="w-2.5 h-2.5 rounded-full bg-[#1B4D24] shrink-0 mt-2"
+                          className="w-2.5 h-2.5 rounded-full bg-[color:var(--rs-primary)] shrink-0 mt-2"
                         />
                       )}
                     </button>

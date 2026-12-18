@@ -268,7 +268,7 @@ const FontDropdownBox: React.FC<FontDropdownBoxProps> = ({ label, value, onChang
           setOpen(false);
         }}
         className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-          selected ? 'bg-[#1B4D24]/8 text-[#143A1B]' : 'hover:bg-gray-50 text-[#1A1A1A]'
+          selected ? 'bg-[color:var(--rs-primary)]/8 text-[color:var(--rs-primary-dark)]' : 'hover:bg-gray-50 text-[#1A1A1A]'
         }`}
       >
         <div className="min-w-0">
@@ -283,7 +283,7 @@ const FontDropdownBox: React.FC<FontDropdownBoxProps> = ({ label, value, onChang
             সহজ ও খাঁটি বাংলা রান্নার বিশ্বস্ত ঠিকানা
           </div>
         </div>
-        {selected && <Check className="w-4 h-4 text-[#1B4D24] shrink-0" />}
+        {selected && <Check className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />}
       </button>
     );
   };
@@ -298,7 +298,7 @@ const FontDropdownBox: React.FC<FontDropdownBoxProps> = ({ label, value, onChang
         onClick={() => setOpen((prev) => !prev)}
         className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border bg-white text-left transition-colors cursor-pointer ${
           open
-            ? 'border-[#1B4D24] ring-2 ring-[#1B4D24]/15'
+            ? 'border-[color:var(--rs-primary)] ring-2 ring-[color:var(--rs-primary)]/15'
             : 'border-gray-200 hover:border-gray-300'
         }`}
       >
@@ -314,7 +314,7 @@ const FontDropdownBox: React.FC<FontDropdownBoxProps> = ({ label, value, onChang
         </div>
         <ChevronDown
           className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#1B4D24]' : ''
+            open ? 'rotate-180 text-[color:var(--rs-primary)]' : ''
           }`}
         />
       </button>
@@ -326,13 +326,13 @@ const FontDropdownBox: React.FC<FontDropdownBoxProps> = ({ label, value, onChang
         >
           <div className="max-h-72 overflow-y-auto divide-y divide-gray-100">
             <div>
-              <div className="px-3.5 py-2 bg-[#FAFAF8] text-[11px] font-bold text-gray-500 border-b border-gray-100">
+              <div className="px-3.5 py-2 bg-[color:var(--rs-soft-bg)] text-[11px] font-bold text-gray-500 border-b border-gray-100">
                 আধুনিক ও বইয়ের বাংলা ফন্ট ({BOOK_FONTS.length}টি)
               </div>
               <div className="divide-y divide-gray-50">{BOOK_FONTS.map(renderFontOption)}</div>
             </div>
             <div>
-              <div className="px-3.5 py-2 bg-[#FAFAF8] text-[11px] font-bold text-gray-500 border-b border-gray-100">
+              <div className="px-3.5 py-2 bg-[color:var(--rs-soft-bg)] text-[11px] font-bold text-gray-500 border-b border-gray-100">
                 হাতের লেখা ও শৈল্পিক বাংলা ফন্ট ({HANDWRITING_FONTS.length}টি)
               </div>
               <div className="divide-y divide-gray-50">
@@ -394,7 +394,7 @@ const FontSizeDropdownBox: React.FC<FontSizeDropdownBoxProps> = ({ label, value,
         onClick={() => setOpen((prev) => !prev)}
         className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border bg-white text-left transition-colors cursor-pointer ${
           open
-            ? 'border-[#1B4D24] ring-2 ring-[#1B4D24]/15'
+            ? 'border-[color:var(--rs-primary)] ring-2 ring-[color:var(--rs-primary)]/15'
             : 'border-gray-200 hover:border-gray-300'
         }`}
       >
@@ -408,7 +408,7 @@ const FontSizeDropdownBox: React.FC<FontSizeDropdownBoxProps> = ({ label, value,
         </div>
         <ChevronDown
           className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#1B4D24]' : ''
+            open ? 'rotate-180 text-[color:var(--rs-primary)]' : ''
           }`}
         />
       </button>
@@ -429,12 +429,12 @@ const FontSizeDropdownBox: React.FC<FontSizeDropdownBoxProps> = ({ label, value,
                   setOpen(false);
                 }}
                 className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                  selected ? 'bg-[#1B4D24]/8 text-[#143A1B]' : 'hover:bg-gray-50 text-[#1A1A1A]'
+                  selected ? 'bg-[color:var(--rs-primary)]/8 text-[color:var(--rs-primary-dark)]' : 'hover:bg-gray-50 text-[#1A1A1A]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className={`w-10 h-8 rounded-lg border border-gray-200 bg-[#FAFAF8] flex items-center justify-center font-bold text-[#1A1A1A] shrink-0 ${samplePxByKey[opt.key]}`}
+                    className={`w-10 h-8 rounded-lg border border-gray-200 bg-[color:var(--rs-soft-bg)] flex items-center justify-center font-bold text-[#1A1A1A] shrink-0 ${samplePxByKey[opt.key]}`}
                   >
                     অআ
                   </span>
@@ -443,7 +443,7 @@ const FontSizeDropdownBox: React.FC<FontSizeDropdownBoxProps> = ({ label, value,
                     <div className="text-[11px] text-gray-500 truncate">{opt.description}</div>
                   </div>
                 </div>
-                {selected && <Check className="w-4 h-4 text-[#1B4D24] shrink-0" />}
+                {selected && <Check className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />}
               </button>
             );
           })}
@@ -542,7 +542,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
             </div>
             <div className="rounded-lg bg-white border border-gray-200 px-3 py-2">
               <div className="text-xs text-gray-500">প্রদেয় পরিমাণ</div>
-              <div className="text-sm font-bold text-[#B92B27] tabular-nums">২০০ টাকা</div>
+              <div className="text-sm font-bold text-[color:var(--rs-accent)] tabular-nums">২০০ টাকা</div>
             </div>
           </div>
           <p className="text-sm text-gray-700 leading-relaxed">
@@ -555,7 +555,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
     if (pageId === 'home') {
       return (
         <div className={`${scope} space-y-1.5`}>
-          <div className="text-xs font-bold text-[#1B4D24]">নতুন ও বাছাইকৃত রেসিপি</div>
+          <div className="text-xs font-bold text-[color:var(--rs-primary)]">নতুন ও বাছাইকৃত রেসিপি</div>
           <h4 className="font-display-bn text-lg font-bold text-[#1A1A1A] leading-snug">
             ঘরোয়া কাচ্চি বিরিয়ানি ও মাটন রেজালা
           </h4>
@@ -578,7 +578,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
             </p>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-xl font-bold text-[#B92B27] tabular-nums">২০০ টাকা</div>
+            <div className="text-xl font-bold text-[color:var(--rs-accent)] tabular-nums">২০০ টাকা</div>
             <div className="text-xs text-gray-500">১ মাস মেয়াদ</div>
           </div>
         </div>
@@ -588,7 +588,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
     if (pageId === 'blogTips') {
       return (
         <div className={`${scope} space-y-1.5`}>
-          <div className="text-xs font-bold text-[#1B4D24]">কিচেন টিপস ও বাংলা ব্লগ</div>
+          <div className="text-xs font-bold text-[color:var(--rs-primary)]">কিচেন টিপস ও বাংলা ব্লগ</div>
           <h4 className="font-display-bn text-lg font-bold text-[#1A1A1A] leading-snug">
             মাংস দ্রুত নরম ও রসালো করার ঘরোয়া কৌশল
           </h4>
@@ -642,7 +642,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
       {/* Top Action Header */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1B4D24]">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[color:var(--rs-primary)]">
             <Type className="w-4 h-4" />
             সম্পূর্ণ সাইটের পিসি ও মোবাইল ফন্ট নিয়ন্ত্রণ
           </div>
@@ -659,8 +659,8 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
           disabled={saving}
           className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-xs cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors ${
             hasAnyUnsavedChanges
-              ? 'bg-[#B92B27] hover:bg-[#99221F]'
-              : 'bg-[#1B4D24] hover:bg-[#143A1B]'
+              ? 'bg-[color:var(--rs-accent)] hover:bg-[#99221F]'
+              : 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)]'
           }`}
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -697,7 +697,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                 onClick={() => setActivePage(tab.id)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer -mb-px ${
                   isActive
-                    ? 'border-[#1B4D24] text-[#1B4D24] bg-[#1B4D24]/5 rounded-t-lg'
+                    ? 'border-[color:var(--rs-primary)] text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/5 rounded-t-lg'
                     : 'border-transparent text-gray-600 hover:text-[#1A1A1A] hover:bg-gray-50 rounded-t-lg'
                 }`}
               >
@@ -737,10 +737,10 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
           {/* PC & Mobile Separate Selector Cards */}
           <div className="grid lg:grid-cols-2 gap-5">
             {/* PC / Desktop Box Group */}
-            <div className="rounded-xl border border-gray-200 bg-[#FAFAF8] p-4 space-y-4">
+            <div className="rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1A1A1A]">
-                  <Monitor className="w-4 h-4 text-[#1B4D24]" />
+                  <Monitor className="w-4 h-4 text-[color:var(--rs-primary)]" />
                   কম্পিউটার / পিসি (PC) ভার্সন
                 </div>
                 <span className="text-[11px] font-semibold text-gray-500">স্ক্রিন ≥ ৭৬৮px</span>
@@ -760,16 +760,16 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
             </div>
 
             {/* Mobile Box Group */}
-            <div className="rounded-xl border border-gray-200 bg-[#FAFAF8] p-4 space-y-4">
+            <div className="rounded-xl border border-gray-200 bg-[color:var(--rs-soft-bg)] p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1A1A1A]">
-                  <Smartphone className="w-4 h-4 text-[#B92B27]" />
+                  <Smartphone className="w-4 h-4 text-[color:var(--rs-accent)]" />
                   মোবাইল ভার্সন
                 </div>
                 <button
                   type="button"
                   onClick={handleCopyPcToMobile}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B4D24] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
                   পিসির মতো করুন
@@ -805,14 +805,14 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                 className={`rounded-xl border p-4 space-y-2.5 ${
                   activePage === 'recipe'
                     ? 'border-[#DFD2BA] bg-[#FDF9EF]'
-                    : 'border-gray-200 bg-[#FAFAF8]'
+                    : 'border-gray-200 bg-[color:var(--rs-soft-bg)]'
                 }`}
               >
                 <div
                   className={`flex items-center justify-between text-xs font-bold pb-2 border-b ${
                     activePage === 'recipe'
                       ? 'text-[#8A7559] border-[#E8DEC8]'
-                      : 'text-[#1B4D24] border-gray-200'
+                      : 'text-[color:var(--rs-primary)] border-gray-200'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
@@ -836,14 +836,14 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                 className={`rounded-xl border p-4 space-y-2.5 ${
                   activePage === 'recipe'
                     ? 'border-[#DFD2BA] bg-[#FDF9EF]'
-                    : 'border-gray-200 bg-[#FAFAF8]'
+                    : 'border-gray-200 bg-[color:var(--rs-soft-bg)]'
                 }`}
               >
                 <div
                   className={`flex items-center justify-between text-xs font-bold pb-2 border-b ${
                     activePage === 'recipe'
                       ? 'text-[#8A7559] border-[#E8DEC8]'
-                      : 'text-[#B92B27] border-gray-200'
+                      : 'text-[color:var(--rs-accent)] border-gray-200'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
@@ -875,7 +875,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                     : 'অন্য ট্যাবে অসংরক্ষিত পরিবর্তন আছে — Save Changes ক্লিক করে সংরক্ষণ করুন।'}
                 </span>
               ) : justSaved ? (
-                <span className="inline-flex items-center gap-1.5 text-[#1B4D24]">
+                <span className="inline-flex items-center gap-1.5 text-[color:var(--rs-primary)]">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   পরিবর্তন সফলভাবে সংরক্ষণ ও কার্যকর করা হয়েছে!
                 </span>
@@ -900,8 +900,8 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                 disabled={saving}
                 className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors ${
                   hasAnyUnsavedChanges
-                    ? 'bg-[#B92B27] hover:bg-[#99221F] shadow-sm'
-                    : 'bg-[#1B4D24] hover:bg-[#143A1B]'
+                    ? 'bg-[color:var(--rs-accent)] hover:bg-[#99221F] shadow-sm'
+                    : 'bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)]'
                 }`}
               >
                 {saving ? (
@@ -927,7 +927,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#FAFAF8] border-b border-gray-100 text-[11px] font-bold text-gray-500">
+              <tr className="bg-[color:var(--rs-soft-bg)] border-b border-gray-100 text-[11px] font-bold text-gray-500">
                 <th className="py-2.5 px-5">পেজ / অংশ</th>
                 <th className="py-2.5 px-4">কম্পিউটার / পিসি (PC)</th>
                 <th className="py-2.5 px-5 text-right">মোবাইল ভার্সন</th>
@@ -943,26 +943,26 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
                     key={tab.id}
                     onClick={() => setActivePage(tab.id)}
                     className={`transition-colors cursor-pointer ${
-                      isSelected ? 'bg-[#1B4D24]/5' : 'hover:bg-gray-50'
+                      isSelected ? 'bg-[color:var(--rs-primary)]/5' : 'hover:bg-gray-50'
                     }`}
                   >
                     <td className="py-2.5 px-5 font-semibold text-[#1A1A1A] whitespace-nowrap">
                       <span className="inline-flex items-center gap-2">
                         <Icon
-                          className={`w-4 h-4 ${isSelected ? 'text-[#1B4D24]' : 'text-gray-400'}`}
+                          className={`w-4 h-4 ${isSelected ? 'text-[color:var(--rs-primary)]' : 'text-gray-400'}`}
                         />
                         {tab.label}
                       </span>
                     </td>
                     <td className="py-2.5 px-4 text-gray-700 whitespace-nowrap tabular-nums">
                       {getFontMeta(tabVals.pcFont).label}{' '}
-                      <span className="text-[#1B4D24] font-bold">
+                      <span className="text-[color:var(--rs-primary)] font-bold">
                         ({getFontSizeMeta(tabVals.pcSize).scaleLabel})
                       </span>
                     </td>
                     <td className="py-2.5 px-5 text-right text-gray-700 whitespace-nowrap tabular-nums">
                       {getFontMeta(tabVals.mobileFont).label}{' '}
-                      <span className="text-[#B92B27] font-bold">
+                      <span className="text-[color:var(--rs-accent)] font-bold">
                         ({getFontSizeMeta(tabVals.mobileSize).scaleLabel})
                       </span>
                     </td>
@@ -979,7 +979,7 @@ export const AdminFontSettingsTab: React.FC<AdminFontSettingsTabProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? 'সংরক্ষণ হচ্ছে...' : 'Save Changes · সব পরিবর্তন সংরক্ষণ করুন'}

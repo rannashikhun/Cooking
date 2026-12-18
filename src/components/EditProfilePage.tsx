@@ -111,7 +111,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
     return (
       <section className={`${profileScopeClass} max-w-lg mx-auto px-4 py-14 text-center`}>
         <div className="bg-white rounded-3xl border border-gray-200 p-8 shadow-xs space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center">
             <UserIcon className="w-8 h-8" />
           </div>
           <h1 className="font-display-bn text-2xl font-bold text-[#1A1A1A]">Edit Profile</h1>
@@ -121,7 +121,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'login' })}
-            className="w-full py-3 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer"
           >
             লগইন / নিবন্ধন পেজে যান
           </button>
@@ -273,7 +273,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
           onClick={() => onNavigate({ page: 'profile' })}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-xs sm:text-sm font-bold text-[#1A1A1A] transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4 text-[#1B4D24]" />
+          <ArrowLeft className="w-4 h-4 text-[color:var(--rs-primary)]" />
           <span>প্রোফাইলে ফিরে যান</span>
         </button>
 
@@ -304,21 +304,21 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
               disabled={uploadingPhoto || preparingPhoto}
               onClick={() => setShowPhotoMenu(true)}
               aria-label="প্রোফাইল পিক অপশন দেখুন"
-              className="relative block rounded-full focus:outline-none focus:ring-2 focus:ring-[#1B4D24]/40 cursor-pointer group disabled:opacity-60"
+              className="relative block rounded-full focus:outline-none focus:ring-2 focus:ring-[color:var(--rs-primary)]/40 cursor-pointer group disabled:opacity-60"
             >
               {user.photoURL ? (
                 <img
                   src={user.photoURL}
                   alt={user.displayName}
                   referrerPolicy="no-referrer"
-                  className="w-24 h-24 rounded-full object-cover border-2 border-[#1B4D24]/25 group-hover:opacity-90 transition-opacity"
+                  className="w-24 h-24 rounded-full object-cover border-2 border-[color:var(--rs-primary)]/25 group-hover:opacity-90 transition-opacity"
                 />
               ) : (
-                <div className="w-24 h-24 rounded-full bg-[#1B4D24] text-white flex items-center justify-center text-3xl font-bold group-hover:opacity-90 transition-opacity">
+                <div className="w-24 h-24 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center text-3xl font-bold group-hover:opacity-90 transition-opacity">
                   {user.displayName.charAt(0)}
                 </div>
               )}
-              <span className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center text-[#1B4D24]">
+              <span className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center text-[color:var(--rs-primary)]">
                 {uploadingPhoto || preparingPhoto ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
@@ -335,9 +335,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
             {displayContact && (
               <p className="font-numeral-bn text-[11px] sm:text-xs text-gray-500 mt-1 inline-flex items-center justify-center sm:justify-start gap-1.5 break-all">
                 {displayContact.includes('@') ? (
-                  <Mail className="w-3.5 h-3.5 text-[#1B4D24] shrink-0" />
+                  <Mail className="w-3.5 h-3.5 text-[color:var(--rs-primary)] shrink-0" />
                 ) : (
-                  <Phone className="w-3.5 h-3.5 text-[#1B4D24] shrink-0" />
+                  <Phone className="w-3.5 h-3.5 text-[color:var(--rs-primary)] shrink-0" />
                 )}
                 <span>{displayContact}</span>
               </p>
@@ -346,7 +346,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
             <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <label
                 htmlFor={photoInputId}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold transition-colors cursor-pointer select-none ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold transition-colors cursor-pointer select-none ${
                   uploadingPhoto || preparingPhoto ? 'pointer-events-none opacity-60' : ''
                 }`}
               >
@@ -369,7 +369,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                 onClick={() => setShowPhotoViewer(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 text-[#1B4D24]" />
+                <Eye className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
                 <span>ভিউ প্রোফাইল পিক</span>
               </button>
             </div>
@@ -377,7 +377,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
         </div>
 
         {photoMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#1B4D24] flex items-center gap-2">
+          <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[color:var(--rs-primary)] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{photoMsg}</span>
           </div>
@@ -421,7 +421,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="আপনার পূর্ণ নাম লিখুন"
-                className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[#FAFAF8] focus:bg-white focus:outline-none focus:border-[#1B4D24] transition-colors"
+                className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[color:var(--rs-soft-bg)] focus:bg-white focus:outline-none focus:border-[color:var(--rs-primary)] transition-colors"
               />
             </div>
           </div>
@@ -443,7 +443,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="যেমন: ধানমন্ডি, ঢাকা"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[#FAFAF8] focus:bg-white focus:outline-none focus:border-[#1B4D24] transition-colors"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[color:var(--rs-soft-bg)] focus:bg-white focus:outline-none focus:border-[color:var(--rs-primary)] transition-colors"
                 />
               </div>
             </div>
@@ -465,7 +465,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                   value={ageInput}
                   onChange={(e) => setAgeInput(e.target.value)}
                   placeholder="যেমন: ২৫"
-                  className="font-numeral-bn w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[#FAFAF8] focus:bg-white focus:outline-none focus:border-[#1B4D24] transition-colors"
+                  className="font-numeral-bn w-full pl-10 pr-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-[color:var(--rs-soft-bg)] focus:bg-white focus:outline-none focus:border-[color:var(--rs-primary)] transition-colors"
                 />
               </div>
             </div>
@@ -473,7 +473,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
         </div>
 
         {infoMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#1B4D24] flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[color:var(--rs-primary)] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{infoMsg}</span>
           </div>
@@ -488,7 +488,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
           <button
             type="submit"
             disabled={savingInfo}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
           >
             {savingInfo ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -510,7 +510,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
             <KeyRound className="w-4 h-4 text-[#C69214]" />
             <span>পাসওয়ার্ড পরিবর্তন করুন</span>
           </h2>
-          <p className="text-xs text-[#1B4D24] font-medium mt-1 leading-relaxed">
+          <p className="text-xs text-[color:var(--rs-primary)] font-medium mt-1 leading-relaxed">
             এখানে নতুন পাসওয়ার্ড লিখুন, পুরাতন পাসওয়ার্ড মনে না থাকলেও চলবে
           </p>
         </div>
@@ -534,7 +534,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="এখানে নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর)"
-              className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm placeholder:text-[10.5px] sm:placeholder:text-xs border border-gray-200 rounded-xl bg-[#FAFAF8] focus:bg-white focus:outline-none focus:border-[#1B4D24] transition-colors"
+              className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm placeholder:text-[10.5px] sm:placeholder:text-xs border border-gray-200 rounded-xl bg-[color:var(--rs-soft-bg)] focus:bg-white focus:outline-none focus:border-[color:var(--rs-primary)] transition-colors"
             />
             <button
               type="button"
@@ -548,7 +548,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
         </div>
 
         {passwordMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#1B4D24] flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[color:var(--rs-primary)] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{passwordMsg}</span>
           </div>
@@ -560,7 +560,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B92B27] hover:bg-[#9C221F] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[color:var(--rs-accent)] hover:bg-[#9C221F] text-white text-xs font-bold cursor-pointer"
               >
                 লগআউট করে পুনরায় লগইন করুন
               </button>
@@ -627,7 +627,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                       }}
                       className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl hover:bg-[#F5F7F5] text-left text-sm font-bold text-[#1A1A1A] transition-all duration-150 active:scale-[0.98] cursor-pointer"
                     >
-                      <span className="w-9 h-9 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
                         <Eye className="w-4 h-4" />
                       </span>
                       <span>ভিউ প্রোফাইল পিক</span>
@@ -689,7 +689,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                       <img
                         src={pendingPhotoPreview}
                         alt="নতুন প্রোফাইল ছবি প্রিভিউ"
-                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full object-cover border-4 border-[#1B4D24]/20 shadow-md"
+                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full object-cover border-4 border-[color:var(--rs-primary)]/20 shadow-md"
                       />
                     </div>
 
@@ -704,7 +704,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                         type="button"
                         disabled={uploadingPhoto}
                         onClick={handleSavePendingPhoto}
-                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all duration-150"
+                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all duration-150"
                       >
                         {uploadingPhoto ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -721,7 +721,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                             uploadingPhoto ? 'pointer-events-none opacity-50' : ''
                           }`}
                         >
-                          <ImageIcon className="w-3.5 h-3.5 text-[#1B4D24]" />
+                          <ImageIcon className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
                           <span>অন্য ছবি বাছুন</span>
                         </label>
                         <button
@@ -778,7 +778,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
                           className="w-60 h-60 sm:w-68 sm:h-68 rounded-2xl object-cover border border-gray-200 shadow-md"
                         />
                       ) : (
-                        <div className="w-52 h-52 rounded-full bg-[#1B4D24] text-white flex items-center justify-center text-6xl font-bold shadow-md">
+                        <div className="w-52 h-52 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center text-6xl font-bold shadow-md">
                           {user.displayName.charAt(0)}
                         </div>
                       )}
@@ -786,7 +786,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({
 
                     <label
                       htmlFor={photoInputId}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer select-none active:scale-[0.98] transition-transform duration-150"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer select-none active:scale-[0.98] transition-transform duration-150"
                     >
                       <Camera className="w-4 h-4" />
                       <span>প্রোফাইল পিক পরিবর্তন করুন</span>

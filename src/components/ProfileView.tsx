@@ -276,7 +276,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     return (
       <section className={`${profileScopeClass} max-w-lg mx-auto px-4 py-14 text-center`}>
         <div className="bg-white rounded-3xl border border-gray-200 p-8 shadow-xs space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center">
             <UserIcon className="w-8 h-8" />
           </div>
           <h1 className="font-display-bn text-2xl font-bold text-[#1A1A1A]">
@@ -288,7 +288,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'login' })}
-            className="w-full py-3 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-base font-bold cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-base font-bold cursor-pointer"
           >
             লগইন / নিবন্ধন পেজে যান
           </button>
@@ -410,7 +410,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'pricing' })}
-            className="h-10 px-4 rounded-xl bg-[#B92B27] hover:bg-[#9C221F] text-white text-sm font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
+            className="h-10 px-4 rounded-xl bg-[color:var(--rs-accent)] hover:bg-[#9C221F] text-white text-sm font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
           >
             এখনই রিনিউ করুন →
           </button>
@@ -427,7 +427,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 disabled={uploadingPhoto || preparingPhoto}
                 onClick={() => setShowPhotoMenu(true)}
                 aria-label="প্রোফাইল পিক অপশন খুলুন"
-                className="relative block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1B4D24]/25 cursor-pointer group disabled:opacity-60"
+                className="relative block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--rs-primary)]/25 cursor-pointer group disabled:opacity-60"
               >
                 {user.photoURL ? (
                   <img
@@ -437,12 +437,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full object-cover bg-gray-100 group-hover:opacity-90 transition-opacity"
                   />
                 ) : (
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-[#EAF2EB] text-[#1B4D24] flex items-center justify-center text-2xl lg:text-3xl font-bold group-hover:opacity-90 transition-opacity">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-[#EAF2EB] text-[color:var(--rs-primary)] flex items-center justify-center text-2xl lg:text-3xl font-bold group-hover:opacity-90 transition-opacity">
                     {user.displayName.charAt(0)}
                   </div>
                 )}
 
-                <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 lg:w-8 lg:h-8 rounded-full bg-white shadow-md flex items-center justify-center text-[#1B4D24] group-hover:bg-gray-50">
+                <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 lg:w-8 lg:h-8 rounded-full bg-white shadow-md flex items-center justify-center text-[color:var(--rs-primary)] group-hover:bg-gray-50">
                   {uploadingPhoto || preparingPhoto ? (
                     <Loader2 className="w-3.5 h-3.5 lg:w-4 lg:h-4 animate-spin" />
                   ) : (
@@ -498,7 +498,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {/* Plan + status chips */}
           <div className="mt-4 flex flex-wrap items-center lg:justify-center gap-1.5 text-xs font-semibold">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF6DF] text-[#7A5605]">
-              <Crown className="w-3.5 h-3.5 text-[#D4A017]" />
+              <Crown className="w-3.5 h-3.5 text-[color:var(--rs-gold)]" />
               {planLabel}
             </span>
             <span
@@ -524,7 +524,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'admin' })}
-                className="w-full h-10 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                className="w-full h-10 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" />
                 {user.role === 'admin' ? 'এডমিন প্যানেল' : 'মোডারেটর প্যানেল'}
@@ -536,13 +536,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() => onNavigate({ page: 'pricing' })}
                 className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#FFF6DF] hover:bg-[#FCEBC0] text-[#7A5605] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
               >
-                <Crown className="w-4 h-4 text-[#D4A017] shrink-0" />
+                <Crown className="w-4 h-4 text-[color:var(--rs-gold)] shrink-0" />
                 <span>প্ল্যান আপগ্রেড</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'edit-profile' })}
-                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#E8F3EA] hover:bg-[#DAECDD] text-[#1B4D24] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+                className="h-10 px-2 lg:px-3.5 rounded-xl bg-[#E8F3EA] hover:bg-[#DAECDD] text-[color:var(--rs-primary)] text-xs sm:text-sm font-semibold flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
                 <span>প্রোফাইল এডিট</span>
@@ -559,7 +559,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
 
           {photoMsg && (
-            <div className="mt-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-sm font-semibold text-[#1B4D24]">
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-sm font-semibold text-[color:var(--rs-primary)]">
               {photoMsg}
             </div>
           )}
@@ -583,7 +583,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   সাবস্ক্রিপশন লেনদেন ও যাচাই স্ট্যাটাস
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                  বর্তমান প্ল্যান: <span className="font-bold text-[#1B4D24]">{planLabel}</span>
+                  বর্তমান প্ল্যান: <span className="font-bold text-[color:var(--rs-primary)]">{planLabel}</span>
                   {isPaidTier && expiresDateLabel ? ` · মেয়াদ শেষ: ${expiresDateLabel}` : ''}
                 </p>
               </div>
@@ -591,7 +591,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'pricing' })}
-                className="w-full sm:w-auto h-10 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold whitespace-nowrap cursor-pointer transition-colors"
+                className="w-full sm:w-auto h-10 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Crown className="w-4 h-4 text-[#F4C430]" />
                 {paidActive ? 'প্ল্যান আপগ্রেড / কোটা বাড়ান' : 'প্রো প্ল্যান কিনুন / রিনিউ'}
@@ -617,7 +617,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               <div className="p-3 sm:p-4 rounded-xl bg-[#EDF6EF]">
                 <p className="text-[11px] sm:text-xs text-gray-500 font-medium">ফ্রি রেসিপি কোটা</p>
-                <p className="mt-1 text-sm sm:text-lg font-bold text-[#1B4D24] tabular-nums leading-snug">
+                <p className="mt-1 text-sm sm:text-lg font-bold text-[color:var(--rs-primary)] tabular-nums leading-snug">
                   {user.role === 'admin'
                     ? 'সীমাহীন'
                     : `${toBengaliDigits(Math.min(freeUsedCount, FREE_RECIPE_LIMIT))} / ${toBengaliDigits(FREE_RECIPE_LIMIT)} টি`}
@@ -631,7 +631,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               <div className="p-3 sm:p-4 rounded-xl bg-[#FDF1EF]">
                 <p className="text-[11px] sm:text-xs text-gray-500 font-medium">প্রিমিয়াম রেসিপি কোটা</p>
-                <p className="mt-1 text-sm sm:text-lg font-bold text-[#B92B27] tabular-nums leading-snug">
+                <p className="mt-1 text-sm sm:text-lg font-bold text-[color:var(--rs-accent)] tabular-nums leading-snug">
                   {user.role === 'admin'
                     ? 'সীমাহীন'
                     : `${toBengaliDigits(premiumUnlockedIds.length)} / ${toBengaliDigits(premiumQuotaTotal)} টি`}
@@ -650,7 +650,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div className="space-y-1.5">
                 <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${paidActive ? 'bg-[#C69214]' : 'bg-[#1B4D24]'}`}
+                    className={`h-full rounded-full transition-all duration-300 ${paidActive ? 'bg-[#C69214]' : 'bg-[color:var(--rs-primary)]'}`}
                     style={{
                       width: `${Math.min(
                         100,
@@ -676,7 +676,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate({ page: 'pricing' })}
-                    className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                    className="font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                   >
                     {paidActive ? 'একাধিকবার আপগ্রেড করে কোটা বাড়ান →' : 'প্রো প্ল্যান কিনে আনলক করুন →'}
                   </button>
@@ -704,7 +704,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         </p>
                       </div>
                       <div className="text-right tabular-nums shrink-0">
-                        <p className="font-bold text-[#1B4D24]">{toBengaliDigits(ord.amount)} টাকা</p>
+                        <p className="font-bold text-[color:var(--rs-primary)]">{toBengaliDigits(ord.amount)} টাকা</p>
                         <p
                           className={`text-xs font-semibold ${
                             ord.status === 'active'
@@ -728,7 +728,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className={`${cardCls} p-4 sm:p-6`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <h2 className="flex items-center gap-2.5 font-display-bn text-base sm:text-lg font-bold text-[#1A1A1A]">
-                <span className="w-8 h-8 rounded-lg bg-[#E8F3EA] text-[#1B4D24] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-lg bg-[#E8F3EA] text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
                 </span>
                 আপনার দেখা রেসিপি গুলো
@@ -738,7 +738,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveRecipeTab('free')}
-                  className={tabBtnCls(activeRecipeTab === 'free', 'text-[#1B4D24]')}
+                  className={tabBtnCls(activeRecipeTab === 'free', 'text-[color:var(--rs-primary)]')}
                 >
                   <BookOpen className="w-3.5 h-3.5 shrink-0" />
                   <span>ফ্রি রেসিপি ({toBengaliDigits(freeRecipeItems.length)})</span>
@@ -756,7 +756,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveRecipeTab('favorites')}
-                  className={`hidden md:inline-flex ${tabBtnCls(activeRecipeTab === 'favorites', 'text-[#B92B27]')}`}
+                  className={`hidden md:inline-flex ${tabBtnCls(activeRecipeTab === 'favorites', 'text-[color:var(--rs-accent)]')}`}
                 >
                   <Heart className="w-3.5 h-3.5 shrink-0" />
                   <span>প্রিয় রেসিপি ({toBengaliDigits(favoriteRecipes.length)})</span>
@@ -775,7 +775,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate({ page: 'pricing' })}
-                        className="font-bold text-[#B92B27] hover:underline cursor-pointer"
+                        className="font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
                       >
                         {paidActive ? 'প্রিমিয়াম কোটা বাড়ান →' : 'প্রো প্ল্যান কিনুন →'}
                       </button>
@@ -799,12 +799,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       >
                         <div className="relative shrink-0">
                           <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
-                          <span className={`${numBadgeCls} bg-[#1B4D24]`}>{toBengaliDigits(idx + 1)}</span>
+                          <span className={`${numBadgeCls} bg-[color:var(--rs-primary)]`}>{toBengaliDigits(idx + 1)}</span>
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm sm:text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
                           <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] text-[11px] font-bold">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] text-[11px] font-bold">
                               ফ্রি রেসিপি
                             </span>
                             <span className="text-xs text-gray-500">{recipe.cookTime}</span>
@@ -910,7 +910,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   >
                     <div className="relative shrink-0">
                       <img src={recipe.imageUrl} alt={recipe.title} referrerPolicy="no-referrer" className={recipeImgCls} />
-                      <span className={`${numBadgeCls} bg-[#B92B27]`}>{toBengaliDigits(idx + 1)}</span>
+                      <span className={`${numBadgeCls} bg-[color:var(--rs-accent)]`}>{toBengaliDigits(idx + 1)}</span>
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm sm:text-base font-bold text-[#1A1A1A] truncate">{recipe.title}</p>
@@ -969,7 +969,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       }}
                       className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl hover:bg-[#F5F7F5] text-left text-sm font-bold text-[#1A1A1A] transition-all duration-150 active:scale-[0.98] cursor-pointer"
                     >
-                      <span className="w-9 h-9 rounded-full bg-[#1B4D24]/10 text-[#1B4D24] flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center shrink-0">
                         <Eye className="w-4 h-4" />
                       </span>
                       <span>ভিউ প্রোফাইল পিক</span>
@@ -1031,7 +1031,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <img
                         src={pendingPhotoPreview}
                         alt="নতুন প্রোফাইল ছবি প্রিভিউ"
-                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full object-cover border-4 border-[#1B4D24]/20 shadow-md"
+                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full object-cover border-4 border-[color:var(--rs-primary)]/20 shadow-md"
                       />
                     </div>
 
@@ -1046,7 +1046,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         type="button"
                         disabled={uploadingPhoto}
                         onClick={handleSavePendingPhoto}
-                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all duration-150"
+                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all duration-150"
                       >
                         {uploadingPhoto ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -1063,7 +1063,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             uploadingPhoto ? 'pointer-events-none opacity-50' : ''
                           }`}
                         >
-                          <ImageIcon className="w-3.5 h-3.5 text-[#1B4D24]" />
+                          <ImageIcon className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
                           <span>অন্য ছবি বাছুন</span>
                         </label>
                         <button
@@ -1120,7 +1120,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           className="w-60 h-60 sm:w-68 sm:h-68 rounded-2xl object-cover border border-gray-200 shadow-md"
                         />
                       ) : (
-                        <div className="w-52 h-52 rounded-full bg-[#1B4D24] text-white flex items-center justify-center text-6xl font-bold shadow-md">
+                        <div className="w-52 h-52 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center text-6xl font-bold shadow-md">
                           {user.displayName.charAt(0)}
                         </div>
                       )}
@@ -1128,7 +1128,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
                     <label
                       htmlFor={photoInputId}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer select-none active:scale-[0.98] transition-transform duration-150"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer select-none active:scale-[0.98] transition-transform duration-150"
                     >
                       <Camera className="w-4 h-4" />
                       <span>প্রোফাইল পিক পরিবর্তন করুন</span>

@@ -29,17 +29,17 @@ const TYPE_META: Record<
 > = {
   recipe: {
     label: 'রেসিপি',
-    badgeClass: 'bg-[#EEF6EF] text-[#1B4D24] border-[#1B4D24]/20',
+    badgeClass: 'bg-[#EEF6EF] text-[color:var(--rs-primary)] border-[color:var(--rs-primary)]/20',
     Icon: UtensilsCrossed,
   },
   tip: {
     label: 'টিপস',
-    badgeClass: 'bg-[#FFFBEB] text-[#9A7209] border-[#D4A017]/30',
+    badgeClass: 'bg-[#FFFBEB] text-[#9A7209] border-[color:var(--rs-gold)]/30',
     Icon: BookOpen,
   },
   blog: {
     label: 'ব্লগ পোস্ট',
-    badgeClass: 'bg-[#FDF5F3] text-[#B92B27] border-[#B92B27]/20',
+    badgeClass: 'bg-[#FDF5F3] text-[color:var(--rs-accent)] border-[color:var(--rs-accent)]/20',
     Icon: FileText,
   },
 };
@@ -156,8 +156,8 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
       {/* Top Info Banner */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#FDF5F3] border border-[#B92B27]/20 flex items-center justify-center shrink-0">
-            <Trash2 className="w-5 h-5 text-[#B92B27]" />
+          <div className="w-11 h-11 rounded-2xl bg-[#FDF5F3] border border-[color:var(--rs-accent)]/20 flex items-center justify-center shrink-0">
+            <Trash2 className="w-5 h-5 text-[color:var(--rs-accent)]" />
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[#1A1A1A]">
@@ -178,7 +178,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                   type="button"
                   disabled={emptying}
                   onClick={handleEmptyAllClick}
-                  className="px-2.5 py-1 rounded-lg bg-[#B92B27] hover:bg-[#991F1C] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="px-2.5 py-1 rounded-lg bg-[color:var(--rs-accent)] hover:bg-[#991F1C] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   {emptying ? 'মুছছে...' : 'হ্যাঁ, মুছুন'}
                 </button>
@@ -221,7 +221,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
             onClick={() => setFilterType(tab.id)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
               filterType === tab.id
-                ? 'bg-[#1B4D24] text-white'
+                ? 'bg-[color:var(--rs-primary)] text-white'
                 : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
             }`}
           >
@@ -265,8 +265,8 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                       className="w-16 h-14 rounded-xl object-cover shrink-0 border border-gray-100"
                     />
                   ) : (
-                    <div className="w-14 h-14 rounded-xl bg-[#FAFAF8] border border-gray-200 flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5 text-[#1B4D24]" />
+                    <div className="w-14 h-14 rounded-xl bg-[color:var(--rs-soft-bg)] border border-gray-200 flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5 text-[color:var(--rs-primary)]" />
                     </div>
                   )}
 
@@ -285,7 +285,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                       )}
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-bold tabular-nums ${
-                          remainingDays <= 5 ? 'text-[#B92B27]' : 'text-amber-700'
+                          remainingDays <= 5 ? 'text-[color:var(--rs-accent)]' : 'text-amber-700'
                         }`}
                       >
                         <Clock className="w-3 h-3" />
@@ -315,7 +315,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handlePermanentDeleteClick(item)}
-                        className="px-2.5 py-1 rounded-lg bg-[#B92B27] hover:bg-[#991F1C] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="px-2.5 py-1 rounded-lg bg-[color:var(--rs-accent)] hover:bg-[#991F1C] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         {isBusy ? 'মুছছে...' : 'হ্যাঁ'}
                       </button>
@@ -334,7 +334,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleRestoreClick(item)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         {isBusy ? 'পুনরুদ্ধার হচ্ছে...' : 'পুনরুদ্ধার করুন'}

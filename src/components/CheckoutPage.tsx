@@ -43,7 +43,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ page: 'pricing' })}
-          className="h-12 px-6 rounded-2xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-base font-bold cursor-pointer transition-colors"
+          className="h-12 px-6 rounded-2xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-base font-bold cursor-pointer transition-colors"
         >
           সদস্যপদ পেজে যান
         </button>
@@ -110,7 +110,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const planDisplayName = plan.name === 'Basic' ? 'বেসিক' : plan.name;
   const inputCls =
-    'w-full h-11 pr-3 text-base text-[#1A1A1A] bg-white border border-gray-200 rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:border-[#1B4D24] focus:ring-4 focus:ring-[#1B4D24]/10 transition-all';
+    'w-full h-11 pr-3 text-base text-[#1A1A1A] bg-white border border-gray-200 rounded-xl placeholder:text-gray-400 placeholder:text-sm focus:outline-none focus:border-[color:var(--rs-primary)] focus:ring-4 focus:ring-[color:var(--rs-primary)]/10 transition-all';
   const labelCls = 'block text-xs sm:text-sm font-semibold text-gray-600 mb-1.5';
   const showPaymentSteps = !submittedStatus && !!user && !isFree;
   const noteText = isFree
@@ -133,7 +133,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const StepHead = ({ num, title, hint }: { num: string; title: string; hint?: string }) => (
     <div className="flex items-center gap-2.5 mb-3">
-      <span className="w-7 h-7 rounded-full bg-white text-[#1B4D24] text-sm font-bold flex items-center justify-center shadow-sm ring-1 ring-black/5 shrink-0">
+      <span className="w-7 h-7 rounded-full bg-white text-[color:var(--rs-primary)] text-sm font-bold flex items-center justify-center shadow-sm ring-1 ring-black/5 shrink-0">
         {num}
       </span>
       <div className="min-w-0">
@@ -152,7 +152,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           onClick={() => onNavigate({ page: 'pricing' })}
           aria-label="সব সদস্যপদ প্ল্যানে ফিরুন"
           title="সব সদস্যপদ প্ল্যানে ফিরুন"
-          className="w-9 h-9 -ml-1 shrink-0 rounded-full flex items-center justify-center text-gray-600 hover:text-[#1B4D24] hover:bg-[#1B4D24]/5 cursor-pointer transition-colors"
+          className="w-9 h-9 -ml-1 shrink-0 rounded-full flex items-center justify-center text-gray-600 hover:text-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary)]/5 cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
@@ -164,7 +164,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ page: 'pricing' })}
-          className="hidden md:inline-flex ml-auto items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-[#1B4D24] cursor-pointer transition-colors"
+          className="hidden md:inline-flex ml-auto items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-[color:var(--rs-primary)] cursor-pointer transition-colors"
         >
           সব সদস্যপদ প্ল্যানে ফিরুন
         </button>
@@ -173,7 +173,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       <div className="flex flex-col md:grid md:grid-cols-[300px_1fr] gap-4 md:gap-6 items-start">
         {/* Left: order summary */}
         <aside className="w-full md:sticky md:top-24 rounded-2xl overflow-hidden bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_28px_rgba(16,24,40,0.07)]">
-          <div className="relative bg-gradient-to-br from-[#1B4D24] to-[#2D6A3A] text-white px-5 py-4 md:py-6 overflow-hidden">
+          <div className="relative bg-gradient-to-br from-[color:var(--rs-primary)] to-[#2D6A3A] text-white px-5 py-4 md:py-6 overflow-hidden">
             <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10" aria-hidden="true" />
             <span className="absolute right-10 -bottom-10 w-20 h-20 rounded-full bg-white/5" aria-hidden="true" />
             <div className="relative flex items-center justify-between gap-3 md:block">
@@ -194,7 +194,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <span className="font-bold text-[#1A1A1A] tabular-nums">{plan.priceLabel}</span>
             </div>
             <p className="flex items-start gap-2 text-xs text-gray-500 leading-relaxed pt-3 border-t border-dashed border-gray-200">
-              <ShieldCheck className="w-4 h-4 text-[#1B4D24] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
               <span>{noteText}</span>
             </p>
           </div>
@@ -203,8 +203,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         {/* Right: steps / status */}
         <div className="w-full space-y-3 md:space-y-4">
           {submittedStatus === 'pending' && (
-            <div className="p-6 rounded-2xl bg-[#FFFBEB] border border-dashed border-[#D4A017]/50 text-center space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-full bg-[#D4A017]/20 text-[#9A7209] flex items-center justify-center">
+            <div className="p-6 rounded-2xl bg-[#FFFBEB] border border-dashed border-[color:var(--rs-gold)]/50 text-center space-y-3">
+              <div className="w-12 h-12 mx-auto rounded-full bg-[color:var(--rs-gold)]/20 text-[#9A7209] flex items-center justify-center">
                 <Clock className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-[#1A1A1A]">পেমেন্টের প্রমাণ সফলভাবে জমা হয়েছে!</h2>
@@ -226,7 +226,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'profile' })}
-                className="h-11 px-6 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+                className="h-11 px-6 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer transition-colors"
               >
                 প্রোফাইলে স্ট্যাটাস দেখুন
               </button>
@@ -234,13 +234,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           )}
 
           {submittedStatus === 'active' && (
-            <div className="p-6 rounded-2xl bg-[#F1F8F2] border border-dashed border-[#1B4D24]/30 text-center space-y-3">
-              <CheckCircle2 className="w-12 h-12 mx-auto text-[#1B4D24]" />
-              <h2 className="text-lg font-bold text-[#1B4D24]">{planDisplayName} প্ল্যান সক্রিয় হয়েছে!</h2>
+            <div className="p-6 rounded-2xl bg-[#F1F8F2] border border-dashed border-[color:var(--rs-primary)]/30 text-center space-y-3">
+              <CheckCircle2 className="w-12 h-12 mx-auto text-[color:var(--rs-primary)]" />
+              <h2 className="text-lg font-bold text-[color:var(--rs-primary)]">{planDisplayName} প্ল্যান সক্রিয় হয়েছে!</h2>
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'recipes' })}
-                className="h-11 px-6 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+                className="h-11 px-6 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer transition-colors"
               >
                 রেসিপি দেখুন
               </button>
@@ -255,7 +255,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <button
                 type="button"
                 onClick={goToLogin}
-                className="h-11 px-6 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] text-white text-sm font-bold cursor-pointer transition-colors"
+                className="h-11 px-6 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold cursor-pointer transition-colors"
               >
                 লগইন / নিবন্ধন পেজে যান
               </button>
@@ -281,9 +281,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       type="button"
                       onClick={() => copyNumber(pm.number)}
                       aria-label={`${pm.label} নম্বর কপি করুন`}
-                      className="h-8 px-2.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-[#1B4D24] hover:bg-gray-50 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                      className="h-8 px-2.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-[color:var(--rs-primary)] hover:bg-gray-50 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                     >
-                      {copied === pm.number ? <Check className="w-3.5 h-3.5 text-[#1B4D24]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied === pm.number ? <Check className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied === pm.number ? 'কপি হয়েছে' : 'কপি'}
                     </button>
                   </div>
@@ -310,8 +310,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           onClick={() => setPaymentMethod(method)}
                           className={`h-10 px-1 rounded-xl text-sm font-semibold cursor-pointer transition-all flex items-center justify-center gap-1 ${
                             paymentMethod === method
-                              ? 'bg-[#1B4D24] text-white shadow-sm'
-                              : 'bg-white text-gray-700 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:text-[#1B4D24]'
+                              ? 'bg-[color:var(--rs-primary)] text-white shadow-sm'
+                              : 'bg-white text-gray-700 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:text-[color:var(--rs-primary)]'
                           }`}
                         >
                           {paymentMethod === method && <CheckCircle2 className="hidden sm:block w-4 h-4" />}
@@ -361,7 +361,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 rounded-xl bg-[#1B4D24] hover:bg-[#143A1B] active:scale-[0.99] text-white text-base font-bold flex items-center justify-center gap-2 shadow-[0_6px_16px_rgba(27,77,36,0.25)] cursor-pointer transition-all disabled:opacity-60"
+                className="w-full h-12 rounded-xl bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] active:scale-[0.99] text-white text-base font-bold flex items-center justify-center gap-2 shadow-[0_6px_16px_rgba(27,77,36,0.25)] cursor-pointer transition-all disabled:opacity-60"
               >
                 <CheckCircle2 className="w-5 h-5" />
                 {loading
@@ -371,7 +371,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     : 'ভেরিফিকেশনের জন্য জমা দিন'}
               </button>
               <p className="md:hidden flex items-start justify-center gap-1.5 text-xs text-gray-500 leading-relaxed text-center">
-                <ShieldCheck className="w-4 h-4 text-[#1B4D24] shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
                 <span>{noteText}</span>
               </p>
             </form>
