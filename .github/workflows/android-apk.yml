@@ -11,6 +11,9 @@ on:
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -51,3 +54,17 @@ jobs:
           name: ranna-shikhun-preview-apk
           path: apk-out/ranna-shikhun-preview.apk
           retention-days: 30
+
+      - name: Publish the APK as a test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE="Test build of the Ranna Shikhun Android app from the mobile-app branch (commit ${GITHUB_SHA::7}). Signed with a debug key, for testing only. Not the Play Store version."
+          if gh release view app-preview >/dev/null 2>&1; then
+            gh release upload app-preview ../apk-out/ranna-shikhun-preview.apk --clobber
+            gh release edit app-preview --notes "$NOTE" --prerelease
+          else
+            gh release create app-preview ../apk-out/ranna-shikhun-preview.apk \
+              --target "$GITHUB_SHA" --prerelease \
+              --title "Ranna Shikhun app - test build" --notes "$NOTE"
+          fi
