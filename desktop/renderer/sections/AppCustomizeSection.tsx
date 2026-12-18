@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bell, ImagePlus, Plus, Smartphone, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, BookOpen, Crown, Heart, Home, ImagePlus, Plus, Smartphone, Trash2, User } from 'lucide-react';
+import { FONT_SIZE_OPTIONS, RECIPE_FONT_OPTIONS } from '../../../src/data/seedData';
 import {
   BANNER_IMAGE_MAX_CHARS,
   DEFAULT_APP_CONFIG,
@@ -38,6 +39,13 @@ const TONES: { value: NoticeTone; label: string; cls: string }[] = [
   { value: 'offer', label: 'অফার', cls: 'bg-amber-50 text-amber-900 border-amber-200' },
   { value: 'warning', label: 'জরুরি', cls: 'bg-red-50 text-red-900 border-red-200' },
 ];
+
+const FONT_GROUPS = Array.from(new Set(RECIPE_FONT_OPTIONS.map((o) => o.categoryLabel))).map((label) => ({
+  label,
+  options: RECIPE_FONT_OPTIONS.filter((o) => o.categoryLabel === label),
+}));
+const SIZE_STEPS: string[] = FONT_SIZE_OPTIONS.map((o) => o.key);
+const PREVIEW_CATEGORIES = ['ভাত', 'মাছ', 'মাংস', 'নাস্তা', 'মিষ্টি'];
 
 const newId = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -367,6 +375,80 @@ export function AppCustomizeSection() {
             </div>
           </Card>
 
+          <Card title="রেসিপির লেখা ও নিচের মেনু" hint="অ্যাপে রেসিপির পাতার ফন্ট ও লেখার মাপ, আর নিচের মেনুতে কী দেখাবে।">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <label className="block">
+                <span className="text-sm font-medium text-gray-700">রেসিপির পাতার ফন্ট</span>
+                <select value={draft.recipeFont} onChange={(e) => edit((d) => ({ ...d, recipeFont: e.target.value }))} className={selectCls}>
+                  <option value="">ওয়েবসাইটের মোবাইল ফন্টই থাকুক</option>
+                  {FONT_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.options.map((o) => (
+                        <option key={o.key} value={o.key}>{o.label}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs text-gray-500">রেসিপির নাম, উপকরণ, ধাপ আর টিপসে এই ফন্ট বসবে।</span>
+              </label>
+              <div>
+                <span className="text-sm font-medium text-gray-700">রেসিপির লেখার মাপ</span>
+                <div className="mt-2 flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={SIZE_STEPS.length - 1}
+                    step={1}
+                    disabled={!draft.recipeFontSize}
+                    value={Math.max(0, SIZE_STEPS.indexOf(draft.recipeFontSize || '100'))}
+                    onChange={(e) => edit((d) => ({ ...d, recipeFontSize: SIZE_STEPS[Number(e.target.value)] }))}
+                    className="flex-1 accent-[color:var(--rs-primary)] disabled:opacity-40"
+                  />
+                  <span className="w-14 text-right text-sm font-semibold text-gray-800">
+                    {draft.recipeFontSize ? `${toBn(Number(draft.recipeFontSize))}%` : '—'}
+                  </span>
+                </div>
+                <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={!draft.recipeFontSize}
+                    onChange={(e) => edit((d) => ({ ...d, recipeFontSize: e.target.checked ? '' : '100' }))}
+                  />
+                  ওয়েবসাইটের মোবাইল মাপই থাকুক
+                </label>
+              </div>
+            </div>
+            <div
+              className={`mt-4 rounded-xl border border-gray-200 bg-[#FFFDF7] px-4 py-3 text-gray-800 ${draft.recipeFont ? `rf-m-${draft.recipeFont}` : 'rf-m-noto-serif'}`}
+              style={{
+                fontFamily: 'var(--recipe-font-family)',
+                fontStyle: 'var(--recipe-font-style)' as any,
+                fontSize: `${(Number(draft.recipeFontSize) || 100) * 0.15}px`,
+                lineHeight: 1.6,
+              }}
+            >
+              <p style={{ fontWeight: 'var(--recipe-heading-weight)' as any, fontSize: '1.2em' }}>সরষে ইলিশ</p>
+              <p>ইলিশ মাছ ধুয়ে লবণ-হলুদ মাখিয়ে ১০ মিনিট রেখে দিন। সরষে বেটে কাঁচা মরিচ দিয়ে মিশিয়ে নিন।</p>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              {draft.recipeFont ? 'উপরে ফন্ট ও মাপ যেমন দেখাবে তার নমুনা।' : 'ওয়েবসাইটের ফন্ট সাইটের সেটিং থেকে আসবে; নমুনায় নোটো শেরিফ দেখানো হচ্ছে।'}
+            </p>
+            <div className="mt-3 border-t border-gray-100">
+              <Toggle
+                label="নিচের মেনুতে মেম্বারশিপ দেখাবে"
+                hint="বন্ধ করলে মেম্বারশিপ ট্যাব আর প্ল্যানের লিংকগুলো অ্যাপে দেখাবে না"
+                checked={draft.showMembershipTab}
+                onChange={(v) => edit((d) => ({ ...d, showMembershipTab: v }))}
+              />
+              <Toggle
+                label="নিচে ক্যাটাগরির বার দেখাবে"
+                hint="মেনুর ঠিক উপরে ছোট ক্যাটাগরির সারি, যেটা মানুষ বেশি পড়ে সেটা আগে"
+                checked={draft.showCategoryBar}
+                onChange={(v) => edit((d) => ({ ...d, showCategoryBar: v }))}
+              />
+            </div>
+          </Card>
+
           <Card title="প্ল্যান কেনা" hint="অ্যাপের ভেতরে প্রিমিয়াম প্ল্যান কেনার অংশ দেখানো হবে কি না।">
             <Toggle
               label="অ্যাপে প্ল্যান কেনা চালু"
@@ -431,7 +513,7 @@ export function AppCustomizeSection() {
                 <p className="text-white/70 text-[10px] truncate">{draft.tagline}</p>
               </div>
             </div>
-            <div className="h-[440px] overflow-hidden px-3 py-3 space-y-3">
+            <div className="h-[380px] overflow-hidden px-3 py-3 space-y-3">
               {draft.maintenance.enabled ? (
                 <div className="h-full flex items-center justify-center text-center text-sm px-4" style={{ color: c.text }}>
                   {draft.maintenance.message}
@@ -473,6 +555,39 @@ export function AppCustomizeSection() {
                 </>
               )}
             </div>
+            {!draft.maintenance.enabled && (
+              <div className="border-t border-black/10" style={{ background: c.surface }}>
+                {draft.showCategoryBar && (
+                  <div className="flex gap-1.5 px-2 py-1.5 overflow-hidden border-b border-black/5">
+                    {PREVIEW_CATEGORIES.map((name, i) => (
+                      <span
+                        key={name}
+                        className="shrink-0 text-[9px] px-2 py-0.5 rounded-full border"
+                        style={i === 0 ? { background: c.primary, color: '#fff', borderColor: c.primary } : { color: c.text, borderColor: 'rgba(0,0,0,0.1)' }}
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex justify-around px-1 py-1.5">
+                  {[
+                    { label: 'হোম', Icon: Home, show: true },
+                    { label: 'রেসিপি', Icon: BookOpen, show: true },
+                    { label: 'মেম্বারশিপ', Icon: Crown, show: draft.showMembershipTab },
+                    { label: 'প্রিয়', Icon: Heart, show: true },
+                    { label: 'প্রোফাইল', Icon: User, show: true },
+                  ]
+                    .filter((t) => t.show)
+                    .map(({ label, Icon }, i) => (
+                      <span key={label} className="flex flex-col items-center gap-0.5 text-[8px]" style={{ color: i === 0 ? c.primary : c.text, opacity: i === 0 ? 1 : 0.6 }}>
+                        <Icon className="w-3.5 h-3.5" />
+                        {label}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
           <p className="mt-3 text-xs text-gray-500 text-center">
             আকার: {toBn(Math.round(size / 1024))} KB / {toBn(Math.round(DOC_SOFT_LIMIT / 1024))} KB

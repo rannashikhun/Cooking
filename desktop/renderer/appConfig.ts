@@ -5,6 +5,7 @@
 // docs/ANDROID_APP_CONFIG.md, which the Android app follows.
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../../src/firebase';
+import { FONT_SIZE_OPTIONS, RECIPE_FONT_OPTIONS } from '../../src/data/seedData';
 
 export const APP_CONFIG_COLLECTION = 'appConfig';
 export const APP_CONFIG_DOC = 'main';
@@ -74,6 +75,14 @@ export interface AppConfig {
   darkModeAllowed: boolean;
   /** Show plan buying (pricing/checkout) in the Android app. Off by default. */
   purchasesEnabled: boolean;
+  /** Recipe page font key (see RECIPE_FONT_OPTIONS). Empty: the site's mobile recipe font. */
+  recipeFont: string;
+  /** Recipe text size in percent: '100'…'120'. Empty: the site's mobile recipe size. */
+  recipeFontSize: string;
+  /** Show the "মেম্বারশিপ" tab in the app's bottom menu. */
+  showMembershipTab: boolean;
+  /** Show the small category strip above the bottom menu. */
+  showCategoryBar: boolean;
   homeSections: AppHomeSection[];
   banners: AppBanner[];
   notices: AppNotice[];
@@ -116,6 +125,10 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   },
   darkModeAllowed: true,
   purchasesEnabled: false,
+  recipeFont: '',
+  recipeFontSize: '',
+  showMembershipTab: true,
+  showCategoryBar: true,
   homeSections: [
     { key: 'banners', title: HOME_SECTION_LABELS.banners, show: true, count: 0 },
     { key: 'featured', title: HOME_SECTION_LABELS.featured, show: true, count: 5 },
@@ -130,6 +143,9 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   maintenance: { enabled: false, message: 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।' },
   appUpdate: { minVersionCode: 0, latestVersionCode: 0, message: 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', storeUrl: '' },
 };
+
+export const RECIPE_FONT_KEYS: string[] = RECIPE_FONT_OPTIONS.map((o) => o.key);
+export const RECIPE_SIZE_KEYS: string[] = FONT_SIZE_OPTIONS.map((o) => o.key);
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const str = (v: unknown, max: number, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
@@ -198,6 +214,10 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     colors,
     darkModeAllowed: bool(r.darkModeAllowed, d.darkModeAllowed),
     purchasesEnabled: bool(r.purchasesEnabled, false),
+    recipeFont: RECIPE_FONT_KEYS.includes(r.recipeFont) ? r.recipeFont : '',
+    recipeFontSize: RECIPE_SIZE_KEYS.includes(r.recipeFontSize) ? r.recipeFontSize : '',
+    showMembershipTab: bool(r.showMembershipTab, true),
+    showCategoryBar: bool(r.showCategoryBar, true),
     homeSections: sections,
     banners,
     notices,
@@ -234,9 +254,16 @@ export function appConfigSize(config: AppConfig): number {
 }
 
 export async function saveAppConfig(config: AppConfig): Promise<void> {
-  const clean = normalizeAppConfig(config);
+  const { recipeFont, recipeFontSize, showMembershipTab, showCategoryBar, ...clean } = normalizeAppConfig(config);
   await setDoc(doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC), {
     ...clean,
+    // These four are left out while they hold the app's default, so the app falls
+    // back to the site's mobile recipe font/size and shows both menu parts. It also
+    // keeps saving working with older Firestore rules that don't list them yet.
+    ...(recipeFont ? { recipeFont } : {}),
+    ...(recipeFontSize ? { recipeFontSize } : {}),
+    ...(showMembershipTab ? {} : { showMembershipTab }),
+    ...(showCategoryBar ? {} : { showCategoryBar }),
     updatedBy: auth.currentUser?.uid || '',
     updatedAt: serverTimestamp(),
   });
