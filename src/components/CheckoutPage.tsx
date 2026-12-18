@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Check, CheckCircle2, Clock, Copy, Crown, Phone, ShieldCheck, Smartphone } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Check, CheckCircle2, Clock, Copy, Crown, Landmark, Phone, ShieldCheck, Smartphone } from 'lucide-react';
+import { useSiteExtras, type PaymentMethodKey } from '../utils/siteExtras';
 import { submitSubscriptionOrder } from '../services/firestoreService';
 import { getResponsiveTypographyClass } from '../utils/typography';
 import type { PageRoute, SiteSettings, SubscriptionPlan, UserProfile } from '../types';
@@ -13,6 +14,15 @@ interface CheckoutPageProps {
   onOrderComplete: (status: 'active' | 'pending', planName: string) => void;
 }
 
+type PaymentMethodName = 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক';
+
+const PAYMENT_METHODS: { key: PaymentMethodKey; name: PaymentMethodName; label: string; color: string; tint: string }[] = [
+  { key: 'bkash', name: 'বিকাশ', label: 'বিকাশ (bKash)', color: '#E2136E', tint: 'bg-[#FDEEF5]' },
+  { key: 'nagad', name: 'নগদ', label: 'নগদ (Nagad)', color: '#EC6A1C', tint: 'bg-[#FEF1E8]' },
+  { key: 'rocket', name: 'রকেট', label: 'রকেট (Rocket)', color: '#8C3494', tint: 'bg-[#F6EEF8]' },
+  { key: 'bank', name: 'ব্যাংক', label: 'ব্যাংক ট্রান্সফার', color: '#1E3A8A', tint: 'bg-[#EEF2FB]' },
+];
+
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   plan,
   user,
@@ -21,7 +31,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onRequireAuth,
   onOrderComplete,
 }) => {
-  const [paymentMethod, setPaymentMethod] = useState<'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক'>('বিকাশ');
+  const extras = useSiteExtras();
+  const methodChoices = (() => {
+    const on = PAYMENT_METHODS.filter((m) => extras.methods[m.key]).map((m) => m.name);
+    return on.length ? on : PAYMENT_METHODS.map((m) => m.name);
+  })();
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodName>('বিকাশ');
+  useEffect(() => {
+    if (!methodChoices.includes(paymentMethod)) setPaymentMethod(methodChoices[0]);
+  }, [methodChoices.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const [senderNumber, setSenderNumber] = useState('');
   const [txId, setTxId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -116,12 +134,22 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const noteText = isFree
     ? 'বাটনে ক্লিক করলেই আপনার ফ্রি প্ল্যান সাথে সাথে চালু হয়ে যাবে।'
     : 'তথ্য জমা দিয়ে অনুগ্রহ করে অল্প সময় অপেক্ষা করুন—যাচাই শেষেই আপনার প্ল্যান চালু হয়ে যাবে।';
-  const paymentNumbers = [
-    { label: 'বিকাশ (bKash)', color: '#E2136E', tint: 'bg-[#FDEEF5]', number: siteSettings.paymentBkashNumber || '০১৭১১-০০০০০০ (পার্সোনাল)' },
-    { label: 'নগদ (Nagad)', color: '#EC6A1C', tint: 'bg-[#FEF1E8]', number: siteSettings.paymentNagadNumber || '০১৭১১-০০০০০০ (পার্সোনাল)' },
-  ];
-  const copyNumber = (value: string) => {
-    const clean = value.replace(/\s*\(.*\)\s*/g, '').trim();
+  const paymentNumbers = PAYMENT_METHODS.filter((m) => extras.methods[m.key])
+    .map((m) => ({
+      ...m,
+      number: (
+        m.key === 'bkash'
+          ? siteSettings.paymentBkashNumber
+          : m.key === 'nagad'
+            ? siteSettings.paymentNagadNumber
+            : m.key === 'rocket'
+              ? extras.rocketNumber
+              : extras.bankDetails
+      )?.trim() || '',
+    }))
+    .filter((m) => m.number);
+  const copyNumber = (value: string, raw = false) => {
+    const clean = raw ? value.trim() : value.replace(/\s*\(.*\)\s*/g, '').trim();
     navigator.clipboard?.writeText(clean).then(
       () => {
         setCopied(value);
@@ -266,20 +294,38 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <div className="rounded-2xl bg-[#FDF8FB] border border-dashed border-[#E9C9DA] p-3.5 sm:p-5">
               <StepHead num="১" title="এই নম্বরে টাকা পাঠান" hint="Send Money করুন" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {paymentNumbers.length === 0 && (
+                  <p className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-white text-sm text-gray-600">
+                    টাকা পাঠানোর নম্বর এখনো দেওয়া হয়নি। যোগাযোগ পাতা থেকে আমাদের সাথে কথা বলুন।
+                  </p>
+                )}
                 {paymentNumbers.map((pm) => (
-                  <div key={pm.label} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <div
+                    key={pm.label}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${
+                      pm.key === 'bank' ? 'sm:col-span-2 items-start' : ''
+                    }`}
+                  >
                     <span className={`w-9 h-9 rounded-lg ${pm.tint} flex items-center justify-center shrink-0`}>
-                      <Smartphone className="w-4 h-4" style={{ color: pm.color }} />
+                      {pm.key === 'bank' ? (
+                        <Landmark className="w-4 h-4" style={{ color: pm.color }} />
+                      ) : (
+                        <Smartphone className="w-4 h-4" style={{ color: pm.color }} />
+                      )}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold" style={{ color: pm.color }}>
                         {pm.label}
                       </p>
-                      <p className="text-sm sm:text-base font-bold text-[#1A1A1A] tabular-nums truncate">{pm.number}</p>
+                      {pm.key === 'bank' ? (
+                        <p className="text-sm font-semibold text-[#1A1A1A] whitespace-pre-line break-words">{pm.number}</p>
+                      ) : (
+                        <p className="text-sm sm:text-base font-bold text-[#1A1A1A] tabular-nums break-words leading-snug">{pm.number}</p>
+                      )}
                     </div>
                     <button
                       type="button"
-                      onClick={() => copyNumber(pm.number)}
+                      onClick={() => copyNumber(pm.number, pm.key === 'bank')}
                       aria-label={`${pm.label} নম্বর কপি করুন`}
                       className="h-8 px-2.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-[color:var(--rs-primary)] hover:bg-gray-50 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                     >
@@ -302,8 +348,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   {/* Step 2: Method */}
                   <div className="rounded-2xl bg-[#F5F8FC] border border-dashed border-[#CFDCEB] p-3.5 sm:p-5">
                     <StepHead num="২" title="যে মাধ্যমে টাকা পাঠিয়েছেন" />
-                    <div className="grid grid-cols-4 gap-2">
-                      {(['বিকাশ', 'নগদ', 'রকেট', 'ব্যাংক'] as const).map((method) => (
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: `repeat(${methodChoices.length}, minmax(0, 1fr))` }}
+                    >
+                      {methodChoices.map((method) => (
                         <button
                           key={method}
                           type="button"

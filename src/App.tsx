@@ -4,6 +4,7 @@ import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthPage } from './components/AuthPage';
+import { SocialLinks } from './components/SocialLinks';
 import { BrandMark } from './components/BrandMark';
 import { CategoryStrip } from './components/CategoryIcon';
 import { CategoryPage } from './components/CategoryPage';
@@ -1601,9 +1602,12 @@ export default function App() {
             </button>
           </div>
 
-          <p className="text-xs text-gray-500">
-            {siteSettings.footerNote || '© ২০২৬ রান্না শিখুন — সর্বস্বত্ব সংরক্ষিত।'}
-          </p>
+          <div className="flex items-center gap-4">
+            <SocialLinks />
+            <p className="text-xs text-gray-500">
+              {siteSettings.footerNote || '© ২০২৬ রান্না শিখুন — সর্বস্বত্ব সংরক্ষিত।'}
+            </p>
+          </div>
         </div>
       </footer>
 

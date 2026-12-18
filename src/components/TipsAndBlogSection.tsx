@@ -6,12 +6,15 @@ import {
   Lightbulb,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   Send,
   Share2,
 } from 'lucide-react';
 import { submitContactMessage } from '../services/firestoreService';
 import { Pagination } from './Pagination';
+import { SocialLinks } from './SocialLinks';
+import { useSiteExtras, whatsappLink } from '../utils/siteExtras';
 import { shareCurrentPage } from '../utils/seoMeta';
 import type { BlogPost, CookingTip, PageRoute, SiteSettings } from '../types';
 
@@ -288,6 +291,28 @@ export const BlogDetailPage: React.FC<{
   );
 };
 
+/** WhatsApp button and social page icons, shown only when set in admin. */
+const ContactExtras: React.FC = () => {
+  const extras = useSiteExtras();
+  const wa = extras.whatsappNumber ? whatsappLink(extras.whatsappNumber) : '';
+  return (
+    <div className="space-y-4">
+      {wa && (
+        <a
+          href={wa}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#25D366] hover:bg-[#1EBE5A] text-white text-sm font-bold transition-colors"
+        >
+          <MessageCircle className="w-4 h-4" />
+          হোয়াটসঅ্যাপে মেসেজ করুন
+        </a>
+      )}
+      <SocialLinks />
+    </div>
+  );
+};
+
 export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -351,6 +376,8 @@ export const ContactSection: React.FC<{ settings: SiteSettings }> = ({ settings 
               </div>
             </div>
           </div>
+
+          <ContactExtras />
         </div>
 
         <div className="md:col-span-3 bg-white rounded-2xl border border-gray-200 p-6 sm:p-7 shadow-xs">
