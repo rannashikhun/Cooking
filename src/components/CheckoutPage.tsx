@@ -4,6 +4,22 @@ import { useSiteExtras, type PaymentMethodKey } from '../utils/siteExtras';
 import { submitSubscriptionOrder } from '../services/firestoreService';
 import { getResponsiveTypographyClass } from '../utils/typography';
 import type { PageRoute, SiteSettings, SubscriptionPlan, UserProfile } from '../types';
+import bkashLogo from '../assets/pay/bkash.png';
+import nagadLogo from '../assets/pay/nagad.png';
+import rocketLogo from '../assets/pay/rocket.png';
+import bankLogo from '../assets/pay/bank.png';
+
+/** Brand logos for the payment methods (shown on mobile, like the app). */
+const PAY_LOGOS: Record<string, string> = {
+  bkash: bkashLogo,
+  nagad: nagadLogo,
+  rocket: rocketLogo,
+  bank: bankLogo,
+  'বিকাশ': bkashLogo,
+  'নগদ': nagadLogo,
+  'রকেট': rocketLogo,
+  'ব্যাংক': bankLogo,
+};
 
 interface CheckoutPageProps {
   plan: SubscriptionPlan | undefined;
@@ -306,7 +322,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       pm.key === 'bank' ? 'sm:col-span-2 items-start' : ''
                     }`}
                   >
-                    <span className={`w-9 h-9 rounded-lg ${pm.tint} flex items-center justify-center shrink-0`}>
+                    <img
+                      src={PAY_LOGOS[pm.key]}
+                      alt=""
+                      className="md:hidden w-9 h-9 rounded-lg bg-white border border-gray-100 object-contain p-0.5 shrink-0"
+                    />
+                    <span className={`hidden md:flex w-9 h-9 rounded-lg ${pm.tint} items-center justify-center shrink-0`}>
                       {pm.key === 'bank' ? (
                         <Landmark className="w-4 h-4" style={{ color: pm.color }} />
                       ) : (
@@ -363,7 +384,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               : 'bg-white text-gray-700 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:text-[color:var(--rs-primary)]'
                           }`}
                         >
-                          {paymentMethod === method && <CheckCircle2 className="hidden sm:block w-4 h-4" />}
+                          {paymentMethod === method && <CheckCircle2 className="hidden md:block w-4 h-4" />}
+                          <img
+                            src={PAY_LOGOS[method]}
+                            alt=""
+                            className="md:hidden w-5 h-5 rounded-[5px] bg-white object-contain shrink-0"
+                          />
                           {method}
                         </button>
                       ))}

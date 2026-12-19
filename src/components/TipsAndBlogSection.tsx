@@ -3,7 +3,12 @@ import {
   ArrowLeft,
   BookOpen,
   Clock,
+  Droplets,
+  Flame,
+  Heart,
+  Leaf,
   Lightbulb,
+  Sparkles,
   Mail,
   MapPin,
   MessageCircle,
@@ -34,6 +39,107 @@ const getBlogCreatedMillis = (p: BlogPost): number => {
   return 0;
 };
 
+/** One colour per tip category on mobile (same as the app). */
+const TIP_TONES = [
+  { main: '#E0A21B', soft: '#FDF5E2', Icon: Lightbulb },
+  { main: '#1E9E4A', soft: '#E8F6ED', Icon: Leaf },
+  { main: '#2E86DE', soft: '#E8F1FB', Icon: Droplets },
+  { main: '#F26B1D', soft: '#FEEFE5', Icon: Flame },
+  { main: '#8E44AD', soft: '#F3EAF8', Icon: Sparkles },
+  { main: '#C2185B', soft: '#FBE8EF', Icon: Heart },
+];
+
+const MobileTips: React.FC<{ tips: CookingTip[]; onNavigate: (route: PageRoute) => void }> = ({ tips, onNavigate }) => {
+  const [cat, setCat] = useState('সব');
+  const cats = useMemo(() => [...new Set(tips.map((t) => t.category).filter(Boolean))], [tips]);
+  const toneFor = (c: string) => TIP_TONES[Math.max(0, cats.indexOf(c)) % TIP_TONES.length];
+  const list = cat === 'সব' ? tips : tips.filter((t) => t.category === cat);
+
+  return (
+    <section className="md:hidden px-4 pt-3.5 pb-6 space-y-3">
+      <div className="relative overflow-hidden rounded-[20px] bg-[color:var(--rs-primary)] p-4 flex items-center gap-3.5">
+        <span className="pointer-events-none absolute -right-[30px] -top-[34px] w-[120px] h-[120px] rounded-full bg-white/[0.08]" />
+        <span className="w-12 h-12 rounded-2xl bg-[#FDF5E2] flex items-center justify-center shrink-0">
+          <Lightbulb className="w-6 h-6 text-[#E0A21B] fill-[#E0A21B]/25" />
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-[18px] font-bold text-white">রান্নার টিপস</h1>
+          <p className="text-[12.5px] text-white/85">{toBengaliDigits(tips.length)}টি ছোট কৌশল, রান্না হবে আরও সহজ</p>
+        </div>
+      </div>
+
+      {cats.length > 1 && (
+        <div className="flex gap-[7px] overflow-x-auto -mx-4 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {['সব', ...cats].map((c) => {
+            const on = cat === c;
+            const tone = c === 'সব' ? null : toneFor(c);
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCat(c)}
+                style={on ? { background: tone ? tone.main : 'var(--rs-primary)' } : undefined}
+                className={`shrink-0 h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[12.5px] border cursor-pointer ${
+                  on ? 'border-transparent text-white font-bold' : 'bg-white border-[#E9E5DE] text-[#4B4339]'
+                }`}
+              >
+                {tone && !on && <span className="w-[7px] h-[7px] rounded-full" style={{ background: tone.main }} />}
+                {c === 'সব' ? 'সব টিপস' : c}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {list.length === 0 && (
+        <p className="text-center text-[14px] text-[#6B7280] py-10">এখনও কোনো টিপস নেই</p>
+      )}
+
+      {list.map((tip, index) => {
+        const tone = toneFor(tip.category);
+        const Icon = tone.Icon;
+        return (
+          <button
+            key={tip.id}
+            type="button"
+            onClick={() => onNavigate({ page: 'tip-detail', id: tip.id })}
+            className="w-full text-left flex gap-[13px] p-[13px] rounded-[18px] bg-white border border-[#EFEBE5] shadow-[0_3px_10px_rgba(0,0,0,0.05)] active:scale-[0.985] transition-transform cursor-pointer"
+          >
+            <span className="w-[52px] flex flex-col items-center gap-1.5 shrink-0">
+              <span className="w-[50px] h-[50px] rounded-2xl flex items-center justify-center" style={{ background: tone.soft }}>
+                <Icon className="w-[23px] h-[23px]" style={{ color: tone.main }} />
+              </span>
+              <span className="text-[11px] font-bold tabular-nums" style={{ color: tone.main }}>
+                #{toBengaliDigits(String(index + 1).padStart(2, '0'))}
+              </span>
+            </span>
+            <span className="flex-1 min-w-0 flex flex-col gap-1">
+              {tip.category && (
+                <span className="text-[11px] font-bold truncate" style={{ color: tone.main }}>
+                  {tip.category}
+                </span>
+              )}
+              <span className="text-[15.5px] font-bold text-[#1F1A14] leading-[22px] line-clamp-2">{tip.title}</span>
+              {tip.summary && (
+                <span className="text-[12.5px] text-[#6B7280] leading-[19px] line-clamp-2">{tip.summary}</span>
+              )}
+              <span className="mt-1 flex items-center gap-1.5 text-[11.5px] text-[#6B7280]">
+                {tip.readTime && (
+                  <>
+                    <Clock className="w-3 h-3" />
+                    {tip.readTime}
+                  </>
+                )}
+                <span className="ml-auto font-bold text-[color:var(--rs-primary)]">পড়ুন →</span>
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+};
+
 export const TipsSection: React.FC<{
   tips: CookingTip[];
   onNavigate: (route: PageRoute) => void;
@@ -41,7 +147,9 @@ export const TipsSection: React.FC<{
   const published = tips.filter((t) => t.isPublished);
 
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+    <>
+    <MobileTips tips={published} onNavigate={onNavigate} />
+    <section className="hidden md:block max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12">
       <div className="mb-8">
         <h1 className="font-display-bn text-2xl sm:text-3xl font-bold text-[#1A1A1A]">
           রান্নাঘরের বিশেষজ্ঞ টিপস
@@ -77,6 +185,7 @@ export const TipsSection: React.FC<{
         ))}
       </div>
     </section>
+    </>
   );
 };
 
