@@ -37,8 +37,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 220,
+          "image": "./assets/splash-logo-android.png",
+          "imageWidth": 288,
           "resizeMode": "contain",
           "backgroundColor": "#FCFBF8"
         }
@@ -55,14 +55,22 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "expo-iap",
+      [
+        "expo-iap",
+        {
+          "android": {
+            "store": "play"
+          }
+        }
+      ],
       [
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-3940256099942544~3347511713",
           "delayAppMeasurementInit": true
         }
-      ]
+      ],
+      "./plugins/withKeepRules"
     ],
     "experiments": {
       "typedRoutes": false
