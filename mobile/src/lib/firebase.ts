@@ -41,3 +41,16 @@ export const db: Firestore = initializeFirestore(
   { experimentalAutoDetectLongPolling: true },
   FIRESTORE_DATABASE_ID
 );
+
+/**
+ * Free recipes are open to everyone (the rules let a guest read any of them),
+ * so the app reads their text without the person's sign-in. That way a
+ * logged-in member can read every free recipe, while the website keeps its
+ * own 10-recipe limit for signed-in readers.
+ */
+const publicApp = getApps().find((a) => a.name === 'public-read') ?? initializeApp(firebaseConfig, 'public-read');
+export const publicDb: Firestore = initializeFirestore(
+  publicApp,
+  { experimentalAutoDetectLongPolling: true },
+  FIRESTORE_DATABASE_ID
+);

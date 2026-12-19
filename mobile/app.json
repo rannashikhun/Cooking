@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-logo-android.png",
+          "image": "./assets/splash-blank-android.png",
           "imageWidth": 288,
           "resizeMode": "contain",
           "backgroundColor": "#FCFBF8"

@@ -4,6 +4,7 @@
  * The real version is ads.native.ts.
  */
 import { INTERSTITIAL_EVERY } from './membership';
+import { recordAdUnlock } from './adUnlock';
 
 type Listener = (kind: 'interstitial' | 'rewarded', done: (watched: boolean) => void) => void;
 let host: Listener | null = null;
@@ -22,12 +23,15 @@ export function noteRecipeOpenForAds(): void {
   if (opens % INTERSTITIAL_EVERY === 0) host?.('interstitial', () => {});
 }
 
-export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview';
+export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview' | 'not_saved';
 
-/** Shows a rewarded ad that, once watched, opens this premium recipe (the server records it). */
-export function showRewardedForRecipe(_uid: string, _recipeId: string): Promise<RewardResult> {
+/** Shows the stand-in rewarded ad; once it is watched, the recipe is opened for this person, as in the app. */
+export function showRewardedForRecipe(uid: string, recipeId: string): Promise<RewardResult> {
   return new Promise((resolve) => {
     if (!host) return resolve('unavailable');
-    host('rewarded', (watched) => resolve(watched ? 'preview' : 'closed'));
+    host('rewarded', (watched) => {
+      if (!watched) return resolve('closed');
+      recordAdUnlock(uid, recipeId).then((ok) => resolve(ok ? 'earned' : 'not_saved'));
+    });
   });
 }

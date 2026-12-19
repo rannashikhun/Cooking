@@ -17,7 +17,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { updateProfile, type User } from 'firebase/auth';
-import { auth, db } from './firebase';
+import { auth, db, publicDb } from './firebase';
 import { localStore } from './localStore';
 import { formatBengaliDate } from './format';
 import type {
@@ -724,7 +724,7 @@ export async function fetchRecipeContent(recipeId: string, isPremium: boolean, h
   }
 
   try {
-    const contentRef = doc(db, 'recipes', recipeId, 'content', 'detail');
+    const contentRef = doc(isPremium ? db : publicDb, 'recipes', recipeId, 'content', 'detail');
     let snap;
     try {
       snap = await getDocFromServer(contentRef);

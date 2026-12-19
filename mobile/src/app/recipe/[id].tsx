@@ -367,19 +367,15 @@ function QuotaBox({
     } else {
       label = '';
     }
-  } else {
-    label = counts.kind === 'guest' ? 'অতিথি হিসেবে ফ্রি রেসিপি' : 'ফ্রি রেসিপি';
+  } else if (counts.kind === 'guest') {
+    // Logged-in members read every free recipe, so only guests see a count here.
+    label = 'অতিথি হিসেবে ফ্রি রেসিপি';
     used = Math.min(counts.freeUsed, counts.freeLimit);
     total = counts.freeLimit;
     const left = Math.max(0, total - used);
-    note =
-      counts.kind === 'guest'
-        ? left
-          ? `আরও ${bn(left)}টি দেখতে পারবেন, লগইন করলে মোট ${bn(FREE_RECIPE_LIMIT)}টি`
-          : `লগইন করলে মোট ${bn(FREE_RECIPE_LIMIT)}টি পর্যন্ত দেখতে পারবেন`
-        : left
-        ? `আরও ${bn(left)}টি নতুন ফ্রি রেসিপি দেখতে পারবেন`
-        : 'ফ্রি রেসিপির লিমিট শেষ';
+    note = left
+      ? `আরও ${bn(left)}টি দেখতে পারবেন, লগইন করলে সব ফ্রি রেসিপি`
+      : 'লগইন করলে সব ফ্রি রেসিপি দেখতে পারবেন';
   }
   if (!label) return null;
   const pct = total > 0 ? Math.min(1, used / total) : 0;
@@ -596,6 +592,7 @@ function LockCard({
     setAdBusy('');
     if (r === 'preview') toast('প্রিভিউতে রেসিপি খোলে না। অ্যাপে বিজ্ঞাপন শেষ হলে রেসিপিটি খুলে যাবে।');
     else if (r === 'closed') toast('বিজ্ঞাপনটি শেষ পর্যন্ত দেখলে রেসিপিটি খুলবে।');
+    else if (r === 'not_saved') toast('বিজ্ঞাপন দেখা হয়েছে, কিন্তু রেসিপিটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।');
     else toast('এখন কোনো বিজ্ঞাপন পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।');
   };
   const text: Record<NonNullable<LockReason>, { title: string; body: string }> = {
@@ -629,7 +626,7 @@ function LockCard({
     },
     guest_limit: {
       title: `অতিথি হিসেবে ${toBengaliDigits(GUEST_FREE_LIMIT)}টি রেসিপি দেখা শেষ`,
-      body: `লগইন করুন বা নতুন একাউন্ট খুলুন, তাহলে আরও রেসিপি শিখতে পারবেন। আগে দেখা ${toBengaliDigits(GUEST_FREE_LIMIT)}টিসহ মোট ${toBengaliDigits(FREE_RECIPE_LIMIT)}টি ফ্রি রেসিপি দেখা যাবে।`,
+      body: 'লগইন করুন বা নতুন একাউন্ট খুলুন, তাহলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।',
     },
   };
   const t = text[reason];

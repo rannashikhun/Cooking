@@ -17,6 +17,7 @@ import mobileAds, {
 } from 'react-native-google-mobile-ads';
 import { ADMOB } from './adConfig';
 import { INTERSTITIAL_EVERY } from './membership';
+import { recordAdUnlock } from './adUnlock';
 
 const useTest = __DEV__ || ADMOB.useTestAds;
 export const AD_UNITS = {
@@ -96,7 +97,7 @@ export function noteRecipeOpenForAds(): void {
   }
 }
 
-export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview';
+export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview' | 'not_saved';
 
 /** Shows a rewarded ad that, once watched, opens this premium recipe (the server records it). */
 export async function showRewardedForRecipe(uid: string, recipeId: string): Promise<RewardResult> {
@@ -122,10 +123,15 @@ export async function showRewardedForRecipe(uid: string, recipeId: string): Prom
       ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
         earned = true;
       }),
-      ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned ? 'earned' : 'closed')),
+      ad.addAdEventListener(AdEventType.CLOSED, () => {
+        if (!earned) return finish('closed');
+        recordAdUnlock(uid, recipeId).then((ok) => finish(ok ? 'earned' : 'not_saved'));
+      }),
       ad.addAdEventListener(AdEventType.ERROR, () => finish('unavailable')),
     ];
-    const timer = setTimeout(() => finish('unavailable'), 20_000);
+    const timer = setTimeout(() => {
+      if (!earned) finish('unavailable');
+    }, 20_000);
     ad.load();
   });
 }

@@ -10,11 +10,12 @@ import { showRewardedForRecipe } from '../lib/ads';
 import { toBengaliDigits } from '../lib/format';
 import { AD_UNLOCKS_PER_DAY, adUnlocksLeftToday } from '../lib/membership';
 import { setPremiumGate } from '../lib/premiumGate';
-import { getUserPremiumQuota, getUserPremiumUnlockedIds, isPaidPlanActive } from '../lib/service';
+import { GUEST_FREE_LIMIT } from '../hooks/useRecipeAccess';
+import { GUEST_READS_KEY, getLocalRecipeReads, getUserPremiumQuota, getUserPremiumUnlockedIds, isPaidPlanActive } from '../lib/service';
 import type { Recipe } from '../lib/types';
 import { Pic, T } from './ui';
 
-type Why = 'guest' | 'free' | 'expired' | 'quota';
+type Why = 'guest' | 'free' | 'expired' | 'quota' | 'guest_free';
 
 const recipePath = (id: string) => `/recipe/${encodeURIComponent(id)}`;
 
@@ -38,7 +39,17 @@ export function PremiumGateHost() {
   useEffect(() => {
     setPremiumGate((r) => {
       const recipe = typeof r === 'string' ? recipes.find((x) => x.id === r) : r;
-      if (!recipe || !recipe.isPremium) return false;
+      if (!recipe) return false;
+      if (!recipe.isPremium) {
+        // A guest who has read GUEST_FREE_LIMIT free recipes is asked to log in
+        // when they open a new one; logged-in members read every free recipe.
+        if (user) return false;
+        const reads = getLocalRecipeReads(GUEST_READS_KEY);
+        if (reads.includes(recipe.id) || reads.length < GUEST_FREE_LIMIT) return false;
+        setBusy('');
+        setOpen({ recipe, why: 'guest_free' });
+        return true;
+      }
       if (!adsOn && !buyOn) return false;
       if (user?.role === 'admin') return false;
       let why: Why;
@@ -105,11 +116,13 @@ export function PremiumGateHost() {
       setOpen(null);
       toast('প্রিভিউতে রেসিপি খোলে না। অ্যাপে বিজ্ঞাপন শেষ হলে রেসিপিটি নিজেই খুলে যাবে।');
     } else if (r === 'closed') toast('বিজ্ঞাপনটি শেষ পর্যন্ত দেখলে রেসিপিটি খুলবে।');
+    else if (r === 'not_saved') toast('বিজ্ঞাপন দেখা হয়েছে, কিন্তু রেসিপিটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।');
     else toast('এখন কোনো বিজ্ঞাপন পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।');
   };
 
-  const showAdButton = adsOn && (why === 'guest' || adLeft > 0);
-  const adDoneToday = adsOn && why !== 'guest' && adLeft <= 0;
+  const guestFree = why === 'guest_free';
+  const showAdButton = !guestFree && adsOn && (why === 'guest' || adLeft > 0);
+  const adDoneToday = !guestFree && adsOn && why !== 'guest' && adLeft <= 0;
   const memberLabel =
     why === 'expired' ? 'প্ল্যান রিনিউ করুন' : why === 'quota' ? 'প্ল্যান আপগ্রেড করুন' : 'মেম্বার হোন, ৭ দিন ফ্রি';
 
@@ -119,10 +132,17 @@ export function PremiumGateHost() {
         <Pressable onPress={() => {}} style={{ width: '100%', maxWidth: 380, borderRadius: 20, backgroundColor: '#FFFDF8', overflow: 'hidden' }}>
           <View>
             <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 170 }} />
-            <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F4C430', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <MaterialCommunityIcons name="crown" size={14} color="#1A1A1A" />
-              <T bold size={12} color="#1A1A1A">প্রিমিয়াম</T>
-            </View>
+            {guestFree ? (
+              <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <MaterialCommunityIcons name="book-open-page-variant-outline" size={14} color="#FFF" />
+                <T bold size={12} color="#FFF">ফ্রি রেসিপি</T>
+              </View>
+            ) : (
+              <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F4C430', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <MaterialCommunityIcons name="crown" size={14} color="#1A1A1A" />
+                <T bold size={12} color="#1A1A1A">প্রিমিয়াম</T>
+              </View>
+            )}
             {!busy ? (
               <Pressable onPress={close} hitSlop={10} style={{ position: 'absolute', right: 10, top: 10, width: 32, height: 32, borderRadius: 16, backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="close" size={20} color="#FFF" />
@@ -132,7 +152,9 @@ export function PremiumGateHost() {
           <View style={{ padding: 18, gap: 8 }}>
             <T bold size={18} color="#2B2118" lines={2}>{recipe.title}</T>
             <T size={13.5} color="#6B5E50">
-              {why === 'expired'
+              {guestFree
+                ? `অতিথি হিসেবে ${toBengaliDigits(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।`
+                : why === 'expired'
                 ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্ল্যানের মেয়াদ শেষ হয়েছে।'
                 : why === 'quota'
                   ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্ল্যানের প্রিমিয়াম রেসিপি দেখার সীমা শেষ হয়েছে।'
@@ -146,6 +168,15 @@ export function PremiumGateHost() {
               </View>
             ) : (
               <View style={{ gap: 10, marginTop: 6 }}>
+                {guestFree ? (
+                  <Pressable
+                    onPress={() => go('/login', { next: recipePath(recipe.id) })}
+                    style={{ backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 13, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}
+                  >
+                    <MaterialCommunityIcons name="login" size={20} color="#FFF" />
+                    <T bold color="#FFF">লগইন করে সব ফ্রি রেসিপি দেখুন</T>
+                  </Pressable>
+                ) : null}
                 {showAdButton ? (
                   <Pressable
                     onPress={why === 'guest' ? () => go('/login', { next: recipePath(recipe.id) }) : watchAd}
@@ -178,7 +209,7 @@ export function PremiumGateHost() {
                   </View>
                 ) : null}
 
-                {buyOn ? (
+                {buyOn && !guestFree ? (
                   <Pressable
                     onPress={() => (user ? go(plansPath) : go('/login', { next: plansPath }))}
                     style={{ backgroundColor: '#F4C430', borderRadius: 14, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}

@@ -85,8 +85,8 @@ export function AdminChatCard({ unread, onPress }: { unread: number; onPress: ()
 }
 
 /** A small progress bar with a label, used on the member card. */
-export function QuotaBar({ label, used, total, light }: { label: string; used: number; total: number; light?: boolean }) {
-  const pct = total > 0 ? Math.min(1, used / total) : 0;
+export function QuotaBar({ label, used, total, light, text }: { label: string; used: number; total: number; light?: boolean; text?: string }) {
+  const pct = text ? 1 : total > 0 ? Math.min(1, used / total) : 0;
   return (
     <View style={{ flex: 1, gap: 5 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -94,8 +94,7 @@ export function QuotaBar({ label, used, total, light }: { label: string; used: n
           {label}
         </T>
         <T bold size={11.5} color={light ? '#FFF' : '#1F2937'}>
-          {toBengaliDigits(used)}
-          {total > 0 ? `/${toBengaliDigits(total)}` : ''}
+          {text ?? `${toBengaliDigits(used)}${total > 0 ? `/${toBengaliDigits(total)}` : ''}`}
         </T>
       </View>
       <View style={{ height: 5, borderRadius: 3, backgroundColor: light ? 'rgba(255,255,255,0.25)' : '#EEE9E0', overflow: 'hidden' }}>

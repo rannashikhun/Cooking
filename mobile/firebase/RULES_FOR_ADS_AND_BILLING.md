@@ -2,20 +2,47 @@
 
 These additions go into the main `firestore.rules` (repo root). **Not published yet.**
 Publish them only when the owner says so; until then the app still runs:
-a premium recipe opened by watching an ad will not load (the server writes the
-unlock, but the rules don't let the app read it), and the membership screen
-shows "no Google Play membership" for everyone.
+after a rewarded ad the app tries to save the unlock and says it couldn't open
+the recipe, and the membership screen shows "no Google Play membership" for everyone.
 
-The server functions (`mobile/functions`) use the Admin SDK, so rules don't
-limit them. The app only reads these documents.
+Ad unlocks (2026-12-19): the app now writes `adUnlocks/{uid}` itself after the
+ad ends, so sections 1 (adUnlocks) and 2 are all that ad unlocking needs, with no
+server function and no Blaze plan. The rules cap it at 3 new recipes a day.
+Weak point: someone who edits the app could save an unlock without watching
+the ad, still at most 3 a day. The server reward check in `mobile/functions`
+closes that later, if it is deployed.
+
+The server functions use the Admin SDK, so rules don't limit them.
 
 ## 1. New collections (inside `match /databases/{database}/documents`)
 
 ```
-    // Premium recipes a free user opened by watching a rewarded ad (server writes).
+    // Premium recipes a member opened by watching a rewarded ad. The app writes
+    // this itself after the ad ends: one new recipe per write, at most 3 a day
+    // (Bangladesh day), and old recipes are never removed. No Blaze needed.
+    function adDayNum() {
+      return math.floor((request.time.toMillis() + 21600000) / 86400000);
+    }
+    function validAdUnlockShape(d) {
+      return d.keys().hasOnly(['recipeIds', 'day', 'dayNum', 'dayCount', 'updatedAt']) &&
+        d.recipeIds is list && d.day is string && d.day.size() <= 12 &&
+        d.dayNum == adDayNum() && d.dayCount is int &&
+        d.dayCount >= 1 && d.dayCount <= 3 &&
+        d.updatedAt == request.time;
+    }
     match /adUnlocks/{userId} {
       allow get: if isSignedIn() && request.auth.uid == userId;
-      allow list, create, update, delete: if false;
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        validAdUnlockShape(request.resource.data) &&
+        request.resource.data.recipeIds.size() == 1 &&
+        request.resource.data.dayCount == 1;
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+        validAdUnlockShape(request.resource.data) &&
+        request.resource.data.recipeIds.size() == resource.data.recipeIds.size() + 1 &&
+        request.resource.data.recipeIds.hasAll(resource.data.recipeIds) &&
+        request.resource.data.dayCount ==
+          (resource.data.get('dayNum', 0) == adDayNum() ? resource.data.get('dayCount', 0) + 1 : 1);
+      allow list, delete: if false;
     }
     // Google Play membership state for the app (server writes).
     match /appMemberships/{userId} {

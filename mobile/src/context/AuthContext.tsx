@@ -198,7 +198,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           () => setNotifications([])
         );
 
-        // Both documents are written only by the server (ads reward check, Google Play check).
+        // adUnlocks is written by the app after a rewarded ad (the rules cap it at 3 a day);
+        // appMemberships only by the server's Google Play check.
         adUnsub = onSnapshot(
           doc(db, 'adUnlocks', fbUser.uid),
           (snap) => setAdUnlocks(readAdUnlocks(snap.exists() ? snap.data() : undefined)),

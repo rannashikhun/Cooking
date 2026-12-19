@@ -2,7 +2,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
-import { db } from '../lib/firebase';
+import { db, publicDb } from '../lib/firebase';
 import {
   FREE_RECIPE_LIMIT,
   GUEST_READS_KEY,
@@ -23,8 +23,8 @@ import type { Recipe, RecipeContent } from '../lib/types';
 
 export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | 'guest_limit' | null;
 
-/** A guest (not logged in) can read this many free recipes; after logging in the total is FREE_RECIPE_LIMIT, counted from the guest's reads. */
-export const GUEST_FREE_LIMIT = 5;
+/** A guest (not logged in) can read this many free recipes; after logging in every free recipe is open. */
+export const GUEST_FREE_LIMIT = 10;
 
 export interface AccessCounts {
   kind: 'guest' | 'free' | 'paid' | 'admin';
@@ -73,7 +73,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
     };
     const live = (fallback: LockReason) => {
       unsubContent = onSnapshot(
-        doc(db, 'recipes', recipe.id, 'content', 'detail'),
+        doc(recipe.isPremium ? db : publicDb, 'recipes', recipe.id, 'content', 'detail'),
         (snap) => {
           if (!active) return;
           if (snap.exists()) show(snap.data() as RecipeContent);
@@ -154,32 +154,23 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       // Free recipe
       const currentFreeIds = getUserFreeUnlockedIds(user, recipes);
       const already = currentFreeIds.includes(recipe.id);
+      // A guest can read GUEST_FREE_LIMIT free recipes; the next new one asks them to log in.
       if (!user && !already && currentFreeIds.length >= GUEST_FREE_LIMIT) {
         lock('guest_limit');
-        onToast?.(`অতিথি হিসেবে ${toBn(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে আরও রেসিপি দেখতে পারবেন।`);
         return;
       }
-      if (!already && currentFreeIds.length >= FREE_RECIPE_LIMIT) {
-        lock('quota_basic');
-        if (user) {
-          notifyFreeLimitReached(user.uid, purchasesEnabled).then((sent) => {
-            if (sent) onToast?.('আপনার ১০টি ফ্রি রেসিপির লিমিট শেষ হয়েছে।');
-          });
-        }
-        return;
-      }
+      // Logged-in members read every free recipe. The site's list of opened free
+      // recipes still gets its first 10, as the website counts them.
       if (!already) {
         if (user) {
-          const updated = await recordFreeRecipeUnlock(user.uid, currentFreeIds, recipe.id, paidActive);
-          if (!active) return;
-          updateUser({ freeUnlockedRecipeIds: updated });
-          if (updated.length >= FREE_RECIPE_LIMIT) notifyFreeLimitReached(user.uid, purchasesEnabled).catch(() => {});
-        } else {
-          const next = saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, FREE_RECIPE_LIMIT);
-          setGuestTick((t) => t + 1);
-          if (next.length >= GUEST_FREE_LIMIT) {
-            onToast?.(`অতিথি হিসেবে আপনার ${toBn(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। আরও দেখতে লগইন করুন।`);
+          if (currentFreeIds.length < FREE_RECIPE_LIMIT) {
+            const updated = await recordFreeRecipeUnlock(user.uid, currentFreeIds, recipe.id, paidActive);
+            if (!active) return;
+            updateUser({ freeUnlockedRecipeIds: updated });
           }
+        } else {
+          saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, GUEST_FREE_LIMIT);
+          setGuestTick((t) => t + 1);
         }
       }
       const res = await fetchRecipeContent(recipe.id, false, true);
@@ -206,7 +197,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
   const counts: AccessCounts = {
     kind: isAdmin ? 'admin' : !user ? 'guest' : paid ? 'paid' : 'free',
     freeUsed,
-    freeLimit: user ? FREE_RECIPE_LIMIT : GUEST_FREE_LIMIT,
+    freeLimit: user ? 0 : GUEST_FREE_LIMIT,
     premiumUsed: premiumIds.length,
     premiumQuota,
     premiumLeft: paid ? Math.max(0, premiumQuota - premiumIds.length) : 0,

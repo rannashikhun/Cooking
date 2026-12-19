@@ -184,7 +184,7 @@ export default function Profile() {
               ) : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 14 }}>
-              <QuotaBar label="ফ্রি রেসিপি" used={freeUsed} total={FREE_RECIPE_LIMIT} light={card.light} />
+              <QuotaBar label="ফ্রি রেসিপি" used={freeUsed} total={0} text="সব খোলা" light={card.light} />
               <QuotaBar label="প্রিমিয়াম" used={premiumUsed} total={premiumQuota} light={card.light} />
             </View>
             {showPlans && !paid ? (

@@ -225,7 +225,7 @@ export function MembershipScreen({ withHeaderSpace }: { withHeaderSpace?: boolea
         price="বিনামূল্যে"
         note="একাউন্ট খুললেই চালু"
         features={[
-          `${bn(FREE_RECIPE_LIMIT)}টি ফ্রি রেসিপি দেখা যাবে`,
+          'সব ফ্রি রেসিপি দেখা যাবে',
           `বিজ্ঞাপন দেখে দিনে ${bn(AD_UNLOCKS_PER_DAY)}টি প্রিমিয়াম রেসিপি খোলা যাবে`,
           `অফলাইনে ${bn(OFFLINE_LIMITS.free)}টি রেসিপি রাখা যাবে`,
           'অ্যাপে বিজ্ঞাপন দেখাবে',
