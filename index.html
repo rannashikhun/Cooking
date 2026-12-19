@@ -232,6 +232,33 @@
         56% { transform: translate3d(2px, -16px, 0) rotate(12deg) scale(1.06); }
         92%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
       }
+      /* Mobile only: like the app, each item turns a full circle in the air and lands tumbling. */
+      @keyframes rs-spin-a {
+        0%, 22% { transform: translate3d(0, 1px, 0) rotate(0deg); }
+        54% { transform: translate3d(1px, -15px, 0) rotate(-198deg) scale(1.05); }
+        90%, 100% { transform: translate3d(0, 0, 0) rotate(-360deg) scale(1); }
+      }
+      @keyframes rs-spin-b {
+        0%, 20% { transform: translate3d(0, 1px, 0) rotate(0deg); }
+        52% { transform: translate3d(-2px, -18px, 0) rotate(198deg) scale(1.06); }
+        88%, 100% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
+      }
+      @keyframes rs-spin-c {
+        0%, 22% { transform: translate3d(0, 1px, 0) rotate(0deg); }
+        56% { transform: translate3d(2px, -16px, 0) rotate(-198deg) scale(1.05); }
+        90%, 100% { transform: translate3d(0, 0, 0) rotate(-360deg) scale(1); }
+      }
+      @keyframes rs-spin-high {
+        0%, 18% { transform: translate3d(0, 2px, 0) rotate(0deg); }
+        54% { transform: translate3d(2px, -22px, 0) rotate(198deg) scale(1.07); }
+        90%, 100% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
+      }
+      @media (max-width: 767px) {
+        .rs-ing-chili, .rs-ing-mush-l { animation-name: rs-spin-a; }
+        .rs-ing-leaf-l, .rs-ing-mush-s { animation-name: rs-spin-b; }
+        .rs-ing-slice, .rs-ing-leaf-r { animation-name: rs-spin-c; }
+        .rs-ing-broc { animation-name: rs-spin-high; }
+      }
       @keyframes rs-spice-hop {
         0%, 22% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
         56% { transform: translate3d(0, -9px, 0) scale(1.18); opacity: 1; }

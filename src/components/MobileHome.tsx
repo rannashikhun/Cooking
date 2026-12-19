@@ -187,7 +187,8 @@ export const MobileHome: React.FC<MobileHomeProps> = ({
                 actionLabel="সব টিপস"
                 onAction={() => onNavigate({ page: 'tips' })}
               />
-              <HRow>
+              {/* Keyed by the tip list so the row starts at the first card again when fresh tips arrive. */}
+              <HRow key={publishedTips.map((t) => t.id).join('|')}>
                 {publishedTips.map((t) => (
                   <button
                     type="button"
