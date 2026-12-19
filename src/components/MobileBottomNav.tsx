@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, Crown, Heart, Home, User as UserIcon } from 'lucide-react';
+import { BookOpen, ChevronUp, Crown, Heart, Home, Sparkles, User as UserIcon } from 'lucide-react';
 import {
   getCategoryInterestClicks,
   getRecipeInterestSignals,
@@ -18,7 +18,16 @@ interface MobileBottomNavProps {
   recipes?: Recipe[];
   user?: UserProfile | null;
   interestVersion?: number;
+  /**
+   * strip: filter strip above the tabs (home).
+   * floating: bar hides while scrolling down and small floating category chips take its place (recipes / category).
+   * autohide: bar hides while scrolling down, comes back on scroll up (recipe page).
+   * plain: always shown.
+   */
+  variant?: 'strip' | 'floating' | 'autohide' | 'plain';
 }
+
+const CHIP_DOTS = ['#E0A21B', '#2E86DE', '#8E44AD', '#1E9E4A', '#F26B1D', '#C2185B', '#0EA5A4', '#B92B27'];
 
 const TIER_FILTERS = ['প্রিমিয়াম', 'বিনামূল্যে'];
 
@@ -32,7 +41,29 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   recipes = [],
   user = null,
   interestVersion = 0,
+  variant = 'strip',
 }) => {
+  const [barHidden, setBarHidden] = useState(false);
+  const floatRef = useRef<HTMLDivElement>(null);
+  const canHide = variant === 'floating' || variant === 'autohide';
+
+  // Hide the bar while scrolling down, show it again on scroll up, near the top or at the page end.
+  useEffect(() => {
+    setBarHidden(false);
+    if (!canHide || typeof window === 'undefined') return;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const dy = y - last;
+      const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 40;
+      if (y < 40 || atEnd) setBarHidden(false);
+      else if (dy > 8) setBarHidden(true);
+      else if (dy < -8) setBarHidden(false);
+      if (Math.abs(dy) > 8 || y < 40) last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [canHide, variant, activeTab]);
   const stripRef = useRef<HTMLDivElement>(null);
   const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const dragStateRef = useRef<{
@@ -154,10 +185,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   useEffect(() => {
     const activeEl = pillRefs.current[selectedFilter];
-    if (activeEl) {
-      activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const box = stripRef.current;
+    if (activeEl && box) {
+      box.scrollTo({ left: activeEl.offsetLeft - box.clientWidth / 2 + activeEl.clientWidth / 2, behavior: 'smooth' });
     }
   }, [selectedFilter]);
+
+  // Keep the chosen chip in view inside the floating chips card.
+  useEffect(() => {
+    const box = floatRef.current;
+    const chip = box?.querySelector<HTMLElement>('[data-on="true"]');
+    if (box && chip) box.scrollLeft = chip.offsetLeft - 60;
+  }, [selectedFilter, barHidden]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' || !stripRef.current) return;
@@ -207,10 +246,72 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     },
   ];
 
-  const isFilterStripVisible = showFilterStrip && (activeTab === 'home' || activeTab === 'recipes');
+  const isFilterStripVisible = variant === 'strip' && showFilterStrip && (activeTab === 'home' || activeTab === 'recipes');
+  const showFloatingChips = variant === 'floating' && barHidden && showFilterStrip;
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200">
+    <>
+    {/* Floating category chips (recipes / category pages) while the bar is hidden */}
+    <AnimatePresence>
+      {showFloatingChips && (
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="md:hidden fixed left-2.5 right-2.5 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 flex items-center rounded-[22px] border border-[#ECE8E1] bg-white/[0.97] pl-1.5 pr-[5px] py-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.14)]"
+        >
+          <span className="w-[30px] h-[30px] rounded-full bg-[color:var(--rs-primary)]/[0.08] flex items-center justify-center shrink-0">
+            <Sparkles className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
+          </span>
+          <div ref={floatRef} className="flex-1 min-w-0 flex items-center gap-[5px] px-1.5 overflow-x-auto no-scrollbar">
+            {mobileFilters.map((f, i) => {
+              const on = selectedFilter === f;
+              const dot =
+                f === 'প্রিমিয়াম'
+                  ? '#C69214'
+                  : f === 'বিনামূল্যে'
+                    ? '#1E9E4A'
+                    : f === 'সব'
+                      ? 'var(--rs-primary)'
+                      : CHIP_DOTS[i % CHIP_DOTS.length];
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  data-on={on ? 'true' : undefined}
+                  onClick={() => {
+                    recordCategoryInterestClick(user?.uid, f);
+                    onFilterChange(f);
+                  }}
+                  style={on ? { background: dot } : undefined}
+                  className={`shrink-0 h-7 px-2.5 rounded-[14px] inline-flex items-center gap-[5px] text-[11.5px] whitespace-nowrap ${
+                    on ? 'text-white font-bold' : 'bg-[#F6F4F0] text-[#3F3A33] font-medium'
+                  }`}
+                >
+                  {!on && <span className="w-1.5 h-1.5 rounded-full" style={{ background: dot }} />}
+                  {f === 'সব' ? 'সব রেসিপি' : f}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setBarHidden(false)}
+            aria-label="মেনু দেখান"
+            className="w-8 h-8 rounded-full bg-[color:var(--rs-primary)] active:bg-[color:var(--rs-primary-dark)] text-white flex items-center justify-center shrink-0"
+          >
+            <ChevronUp className="w-[17px] h-[17px]" strokeWidth={2.6} />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    <div
+      className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#EEECE8] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)] transition-transform duration-[220ms] ease-out ${
+        canHide && barHidden ? 'translate-y-full' : 'translate-y-0'
+      }`}
+    >
       {/* Personalized Horizontal Swipeable Interest & Category Filter Strip */}
       <AnimatePresence initial={false}>
         {isFilterStripVisible && (
@@ -219,7 +320,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-b border-gray-100"
+            className="overflow-hidden border-b border-[#F3F1ED]"
           >
             <div
               ref={stripRef}
@@ -229,11 +330,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               onPointerCancel={handlePointerUpOrCancel}
               onPointerLeave={handlePointerUpOrCancel}
               aria-label="আপনার পছন্দ অনুযায়ী রেসিপি ফিল্টার"
-              className="flex items-center gap-2 px-3 py-1.5 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain select-none cursor-grab active:cursor-grabbing"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain select-none cursor-grab active:cursor-grabbing"
             >
               {mobileFilters.map((f) => {
-                const isActive = selectedFilter === f;
-                const isPersonalized = f !== 'সব' && interestedFilters.has(f);
+                // Only the chosen filter is coloured; the ones the person likes are just placed first.
+                const isActive = selectedFilter === f && f !== 'সব';
                 return (
                   <button
                     key={f}
@@ -249,12 +350,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                       recordCategoryInterestClick(user?.uid, f);
                       onFilterChange(f);
                     }}
-                    className={`px-3 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 ${
+                    className={`px-[11px] py-[3px] rounded-full border text-[11.5px] font-bold leading-[17px] whitespace-nowrap shrink-0 transition-colors duration-150 active:scale-95 ${
                       isActive
-                        ? 'bg-[color:var(--rs-primary)] text-white shadow-2xs'
-                        : isPersonalized
-                          ? 'bg-[#F4F8F4] text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/30'
-                          : 'bg-white text-gray-700 border border-gray-200'
+                        ? 'bg-[color:var(--rs-primary)] border-[color:var(--rs-primary)] text-white'
+                        : 'bg-[#FAFAF9] border-[#ECEAE6] text-[#4B5563]'
                     }`}
                   >
                     {f}
@@ -267,7 +366,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </AnimatePresence>
 
       {/* 5-Tab Thumb Navigation Bar */}
-      <nav className="grid grid-cols-5 h-12 items-center" aria-label="মোবাইল ন্যাভিগেশন">
+      <nav className="grid grid-cols-5 h-14 items-center" aria-label="মোবাইল ন্যাভিগেশন">
         {navTabs.map((tab) => {
           const Icon = tab.icon;
           return (
@@ -276,7 +375,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               type="button"
               onClick={() => onNavigate(tab.id)}
               className={`relative flex flex-col items-center justify-center h-full gap-0.5 px-0.5 transition-colors duration-150 active:scale-92 cursor-pointer ${
-                tab.isActive ? 'text-[color:var(--rs-primary)] font-bold' : 'text-gray-500'
+                tab.isActive ? 'text-[color:var(--rs-primary)] font-bold' : tab.accentIcon ? 'text-[#C69214]' : 'text-[#8A8F98]'
               }`}
             >
               {tab.isActive && (
@@ -287,10 +386,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 />
               )}
               <Icon
-                className={`w-5 h-5 transition-transform duration-150 ${
-                  !tab.isActive && tab.accentIcon ? 'text-[#C69214]' : ''
+                className={`w-[22px] h-[22px] transition-transform duration-150 ${
+                  tab.isActive ? 'fill-[color:var(--rs-primary)]/15' : ''
                 }`}
-                strokeWidth={tab.isActive ? 2.4 : 1.8}
+                strokeWidth={tab.isActive ? 2.3 : 1.8}
               />
               <span className="text-[10.5px] leading-none whitespace-nowrap">{tab.label}</span>
             </button>
@@ -298,5 +397,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         })}
       </nav>
     </div>
+    </>
   );
 };

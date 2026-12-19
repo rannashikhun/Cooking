@@ -1599,10 +1599,12 @@ export default function App() {
         onNavigate={navigateTab}
         selectedFilter={route.page === 'category' ? route.categoryName : selectedFilter}
         onFilterChange={(nextFilter) => {
-          if (route.page === 'recipes' || route.page === 'category') {
+          if (route.page === 'recipes' || route.page === 'category' || route.page === 'home') {
+            // Like the app: a chip opens that list (tier filters on the recipes page, categories on their page).
             if (nextFilter === 'সব' || nextFilter === 'প্রিমিয়াম' || nextFilter === 'বিনামূল্যে') {
               setSelectedFilter(nextFilter);
-              if (route.page === 'category') {
+              setRecipesPage(1);
+              if (route.page !== 'recipes') {
                 navigate({ page: 'recipes' });
               }
             } else {
@@ -1613,6 +1615,15 @@ export default function App() {
           }
         }}
         showFilterStrip={route.page === 'home' || route.page === 'recipes' || route.page === 'category'}
+        variant={
+          route.page === 'home'
+            ? 'strip'
+            : route.page === 'recipes' || route.page === 'category'
+              ? 'floating'
+              : route.page === 'recipe-detail'
+                ? 'autohide'
+                : 'plain'
+        }
         categories={categories}
         recipes={recipes}
         user={user}
