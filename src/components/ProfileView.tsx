@@ -35,6 +35,7 @@ import {
   updateUserProfilePhoto,
 } from '../services/firestoreService';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import { MobileProfile } from './MobileProfile';
 import { getResponsiveTypographyClass } from '../utils/typography';
 import type {
   PageRoute,
@@ -274,7 +275,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   if (!user) {
     return (
-      <section className={`${profileScopeClass} max-w-lg mx-auto px-4 py-14 text-center`}>
+      <>
+      <MobileProfile
+        user={null}
+        recipes={recipes}
+        orders={[]}
+        freeUsed={0}
+        freeLimit={FREE_RECIPE_LIMIT}
+        premiumUsed={0}
+        premiumQuota={0}
+        paidActive={false}
+        expired={false}
+        expiresDateLabel={null}
+        contact=""
+        photoBusy={false}
+        photoMsg={null}
+        photoErr={null}
+        onAvatarClick={() => {}}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      />
+      <section className={`${profileScopeClass} hidden md:block max-w-lg mx-auto px-4 py-14 text-center`}>
         <div className="bg-white rounded-3xl border border-gray-200 p-8 shadow-xs space-y-4">
           <div className="w-16 h-16 mx-auto rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] flex items-center justify-center">
             <UserIcon className="w-8 h-8" />
@@ -294,6 +315,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </button>
         </div>
       </section>
+      </>
     );
   }
 
@@ -417,7 +439,31 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       )}
 
-      <div className="grid gap-4 md:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
+      {/* MOBILE: app-style profile */}
+      <div className="md:hidden -mx-4 -mt-4">
+        <MobileProfile
+          user={user}
+          recipes={recipes}
+          orders={orders}
+          freeUsed={freeUsedCount}
+          freeLimit={FREE_RECIPE_LIMIT}
+          premiumUsed={premiumUnlockedIds.length}
+          premiumQuota={premiumQuotaTotal}
+          paidActive={paidActive}
+          expired={isExpired}
+          expiresDateLabel={expiresDateLabel}
+          contact={displayContact}
+          photoBusy={uploadingPhoto || preparingPhoto}
+          photoMsg={photoMsg}
+          photoErr={photoErr}
+          onAvatarClick={() => setShowPhotoMenu(true)}
+          onNavigate={onNavigate}
+          onLogout={onLogout}
+        />
+      </div>
+
+      {/* PC: profile layout (unchanged) */}
+      <div className="hidden md:grid gap-4 md:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
         {/* ── Left: profile card ── */}
         <aside className={`${cardCls} p-4 sm:p-6 lg:sticky lg:top-24 bg-gradient-to-b from-[#EEF6EF] via-white to-white`}>
           <div className="flex items-center gap-4 lg:flex-col lg:text-center">

@@ -14,6 +14,7 @@ import { Header } from './components/Header';
 import { HeroCarousel } from './components/HeroCarousel';
 import { HomeBanner } from './components/HomeBanner';
 import { MobileHome } from './components/MobileHome';
+import { CookingLoader } from './components/CookingLoader';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsMessagesPage } from './components/NotificationsMessagesPage';
 import { PricingSection } from './components/PricingSection';
@@ -1448,9 +1449,7 @@ export default function App() {
         {/* PAGE 13: PROFILE PAGE */}
         {route.page === 'profile' && (
           !authReady ? (
-            <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
-            </div>
+            <CookingLoader />
           ) : (
             <ProfileView
               user={user}
@@ -1473,9 +1472,7 @@ export default function App() {
         {/* PAGE 13B: EDIT PROFILE PAGE */}
         {route.page === 'edit-profile' && (
           !authReady ? (
-            <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
-            </div>
+            <CookingLoader />
           ) : (
             <EditProfilePage
               user={user}
@@ -1497,9 +1494,7 @@ export default function App() {
         {/* PAGE 13C: DEDICATED NOTIFICATIONS & MESSAGES PAGE */}
         {route.page === 'notifications' && (
           !authReady ? (
-            <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
-            </div>
+            <CookingLoader />
           ) : (
             <NotificationsMessagesPage
               user={user}
@@ -1530,9 +1525,7 @@ export default function App() {
         {/* PAGE 14: ADMIN PANEL PAGE */}
         {route.page === 'admin' && (
           !authReady ? (
-            <div className="min-h-[50vh] flex items-center justify-center px-4">
-              <div className="w-8 h-8 rounded-full border-2 border-[color:var(--rs-primary)]/20 border-t-[color:var(--rs-primary)] animate-spin" />
-            </div>
+            <CookingLoader />
           ) : !user ? (
             <div className={authTypoClass}>
               <AuthPage
