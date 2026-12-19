@@ -58,7 +58,9 @@
       [
         "expo-iap",
         {
-          "pinnedStore": "play"
+          "android": {
+            "store": "play"
+          }
         }
       ],
       [
