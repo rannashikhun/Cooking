@@ -5,7 +5,8 @@ import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Comments } from '../../components/Comments';
 import { FloatingBottomNav, useHideOnScroll } from '../../components/BottomBar';
-import { AccessBadge, RecipeCard } from '../../components/RecipeCard';
+import { AccessBadge, MoreCard, RecipeCard } from '../../components/RecipeCard';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { Empty, Loader, Pic, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
@@ -46,7 +47,7 @@ const D = {
 
 export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { recipes, plans, loaded } = useData();
+  const { recipes, plans, loaded, categories } = useData();
   const { user, updateUser } = useAuth();
   const { colors, theme, recipeScale } = useAppTheme();
   const { bumpInterest, setFilter } = useUi();
@@ -121,7 +122,7 @@ export default function RecipeDetail() {
   const isAdmin = user?.role === 'admin';
   const showPlans = theme.showMembershipTab || theme.purchasesEnabled;
   const openPlans = () => router.push(theme.showMembershipTab ? '/membership' : '/plans');
-  const rating = `${toBengaliDigits((recipe.rating || 0).toFixed(1))} (${toBengaliDigits(recipe.ratingCount || 0)})`;
+  const cat = categories.find((c) => c.name === recipe.category);
   const pageW = width - 32;
 
   return (
@@ -154,21 +155,6 @@ export default function RecipeDetail() {
         <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: D.sheet, borderRadius: 16, borderWidth: 1, borderColor: D.border, paddingHorizontal: 16, paddingVertical: 22, gap: 20 }}>
           {/* Meta + title + subtitle */}
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 }}>
-              <T bold size={12} color={colors.primary} onPress={() => {
-                setFilter(recipe.category);
-                router.navigate('/recipes');
-              }}>
-                {recipe.category}
-              </T>
-              <T size={12} color={D.dot}>·</T>
-              <T bold size={12} color={D.meta}>{recipe.cuisine || 'বাঙ্গালি'}</T>
-              <T size={12} color={D.dot}>·</T>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <Ionicons name="star" size={13} color={D.star} />
-                <T bold size={12} color="#4A4136">{rating}</T>
-              </View>
-            </View>
             <T recipe bold size={28} color={D.ink} style={{ lineHeight: 28 * s * 1.4 }}>{recipe.title}</T>
             {recipe.subtitle ? (
               <T recipe size={17} color={D.sub} style={{ lineHeight: 17 * s * 1.85 }}>{recipe.subtitle}</T>
@@ -180,7 +166,15 @@ export default function RecipeDetail() {
             <Summary icon={<Ionicons name="time-outline" size={17} color={colors.primary} />} label="রান্নার সময়" value={recipe.cookTime} />
             <Summary icon={<Ionicons name="people-outline" size={17} color={colors.accent} />} label="পরিবেশন" value={recipe.servings || '৪ জন'} />
             <Summary icon={<MaterialCommunityIcons name="chef-hat" size={17} color={D.gold} />} label="কঠিন্য" value={recipe.difficulty} />
-            <Summary icon={<Ionicons name="star" size={16} color={D.star} />} label="পাঠক রেটিং" value={rating} />
+            <Summary
+              icon={<CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={18} />}
+              label="ক্যাটাগরি"
+              value={recipe.category}
+              onPress={() => {
+                setFilter(recipe.category);
+                router.navigate('/recipes');
+              }}
+            />
           </View>
 
           {/* Quota line */}
@@ -197,7 +191,7 @@ export default function RecipeDetail() {
               {/* Ingredients */}
               <View style={{ gap: 12 }}>
                 <SectionHead title="প্রয়োজনীয় উপকরণ" right={`মোট ${toBengaliDigits(content.ingredients.length)}টি উপকরণ`} />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
                   {content.ingredients.map((ing, i) => {
                     const on = Boolean(checked[i]);
                     return (
@@ -205,20 +199,20 @@ export default function RecipeDetail() {
                         key={i}
                         onPress={() => setChecked((p) => ({ ...p, [i]: !p[i] }))}
                         style={{
+                          width: '48.8%',
                           flexDirection: 'row',
                           alignItems: 'flex-start',
-                          gap: 8,
-                          maxWidth: '100%',
-                          paddingHorizontal: 12,
-                          paddingVertical: 8,
+                          gap: 7,
+                          paddingHorizontal: 10,
+                          paddingVertical: 9,
                           borderRadius: 12,
                           borderWidth: 1,
                           backgroundColor: on ? D.chipOn : D.chip,
                           borderColor: on ? colors.primary + '4D' : D.border,
                         }}
                       >
-                        <Ionicons name={on ? 'checkbox' : 'square-outline'} size={17} color={on ? colors.primary : '#8C8070'} style={{ marginTop: 3 * s }} />
-                        <T recipe size={16} color={on ? '#8C8070' : D.body} style={{ flexShrink: 1, textDecorationLine: on ? 'line-through' : 'none', lineHeight: 16 * s * 1.45 }}>
+                        <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={17} color={on ? colors.primary : '#A89C88'} style={{ marginTop: 2 * s }} />
+                        <T recipe size={15} color={on ? '#8C8070' : D.body} style={{ flex: 1, textDecorationLine: on ? 'line-through' : 'none', lineHeight: 15 * s * 1.45 }}>
                           {ing}
                         </T>
                       </Pressable>
@@ -282,11 +276,22 @@ export default function RecipeDetail() {
 
         {related.length ? (
           <>
-            <T bold size={18} style={{ marginHorizontal: 16, marginTop: 22, marginBottom: 10 }}>আরও রেসিপি</T>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 22, marginBottom: 10 }}>
+              <View style={{ width: 4, height: 22, borderRadius: 2, backgroundColor: colors.accent }} />
+              <T bold size={18}>আরও রেসিপি</T>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>
               {related.map((r) => (
                 <RecipeCard key={r.id} recipe={r} width={170} />
               ))}
+              <MoreCard
+                width={130}
+                label="আরও দেখুন"
+                onPress={() => {
+                  setFilter(recipe.category);
+                  router.navigate('/recipes');
+                }}
+              />
             </ScrollView>
           </>
         ) : null}
@@ -300,7 +305,6 @@ export default function RecipeDetail() {
           gallery={gallery}
           steps={content.steps}
           images={stepImages}
-          recipeTitle={recipe.title}
           onChange={setViewer}
         />
       ) : null}
@@ -385,15 +389,15 @@ function QuotaBox({
   );
 }
 
-function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Summary({ icon, label, value, onPress }: { icon: React.ReactNode; label: string; value: string; onPress?: () => void }) {
   return (
-    <View style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 6 }}>
+    <Pressable disabled={!onPress} onPress={onPress} style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 6 }}>
       {icon}
       <View style={{ flexShrink: 1 }}>
         <T size={11} color={D.label}>{label}</T>
-        <T bold size={13.5} color={D.ink}>{value}</T>
+        <T bold size={13.5} color={D.ink} lines={1}>{value}</T>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -440,14 +444,12 @@ function StepViewer({
   gallery,
   steps,
   images,
-  recipeTitle,
   onChange,
 }: {
   index: number | null;
   gallery: number[];
   steps: string[];
   images: string[];
-  recipeTitle: string;
   onChange: (i: number | null) => void;
 }) {
   const { colors } = useAppTheme();
@@ -470,7 +472,9 @@ function StepViewer({
               <View style={{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primary + '1A', borderWidth: 1, borderColor: colors.primary + '33' }}>
                 <T bold size={12} color={colors.primary}>ধাপ {toBengaliDigits((index as number) + 1)}</T>
               </View>
-              <T recipe bold size={15} color="#4A4136" lines={1} style={{ flex: 1 }}>{recipeTitle}</T>
+              <T recipe bold size={15} color="#4A4136" lines={2} style={{ flex: 1 }}>
+                {splitStepTitle(steps[index as number] || '').title || 'ধাপের বিবরণ'}
+              </T>
               <Pressable onPress={() => onChange(null)} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: D.btnBorder, backgroundColor: '#FFFFFFD9', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="close" size={17} color="#3D352B" />
               </Pressable>

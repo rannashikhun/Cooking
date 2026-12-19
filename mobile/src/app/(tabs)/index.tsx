@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -53,33 +53,33 @@ export default function Home() {
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} />
+            <SectionTitle title={sec.title} bar={BAR.categories} />
             <CategoryStrip categories={list} />
           </View>
         );
       }
       case 'featured': {
         const list = recipes.filter((r) => r.isFeatured).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} wide /> : null;
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} wide bar={BAR.featured} /> : null;
       }
       case 'premium': {
         const list = recipes.filter((r) => r.isPremium).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="প্রিমিয়াম" moreLabel="আরও প্রিমিয়াম রেসিপি" /> : null;
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="প্রিমিয়াম" moreLabel="আরও প্রিমিয়াম রেসিপি" bar={BAR.premium} /> : null;
       }
       case 'free': {
         const list = recipes.filter((r) => !r.isPremium).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="বিনামূল্যে" moreLabel="আরও ফ্রি রেসিপি" /> : null;
+        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="বিনামূল্যে" moreLabel="আরও ফ্রি রেসিপি" bar={BAR.free} /> : null;
       }
       case 'latest': {
         const list = recipes.slice(0, n);
-        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} /> : null;
+        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} total={recipes.length} /> : null;
       }
       case 'tips': {
         const list = tips.slice(0, n);
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} action="সব টিপস" onAction={() => router.push('/tips')} />
+            <SectionTitle title={sec.title} bar={BAR.tips} action="সব টিপস" onAction={() => router.push('/tips')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
               {list.map((t) => (
                 <Card key={t.id} onPress={() => router.push(`/tips/${t.id}`)} style={{ width: 230, padding: 14, gap: 6 }}>
@@ -103,7 +103,7 @@ export default function Home() {
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} action="সব লেখা" onAction={() => router.push('/blog')} />
+            <SectionTitle title={sec.title} bar={BAR.blog} action="সব লেখা" onAction={() => router.push('/blog')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
               {list.map((p) => (
                 <Card key={p.id} onPress={() => router.push(`/blog/${p.id}`)} style={{ width: 240, padding: 0, overflow: 'hidden' }}>
@@ -183,13 +183,25 @@ export default function Home() {
   );
 }
 
+/** The coloured mark beside each home section's name, one colour per section. */
+const BAR = {
+  featured: '#E0A21B',
+  categories: '#2E86DE',
+  premium: '#8E44AD',
+  free: '#1E9E4A',
+  tips: '#F26B1D',
+  blog: '#C2185B',
+};
+
 function Row({
   title,
   list,
   wide,
   moreFilter,
   moreLabel,
+  bar,
 }: {
+  bar?: string;
   title: string;
   list: import('../../lib/types').Recipe[];
   wide?: boolean;
@@ -206,7 +218,7 @@ function Row({
     : undefined;
   return (
     <View>
-      <SectionTitle title={title} action={openMore ? 'সব দেখুন' : undefined} onAction={openMore} />
+      <SectionTitle title={title} bar={bar} action={openMore ? 'সব দেখুন' : undefined} onAction={openMore} />
       <FlatList
         horizontal
         data={list}
@@ -222,7 +234,7 @@ function Row({
 }
 
 /** Newest recipes, one under another, then a button to the full recipe list. */
-function LatestList({ title, list }: { title: string; list: import('../../lib/types').Recipe[] }) {
+function LatestList({ title, list, total }: { title: string; list: import('../../lib/types').Recipe[]; total: number }) {
   const { colors } = useAppTheme();
   const { setFilter } = useUi();
   const openAll = () => {
@@ -250,32 +262,48 @@ function LatestList({ title, list }: { title: string; list: import('../../lib/ty
       {list.map((r) => (
         <RecipeCard key={r.id} recipe={r} layout="list" />
       ))}
-      <Pressable
-        onPress={openAll}
-        style={({ pressed }) => ({
-          marginHorizontal: 16,
-          marginTop: 4,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          paddingVertical: 14,
-          borderRadius: 14,
-          backgroundColor: pressed ? colors.primaryDark || colors.primary : colors.primary,
-          shadowColor: colors.primary,
-          shadowOpacity: 0.25,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 3 },
-          elevation: 3,
-        })}
-      >
-        <Ionicons name="restaurant-outline" size={18} color="#FFF" />
-        <T bold color="#FFF">
-          আরও রেসিপি দেখুন
-        </T>
-        <Ionicons name="arrow-forward" size={17} color="#FFF" />
-      </Pressable>
+      <MoreRecipesButton onPress={openAll} total={total} />
     </View>
+  );
+}
+
+/** The button under the newest recipes: a soft card with a plate icon, two lines and an arrow. */
+function MoreRecipesButton({ onPress, total }: { onPress: () => void; total: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        marginHorizontal: 16,
+        marginTop: 6,
+        borderRadius: 18,
+        overflow: 'hidden',
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+        shadowColor: colors.primary,
+        shadowOpacity: 0.22,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 5 },
+        elevation: 4,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 12, backgroundColor: colors.primary }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -26, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        <View pointerEvents="none" style={{ position: 'absolute', right: 60, bottom: -40, width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+        <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+          <MaterialCommunityIcons name="silverware-fork-knife" size={22} color="#FFF" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T bold size={16} color="#FFF">আরও রেসিপি দেখুন</T>
+          <T size={12} color="rgba(255,255,255,0.82)">
+            {total > 0 ? `মোট ${toBengaliDigits(total)}টি রেসিপি, পাতায় ১০টি করে` : 'সব রেসিপি এক জায়গায়'}
+          </T>
+        </View>
+        <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="arrow-forward" size={19} color={colors.primary} />
+        </View>
+      </View>
+    </Pressable>
   );
 }
 

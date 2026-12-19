@@ -213,10 +213,11 @@ export function Empty({ icon = 'restaurant-outline', title, text, action }: {
   );
 }
 
-export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+export function SectionTitle({ title, action, onAction, bar }: { title: string; action?: string; onAction?: () => void; bar?: string }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 22, marginBottom: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 22, marginBottom: 10, gap: 10 }}>
+      {bar ? <View style={{ width: 4, height: 22, borderRadius: 2, backgroundColor: bar }} /> : null}
       <T bold size={18} style={{ flex: 1 }}>
         {title}
       </T>
