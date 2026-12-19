@@ -1,0 +1,39 @@
+# Temporary: installs the test APK on an Android emulator, opens it and
+# prints the crash log, to find why the app closes on start.
+name: APK crash check
+on:
+  push:
+    branches: [claude/project-thread-2wdiow]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download APK
+        run: curl -sL -o app.apk https://github.com/rannashikhun/Cooking/releases/download/app-preview/ranna-shikhun-preview.apk
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r app.apk
+            adb logcat -c
+            adb shell monkey -p com.rannashikhun.app -c android.intent.category.LAUNCHER 1
+            sleep 40
+            echo "PID: $(adb shell pidof com.rannashikhun.app)"
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d '*:E' > errors.txt || true
+            adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > rn.txt || true
+            echo "===== CRASH BUFFER ====="; head -150 crash.txt
+            echo "===== RN / RUNTIME ====="; head -150 rn.txt
+            echo "===== ERRORS ====="; grep -i "rannashikhun\|FATAL\|Exception\|ReactNative\|expo" errors.txt | head -150 || true
