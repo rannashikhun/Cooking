@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -17,6 +17,9 @@ import { Pic, T } from './ui';
 /** True only when the phone says for sure that there is no internet. */
 export function useOffline() {
   const net = useNetInfo();
+  // In a browser the reachability check is a cross-site request that can fail for reasons
+  // unrelated to the connection, so there only the browser's own online flag counts.
+  if (Platform.OS === 'web') return net.isConnected === false;
   return net.isConnected === false || (net.isConnected === true && net.isInternetReachable === false);
 }
 
