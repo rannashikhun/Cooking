@@ -74,7 +74,7 @@ export interface AppConfig {
   logoUrl: string;
   colors: AppColors;
   darkModeAllowed: boolean;
-  /** Show plan buying (pricing/checkout) in the Android app. Off by default. */
+  /** Show every subscription part (plans, checkout, orders, membership tab) in the Android app. Off by default (Play Store). */
   purchasesEnabled: boolean;
   /** Recipe page font key (see RECIPE_FONT_OPTIONS). Empty: the site's mobile recipe font. */
   recipeFont: string;
@@ -82,7 +82,7 @@ export interface AppConfig {
   recipeFontSize: string;
   /** Show the "মেম্বারশিপ" tab in the app's bottom menu. */
   showMembershipTab: boolean;
-  /** Show the small category strip above the bottom menu. */
+  /** Show the suggested category chips (home strip above the bottom menu and the floating chips on recipe/category pages). */
   showCategoryBar: boolean;
   homeSections: AppHomeSection[];
   banners: AppBanner[];

@@ -30,11 +30,11 @@ data code in `desktop/renderer/appConfig.ts`).
 | `colors.surface` | string | `#FFFFFF` | Cards and boxes (light mode). |
 | `colors.text` | string | `#1F2937` | Normal text (light mode). |
 | `darkModeAllowed` | bool | `true` | `false`: always use light mode. |
-| `purchasesEnabled` | bool | `false` | `true`: show plan buying (pricing, checkout) in the app. Missing or `false`: hide every buy button and page. Set by the switch "অ্যাপে প্ল্যান কেনা চালু" in the desktop app. |
+| `purchasesEnabled` | bool | `false` | `true`: show every subscription part in the app (plans, buy buttons, checkout, orders, membership tab, plan links). Missing or `false`: hide all of them (keep it off for the Play Store build). Set by the switch "অ্যাপে সাবস্ক্রিপশন ও প্ল্যান কেনা চালু" in the desktop app. |
 | `recipeFont` | string | `""` | Font for the recipe page (title, ingredients, steps, tip). One of `bensen`, `atma`, `alkatra`, `galada`, `tiro-italic`, `noto-serif`, `tiro`, `hind-siliguri`, `anek-bangla`, `baloo-da-2`, `mina`, `noto-sans`. Empty or unknown: use the site's mobile recipe font (`siteSettings/main.recipeFontMobile`), else `noto-serif`. |
 | `recipeFontSize` | string | `""` | Recipe text size: `100`, `105`, `110`, `115` or `120` (percent). Empty: use the site's mobile recipe size. |
 | `showMembershipTab` | bool | `true` | `false`: hide the "মেম্বারশিপ" tab in the bottom menu (and the plan links that lead to it). |
-| `showCategoryBar` | bool | `true` | `false`: hide the small category strip above the bottom menu (sorted by what the person reads most). |
+| `showCategoryBar` | bool | `true` | `false`: hide the suggested category chips: the small strip above the bottom menu on home (sorted by what the person reads most) and the floating chips on the recipe and category pages. |
 | `homeSections` | list of map | see below | Home screen parts, **in display order**. |
 | `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `free` (ফ্রি রেসিপি), `tips`, `blog`. Ignore keys the app does not know. |
 | `homeSections[].title` | string (≤60) | | Heading shown above the part. |

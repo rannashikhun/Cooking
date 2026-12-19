@@ -436,23 +436,23 @@ export function AppCustomizeSection() {
             <div className="mt-3 border-t border-gray-100">
               <Toggle
                 label="নিচের মেনুতে মেম্বারশিপ দেখাবে"
-                hint="বন্ধ করলে মেম্বারশিপ ট্যাব আর প্ল্যানের লিংকগুলো অ্যাপে দেখাবে না"
+                hint={draft.purchasesEnabled ? 'বন্ধ করলে মেম্বারশিপ ট্যাব আর প্ল্যানের লিংকগুলো অ্যাপে দেখাবে না' : 'সাবস্ক্রিপশন বন্ধ থাকায় এখন মেম্বারশিপ ট্যাব এমনিতেই দেখাবে না'}
                 checked={draft.showMembershipTab}
                 onChange={(v) => edit((d) => ({ ...d, showMembershipTab: v }))}
               />
               <Toggle
-                label="নিচে ক্যাটাগরির বার দেখাবে"
-                hint="মেনুর ঠিক উপরে ছোট ক্যাটাগরির সারি, যেটা মানুষ বেশি পড়ে সেটা আগে"
+                label="সাজেস্ট করা ক্যাটাগরি দেখাবে"
+                hint="হোমে মেনুর ঠিক উপরের ছোট ক্যাটাগরির সারি, আর রেসিপি ও ক্যাটাগরি পাতায় ভেসে থাকা ছোট ক্যাটাগরি বোতাম। বন্ধ করলে দুটোই লুকাবে।"
                 checked={draft.showCategoryBar}
                 onChange={(v) => edit((d) => ({ ...d, showCategoryBar: v }))}
               />
             </div>
           </Card>
 
-          <Card title="প্ল্যান কেনা" hint="অ্যাপের ভেতরে প্রিমিয়াম প্ল্যান কেনার অংশ দেখানো হবে কি না।">
+          <Card title="সাবস্ক্রিপশন ও প্ল্যান" hint="অ্যাপে সাবস্ক্রিপশনের সব অংশ দেখানো হবে কি না। প্লে স্টোরে দেওয়ার সময় এটা বন্ধ রাখুন, পরে যেকোনো সময় চালু করা যাবে।">
             <Toggle
-              label="অ্যাপে প্ল্যান কেনা চালু"
-              hint="বন্ধ থাকলে অ্যাপে প্ল্যান কেনার বোতাম ও পাতা দেখাবে না। ওয়েবসাইটে কেনা আগের মতোই চলবে।"
+              label="অ্যাপে সাবস্ক্রিপশন ও প্ল্যান কেনা চালু"
+              hint="বন্ধ থাকলে অ্যাপে প্ল্যান, কেনার বোতাম, চেকআউট, অর্ডার, মেম্বারশিপ ট্যাব আর প্ল্যানের লিংক কিছুই দেখাবে না। ওয়েবসাইটে কেনা আগের মতোই চলবে।"
               checked={draft.purchasesEnabled}
               onChange={(v) => edit((d) => ({ ...d, purchasesEnabled: v }))}
             />
@@ -577,7 +577,7 @@ export function AppCustomizeSection() {
                   {[
                     { label: 'হোম', Icon: Home, show: true },
                     { label: 'রেসিপি', Icon: BookOpen, show: true },
-                    { label: 'মেম্বারশিপ', Icon: Crown, show: draft.showMembershipTab },
+                    { label: 'মেম্বারশিপ', Icon: Crown, show: draft.showMembershipTab && draft.purchasesEnabled },
                     { label: 'প্রিয়', Icon: Heart, show: true },
                     { label: 'প্রোফাইল', Icon: User, show: true },
                   ]
