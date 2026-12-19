@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /**
  * The website's loading screen (index.html "rs-splash"), drawn natively:
@@ -20,11 +20,12 @@ const PAN =
   'M7.5 24.5C2.8 18.2 7.2 7.2 17.4 6.2C23.5 5.6 31.8 11.4 44.5 21.8C55.6 30.8 63.2 39.2 66.8 44.5C70.2 49.5 76.2 49.8 83.2 48.2C90.6 46.6 97.6 47.4 102.8 50.6C94.2 50.4 84.4 52.8 79.4 58.2C75.8 62.2 77.6 69.2 84.8 76.6C100.6 92.8 128.4 108.4 159.4 115.6C180.6 120.6 198.4 120.2 204.6 112.4C209.6 106.2 206.4 98.4 196.4 90.6C205.8 92.6 216.2 101.4 217.2 111.8C218.2 121.8 207.4 128.2 187.8 128.6C172.2 128.8 153.6 124.2 134.8 116.2C151.6 125.6 171.8 132.4 190.4 133.2C195.8 133.4 201.4 133.2 205.6 132.4C198.2 135.8 187.4 137.4 174.4 136.6C162.8 135.8 151.4 132.8 141.6 128.8C155.8 136.4 173.4 140.4 191.2 140.2C194.6 140.2 198.4 139.8 201.4 139.2C193.6 142.8 181.6 144.4 167.8 143.6C159.8 143 151.8 141.2 144.6 138.8C157.4 144.2 172.4 146.8 186.6 146.4C178.4 148.8 167.4 149.4 154.6 148.2C159.6 149.8 166.2 150.8 172.8 151C160.2 152.6 143.4 150.4 126.4 143.8C91.8 130.4 66.8 103.6 63.2 72.2C61.8 60.4 55.2 52.8 41.2 43.2C27.2 33.6 12.6 31.2 7.5 24.5Z';
 
 type Toss = 'a' | 'b' | 'c' | 'high';
-const TOSS: Record<Toss, { start: number; peak: number; end: number; dx: number; dy: number; rot: number; sc: number }> = {
-  a: { start: 0.24, peak: 0.56, end: 0.92, dx: 1, dy: -11, rot: -10, sc: 1.04 },
-  b: { start: 0.22, peak: 0.54, end: 0.9, dx: -2, dy: -13, rot: 13, sc: 1.05 },
-  c: { start: 0.24, peak: 0.58, end: 0.92, dx: 2, dy: -12, rot: -14, sc: 1.04 },
-  high: { start: 0.2, peak: 0.56, end: 0.92, dx: 2, dy: -16, rot: 12, sc: 1.06 },
+/** Each ingredient jumps up, turns a full circle in the air (some one way, some the other) and lands back in the pan. */
+const TOSS: Record<Toss, { start: number; peak: number; end: number; dx: number; dy: number; spin: number; sc: number }> = {
+  a: { start: 0.22, peak: 0.54, end: 0.9, dx: 1, dy: -15, spin: -360, sc: 1.05 },
+  b: { start: 0.2, peak: 0.52, end: 0.88, dx: -2, dy: -18, spin: 360, sc: 1.06 },
+  c: { start: 0.22, peak: 0.56, end: 0.9, dx: 2, dy: -16, spin: -360, sc: 1.05 },
+  high: { start: 0.18, peak: 0.54, end: 0.9, dx: 2, dy: -22, spin: 360, sc: 1.07 },
 };
 
 const INGREDIENTS: { toss: Toss; delay: number; cx: number; cy: number; paths: { d: string; fill?: string; stroke?: string }[] }[] = [
@@ -94,7 +95,7 @@ function Ingredient({ item }: { item: (typeof INGREDIENTS)[number] }) {
   const input = [0, k.start, k.peak, k.end, 1];
   const ty = t.interpolate({ inputRange: input, outputRange: [1, 1, k.dy, 0, 0].map((n) => n * S) });
   const tx = t.interpolate({ inputRange: input, outputRange: [0, 0, k.dx, 0, 0].map((n) => n * S) });
-  const rot = t.interpolate({ inputRange: input, outputRange: ['0deg', '0deg', `${k.rot}deg`, '0deg', '0deg'] });
+  const rot = t.interpolate({ inputRange: input, outputRange: ['0deg', '0deg', `${k.spin * 0.55}deg`, `${k.spin}deg`, `${k.spin}deg`] });
   const sc = t.interpolate({ inputRange: input, outputRange: [1, 1, k.sc, 1, 1] });
   return (
     <Animated.View
@@ -182,6 +183,63 @@ function GlideBar() {
   );
 }
 
+/** The website loader's faint background of small cooking icons (pot, leaf, spoon, chili, bowl, rolling pin, star),
+ *  faded out towards the middle so the pan stays clear. */
+function CookingBackdrop() {
+  const dark = { stroke: '#2C1108', strokeWidth: 1.3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  const green = { ...dark, stroke: '#1B4D24' };
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" style={{ opacity: 0.06 }}>
+        <Defs>
+          <Pattern id="rsMotif" width={144} height={144} patternUnits="userSpaceOnUse">
+            <G {...dark} strokeWidth={1.35}>
+              <Path d="M18 28 H38 V37 C38 40 35.5 42 32.5 42 H23.5 C20.5 42 18 40 18 37 Z" />
+              <Path d="M15 30 H18 M38 30 H41" />
+              <Path d="M21 25 H35 M26 22 H30" />
+            </G>
+            <G {...green}>
+              <Path d="M96 24 C103 18 113 19 114 27 C107 34 97 33 96 24 Z" />
+              <Path d="M94 31 L108 23" />
+            </G>
+            <G {...dark}>
+              <Ellipse cx={122} cy={76} rx={5.5} ry={8} transform="rotate(28 122 76)" />
+              <Line x1={118} y1={83} x2={108} y2={99} />
+            </G>
+            <G {...green}>
+              <Path d="M30 88 C36 84 44 88 42 97 C40 103 34 107 28 105 C33 100 34 93 30 88 Z" />
+              <Path d="M30 88 C28 85 26 84 24 85" />
+            </G>
+            <G {...dark}>
+              <Path d="M62 66 H84 C84 74 79 78 73 78 C67 78 62 74 62 66 Z" />
+              <Path d="M69 61 C68 58 70 56 69 54" />
+              <Path d="M76 61 C75 58 77 56 76 54" />
+            </G>
+            <G {...green} strokeWidth={1.25}>
+              <Rect x={64} y={118} width={26} height={7} rx={3} transform="rotate(-16 64 118)" />
+              <Line x1={59} y1={123} x2={64} y2={121.5} />
+              <Line x1={90} y1={114} x2={95} y2={112.5} />
+            </G>
+            <G {...dark} strokeWidth={1.2}>
+              <Path d="M22 128 L24.5 133.5 L30 133.5 L25.5 137 L27.5 142 L22 139 L16.5 142 L18.5 137 L14 133.5 L19.5 133.5 Z" />
+            </G>
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#rsMotif)" />
+      </Svg>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id="rsFade" cx="50%" cy="48%" r="55%">
+            <Stop offset="0" stopColor="#FCFBF8" stopOpacity={0.88} />
+            <Stop offset="0.95" stopColor="#FCFBF8" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#rsFade)" />
+      </Svg>
+    </View>
+  );
+}
+
 export function AnimatedSplash({ visible, onHidden, appName = 'রান্না শিখুন', fonts }: { visible: boolean; onHidden: () => void; appName?: string; fonts: { brand: string; text: string } }) {
   const insets = useSafeAreaInsets();
   const fade = useRef(new Animated.Value(1)).current;
@@ -198,6 +256,7 @@ export function AnimatedSplash({ visible, onHidden, appName = 'রান্ন�
   const up = reveal.interpolate({ inputRange: [0, 1], outputRange: [7, 0] });
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 999, backgroundColor: '#FCFBF8', alignItems: 'center', justifyContent: 'center', opacity: fade }]}>
+      <CookingBackdrop />
       <Animated.View style={{ alignItems: 'center', marginTop: -20, opacity: reveal, transform: [{ translateY: up }] }}>
         <CookingMotion width={150} />
         <Text style={{ marginTop: 12, fontFamily: fonts.brand, fontSize: 26, lineHeight: 36, color: '#2C1108' }}>
