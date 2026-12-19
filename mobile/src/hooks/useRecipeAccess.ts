@@ -119,7 +119,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         }
         if (currentPremiumIds.length >= totalQuota) {
           lock('quota_paid');
-          notifyProLimitReached(user.uid, totalQuota).then((sent) => {
+          notifyProLimitReached(user.uid, totalQuota, purchasesEnabled).then((sent) => {
             if (sent) onToast?.(
               purchasesEnabled
                 ? 'আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে। আরও দেখতে প্ল্যান আপগ্রেড করুন।'
@@ -132,7 +132,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         if (!active) return;
         updateUser({ premiumUnlockedRecipeIds: updated });
         if (updated.length >= totalQuota) {
-          notifyProLimitReached(user.uid, totalQuota).catch(() => {});
+          notifyProLimitReached(user.uid, totalQuota, purchasesEnabled).catch(() => {});
         }
         const res = await fetchRecipeContent(recipe.id, true, true);
         if (res.locked) return lock('quota_paid');
@@ -153,7 +153,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       if (!already && currentFreeIds.length >= FREE_RECIPE_LIMIT) {
         lock('quota_basic');
         if (user) {
-          notifyFreeLimitReached(user.uid).then((sent) => {
+          notifyFreeLimitReached(user.uid, purchasesEnabled).then((sent) => {
             if (sent) onToast?.('আপনার ১০টি ফ্রি রেসিপির লিমিট শেষ হয়েছে।');
           });
         }
@@ -164,7 +164,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
           const updated = await recordFreeRecipeUnlock(user.uid, currentFreeIds, recipe.id, paidActive);
           if (!active) return;
           updateUser({ freeUnlockedRecipeIds: updated });
-          if (updated.length >= FREE_RECIPE_LIMIT) notifyFreeLimitReached(user.uid).catch(() => {});
+          if (updated.length >= FREE_RECIPE_LIMIT) notifyFreeLimitReached(user.uid, purchasesEnabled).catch(() => {});
         } else {
           const next = saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, FREE_RECIPE_LIMIT);
           setGuestTick((t) => t + 1);

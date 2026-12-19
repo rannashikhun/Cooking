@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppTheme } from './ThemeContext';
 import { auth, db } from '../lib/firebase';
 import { localStore } from '../lib/localStore';
 import {
@@ -87,6 +88,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [lastThread, setLastThread] = useState<LastThread | null>(null);
+  // The desktop software's buying switch, read when writing the plan-expiry notice.
+  const { theme } = useAppTheme();
+  const buyRef = useRef(theme.purchasesEnabled);
+  buyRef.current = theme.purchasesEnabled;
 
   useEffect(() => {
     let userDocUnsub: (() => void) | null = null;
@@ -118,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const profile = await syncUserProfile(fbUser);
         setUser(profile);
-        checkAndNotifyPlanExpiry(profile).catch(() => {});
+        checkAndNotifyPlanExpiry(profile, buyRef.current).catch(() => {});
         mergeGuestFreeReads(profile)
           .then((merged) => {
             if (merged) setUser((prev) => (prev && prev.uid === profile.uid ? { ...prev, freeUnlockedRecipeIds: merged } : prev));

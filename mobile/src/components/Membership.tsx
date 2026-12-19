@@ -23,6 +23,8 @@ export function MembershipScreen({ withHeaderSpace }: { withHeaderSpace?: boolea
   const { colors } = useAppTheme();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const { theme } = useAppTheme();
+  if (!theme.purchasesEnabled) return <Empty icon="diamond-outline" title="এই পাতাটি এখন বন্ধ আছে" />;
   if (!loaded) return <Loader />;
   const list = sortByOrderIndexAsc(plans.filter((p) => p.isActive !== false));
   const paid = isPaidPlanActive(user);

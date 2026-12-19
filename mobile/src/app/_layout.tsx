@@ -63,7 +63,7 @@ export default function RootLayout() {
   );
 }
 
-/** The website's loading screen, shown while the first recipes arrive (at least ~1.4 s, at most ~5 s). */
+/** The website's loading screen, shown while the first recipes arrive (at least ~3 s so the pan tosses a few times, at most ~6 s). */
 function SplashGate() {
   const { loaded } = useData();
   const { theme } = useAppTheme();
@@ -71,8 +71,8 @@ function SplashGate() {
   const [maxDone, setMaxDone] = useState(false);
   const [gone, setGone] = useState(false);
   useEffect(() => {
-    const a = setTimeout(() => setMinDone(true), 1400);
-    const b = setTimeout(() => setMaxDone(true), 5000);
+    const a = setTimeout(() => setMinDone(true), 3000);
+    const b = setTimeout(() => setMaxDone(true), 6000);
     return () => {
       clearTimeout(a);
       clearTimeout(b);

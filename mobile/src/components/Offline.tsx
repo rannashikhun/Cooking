@@ -10,6 +10,7 @@ import { useUi } from '../context/UiContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
 import { getOfflineRecipe, hasOfflineRecipe, listOfflineRecipes, pruneOfflineRecipes, saveOfflineRecipe, type OfflineRecipe } from '../lib/offlineRecipes';
 import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds } from '../lib/service';
+import { CookingMotion } from './AnimatedSplash';
 import { BrandMark } from './Brand';
 import { AccessBadge } from './RecipeCard';
 import { Pic, T } from './ui';
@@ -107,8 +108,8 @@ function OfflinePage({ tint, back, onFavorites, onContinue }: { tint: Animated.V
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
         <Animated.View style={{ width: 116, height: 116, borderRadius: 58, backgroundColor: ring, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={back ? 'wifi' : 'cloud-offline-outline'} size={40} color={c.icon} />
+          <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingTop: 6 }}>
+            <CookingMotion width={74} />
           </View>
         </Animated.View>
         <T bold size={21} center color={c.title}>
@@ -234,6 +235,7 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
 function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boolean; onBack: () => void; onContinue: () => void }) {
   const { colors, recipeScale } = useAppTheme();
   const data = useMemo<OfflineRecipe | null>(() => getOfflineRecipe(id), [id]);
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
   if (!data) return <OfflineList back={back} onBack={onBack} onOpen={() => {}} onContinue={onContinue} />;
   const { recipe, content } = data;
   const s = recipeScale;
@@ -252,27 +254,49 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
             <T bold size={12} color={colors.primary}>{recipe.category} · {recipe.cookTime}</T>
             <T recipe bold size={26} color="#1F1A14" style={{ lineHeight: 26 * s * 1.4 }}>{recipe.title}</T>
           </View>
-          <View style={{ gap: 8 }}>
-            <T recipe bold size={20} color="#1F1A14">প্রয়োজনীয় উপকরণ</T>
-            {content.ingredients.map((ing, i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
-                <T color={colors.primary}>•</T>
-                <T recipe size={16} color="#241E17" style={{ flex: 1, lineHeight: 16 * s * 1.6 }}>{ing}</T>
-              </View>
-            ))}
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 4, height: 20, borderRadius: 2, backgroundColor: colors.accent }} />
+              <T recipe bold size={20} color="#1F1A14" style={{ flex: 1 }}>প্রয়োজনীয় উপকরণ</T>
+              <T muted size={11.5}>{toBengaliDigits(content.ingredients.length)}টি</T>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
+              {content.ingredients.map((ing, i) => {
+                const on = Boolean(checked[i]);
+                return (
+                  <Pressable
+                    key={i}
+                    onPress={() => setChecked((p) => ({ ...p, [i]: !p[i] }))}
+                    style={{ width: '48.8%', flexDirection: 'row', alignItems: 'flex-start', gap: 7, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, borderWidth: 1, backgroundColor: on ? '#EEF6EF' : '#FFFFFF', borderColor: on ? colors.primary + '4D' : '#E4DCC8' }}
+                  >
+                    <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={17} color={on ? colors.primary : '#A89C88'} style={{ marginTop: 2 * s }} />
+                    <T recipe size={15} color={on ? '#8C8070' : '#241E17'} style={{ flex: 1, textDecorationLine: on ? 'line-through' : 'none', lineHeight: 15 * s * 1.45 }}>
+                      {ing}
+                    </T>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
           <View style={{ gap: 14 }}>
-            <T recipe bold size={20} color="#1F1A14">প্রস্তুত প্রণালী</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 4, height: 20, borderRadius: 2, backgroundColor: colors.accent }} />
+              <T recipe bold size={20} color="#1F1A14" style={{ flex: 1 }}>প্রস্তুত প্রণালী</T>
+              <T muted size={11.5}>{toBengaliDigits(content.steps.length)}টি ধাপ</T>
+            </View>
             {content.steps.map((raw, i) => {
               const { title, text } = splitStepTitle(raw);
               const img = content.stepImages?.[i];
               return (
                 <View key={i} style={{ gap: 8, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: '#E8E0CD' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#E8F5EA', alignItems: 'center', justifyContent: 'center' }}>
-                      <T bold size={14} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
+                      <T bold size={16} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
                     </View>
-                    <T recipe bold size={17} color="#161616" style={{ flex: 1 }}>{title || `ধাপ ${toBengaliDigits(i + 1)}`}</T>
+                    <View style={{ flex: 1 }}>
+                      <T size={11} color="#8A7F6E">ধাপ {toBengaliDigits(i + 1)} / {toBengaliDigits(content.steps.length)}</T>
+                      <T recipe bold size={18} color="#161616" style={{ lineHeight: 18 * s * 1.35 }}>{title || `ধাপ ${toBengaliDigits(i + 1)}`}</T>
+                    </View>
                   </View>
                   {img ? <Pic uri={img} style={{ width: '100%', height: 170, borderRadius: 12 }} /> : null}
                   <T recipe size={16.5} color="#241E17" style={{ lineHeight: 16.5 * s * 1.85 }}>{text}</T>

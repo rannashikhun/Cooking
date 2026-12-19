@@ -14,7 +14,7 @@ export default function TabsLayout() {
     <Tabs tabBar={(props) => <BottomBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'হোম' }} />
       <Tabs.Screen name="recipes" options={{ title: 'রেসিপি' }} />
-      <Tabs.Screen name="membership" options={{ title: 'মেম্বারশিপ', href: theme.showMembershipTab ? undefined : null }} />
+      <Tabs.Screen name="membership" options={{ title: 'মেম্বারশিপ', href: theme.showMembershipTab && theme.purchasesEnabled ? undefined : null }} />
       <Tabs.Screen name="favorites" options={{ title: 'প্রিয়' }} />
       <Tabs.Screen name="profile" options={{ title: 'প্রোফাইল' }} />
     </Tabs>

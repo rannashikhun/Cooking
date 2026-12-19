@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { Gradient } from '../../components/Brand';
 import { planDisplayName } from '../../components/PlanCard';
 import { Button, Empty, Input, Loader, T } from '../../components/ui';
@@ -11,6 +11,7 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { toBengaliDigits } from '../../lib/format';
 import { submitSubscriptionOrder } from '../../lib/service';
+import { PAY_LOGOS } from '../../lib/payLogos';
 import type { PaymentMethodKey } from '../../lib/siteExtras';
 
 type Method = 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক';
@@ -241,7 +242,17 @@ export default function Checkout() {
                       onPress={() => setMethod(m)}
                       style={{ flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? colors.primary : '#FFF', borderWidth: 1, borderColor: on ? colors.primary : '#E5EAF0' }}
                     >
-                      {on ? <Ionicons name="checkmark-circle" size={15} color="#FFF" /> : null}
+                      {(() => {
+                        const key = METHODS.find((x) => x.name === m)?.key;
+                        const logo = key ? PAY_LOGOS[key] : undefined;
+                        return logo ? (
+                          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>
+                            <Image source={logo} style={{ width: 16, height: 16 }} resizeMode="contain" />
+                          </View>
+                        ) : on ? (
+                          <Ionicons name="checkmark-circle" size={15} color="#FFF" />
+                        ) : null;
+                      })()}
                       <T bold size={13.5} color={on ? '#FFF' : '#374151'}>{m}</T>
                     </Pressable>
                   );
@@ -291,8 +302,16 @@ function StepBox({ bg, border, num, title, hint, children }: { bg: string; borde
   );
 }
 
-/** Same-size mark for each way to pay: the brand's name in its own colours, in place of a generic phone icon. */
-function MethodMark({ k, color, tint }: { k: PaymentMethodKey; color: string; tint: string }) {
+/** Same-size mark for each way to pay: the brand's own logo where we have it, else its name in its colours. */
+function MethodMark({ k, color, tint, size = 38 }: { k: PaymentMethodKey; color: string; tint: string; size?: number }) {
+  const logo = PAY_LOGOS[k];
+  if (logo) {
+    return (
+      <View style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: color + '33', alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={logo} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" />
+      </View>
+    );
+  }
   if (k === 'bkash' || k === 'nagad' || k === 'rocket') {
     const word = k === 'bkash' ? 'bKash' : k === 'nagad' ? 'Nagad' : 'Rocket';
     return (

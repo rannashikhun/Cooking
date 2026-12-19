@@ -11,6 +11,9 @@ interface UiState {
   /** Bumped when interest signals change, so the strip re-sorts. */
   interestVersion: number;
   bumpInterest: () => void;
+  /** The recipes page hides the bottom menu while the person scrolls down. */
+  tabBarHidden: boolean;
+  setTabBarHidden: (v: boolean) => void;
 }
 
 const UiContext = createContext<UiState | null>(null);
@@ -19,12 +22,13 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [filter, setFilter] = useState('সব');
   const [interestVersion, setInterestVersion] = useState(0);
+  const [tabBarHidden, setTabBarHidden] = useState(false);
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const bumpInterest = useCallback(() => setInterestVersion((v) => v + 1), []);
   const value = useMemo(
-    () => ({ menuOpen, openMenu, closeMenu, filter, setFilter, interestVersion, bumpInterest }),
-    [menuOpen, openMenu, closeMenu, filter, interestVersion, bumpInterest]
+    () => ({ menuOpen, openMenu, closeMenu, filter, setFilter, interestVersion, bumpInterest, tabBarHidden, setTabBarHidden }),
+    [menuOpen, openMenu, closeMenu, filter, interestVersion, bumpInterest, tabBarHidden]
   );
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;
 }

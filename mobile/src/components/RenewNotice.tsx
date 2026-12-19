@@ -38,8 +38,9 @@ export function RenewNotice({ style }: { style?: StyleProp<ViewStyle> }) {
   const info = usePlanRenewal();
   const key = info ? `rs_renew_hidden_${info.expired ? 'x' : 'soon'}_${Math.floor(info.expiresAt / DAY)}_${Math.floor(Date.now() / DAY)}` : '';
   const [hidden, setHidden] = useState(() => (key ? localStore.getItem(key) === '1' : false));
-  if (!info || hidden) return null;
-  const canBuy = theme.purchasesEnabled || theme.showMembershipTab;
+  // With buying switched off (Play Store build) the app says nothing about renewing.
+  if (!info || hidden || !theme.purchasesEnabled) return null;
+  const canBuy = true;
   const hide = () => {
     setHidden(true);
     localStore.setItem(key, '1');

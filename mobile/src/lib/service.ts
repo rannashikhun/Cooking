@@ -879,27 +879,31 @@ export async function ensureUserSystemNotification(
   }
 }
 
-export async function notifyFreeLimitReached(uid: string): Promise<boolean> {
+/** `buy` = the desktop software's buying switch; when off, the texts don't ask anyone to buy. */
+export async function notifyFreeLimitReached(uid: string, buy = false): Promise<boolean> {
   return ensureUserSystemNotification(uid, 'ntf_free_limit_10', {
     type: 'free_limit_reached',
     title: 'ফ্রি রেসিপির লিমিট শেষ হয়েছে',
-    message:
-      'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান কিনুন বা আপগ্রেড করুন। (প্ল্যান আপগ্রেড করলে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে; ফ্রি রেসিপি সর্বোচ্চ ১০টিই দেখা যায়।)',
+    message: buy
+      ? 'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান কিনুন বা আপগ্রেড করুন। (প্ল্যান আপগ্রেড করলে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে; ফ্রি রেসিপি সর্বোচ্চ ১০টিই দেখা যায়।)'
+      : 'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আগে দেখা রেসিপিগুলো সবসময় খোলা থাকবে।',
   });
 }
 
-export async function notifyProLimitReached(uid: string, totalQuota: number): Promise<boolean> {
+export async function notifyProLimitReached(uid: string, totalQuota: number, buy = false): Promise<boolean> {
   const safeQuota = Math.max(1, Math.round(totalQuota));
   return ensureUserSystemNotification(uid, `ntf_pro_limit_${safeQuota}`, {
     type: 'pro_limit_reached',
     title: 'প্রো প্ল্যানের রেসিপি লিমিট শেষ হয়েছে',
-    message:
-      'আপনার প্রো প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আরও নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান আপগ্রেড করুন বা নতুন প্যাক কিনুন। (আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।)',
+    message: buy
+      ? 'আপনার প্রো প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আরও নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান আপগ্রেড করুন বা নতুন প্যাক কিনুন। (আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।)'
+      : 'আপনার প্রো প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।',
   });
 }
 
 export async function checkAndNotifyPlanExpiry(
-  user: UserProfile | null
+  user: UserProfile | null,
+  buy = false
 ): Promise<{ notified: boolean; isExpired: boolean; isExpiringSoon: boolean; message?: string }> {
   if (!user || user.role === 'admin') {
     return { notified: false, isExpired: false, isExpiringSoon: false };
@@ -925,12 +929,18 @@ export async function checkAndNotifyPlanExpiry(
   const expDateLabel = formatBengaliDate(expMs);
 
   const title = isExpired
-    ? `${planLabel} প্ল্যানের মেয়াদ শেষ হয়েছে — রিনিউ করুন`
+    ? buy
+      ? `${planLabel} প্ল্যানের মেয়াদ শেষ হয়েছে — রিনিউ করুন`
+      : `${planLabel} প্ল্যানের মেয়াদ শেষ হয়েছে`
     : `${planLabel} প্ল্যানের মেয়াদ ১ দিনের মধ্যে শেষ হবে`;
 
   const message = isExpired
-    ? `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে অনুগ্রহ করে প্ল্যান রিনিউ করুন। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
-    : `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`;
+    ? buy
+      ? `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে অনুগ্রহ করে প্ল্যান রিনিউ করুন। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
+      : `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ শেষ হয়ে গেছে। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
+    : buy
+    ? `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`
+    : `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। আগে দেখা প্রিমিয়াম রেসিপিগুলো খোলাই থাকবে।`;
 
   const notified = await ensureUserSystemNotification(user.uid, notifId, {
     type: 'plan_expiry_reminder',

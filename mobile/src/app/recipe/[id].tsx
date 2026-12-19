@@ -56,6 +56,7 @@ export default function RecipeDetail() {
   const recipe = recipes.find((r) => r.id === id);
   const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
   const { hidden, onScroll } = useHideOnScroll();
+  const bottomInset = useSafeAreaInsets().bottom;
   const [openedBefore, setOpenedBefore] = useState<boolean | null>(null);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [favBusy, setFavBusy] = useState(false);
@@ -120,7 +121,8 @@ export default function RecipeDetail() {
     .filter((i) => Boolean(stepImages[i] && String(stepImages[i]).trim()));
 
   const isAdmin = user?.role === 'admin';
-  const showPlans = theme.showMembershipTab || theme.purchasesEnabled;
+  // Every plan / quota link follows the desktop software's buying switch.
+  const showPlans = theme.purchasesEnabled;
   const openPlans = () => router.push(theme.showMembershipTab ? '/membership' : '/plans');
   const cat = categories.find((c) => c.name === recipe.category);
   const pageW = width - 32;
@@ -142,7 +144,7 @@ export default function RecipeDetail() {
           ),
         }}
       />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 110 }} onScroll={onScroll} scrollEventThrottle={32}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 56 + Math.max(bottomInset, 6) + 40 }} onScroll={onScroll} scrollEventThrottle={32}>
         {/* Thumbnail stays on top, sized like the site's (h-44). */}
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 * Math.max(1, Math.min(s, 1.15)) }} />

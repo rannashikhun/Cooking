@@ -56,7 +56,14 @@ function planLabel(name: string) {
   return name;
 }
 
+/** With buying switched off (Play Store build) the orders page is closed too. */
 export default function Orders() {
+  const { theme } = useAppTheme();
+  if (!theme.purchasesEnabled) return <Empty icon="receipt-outline" title="এই পাতাটি এখন বন্ধ আছে" />;
+  return <OrdersList />;
+}
+
+function OrdersList() {
   const { user } = useAuth();
   const { colors, theme } = useAppTheme();
   const [orders, setOrders] = useState<SubscriptionOrder[] | null>(null);

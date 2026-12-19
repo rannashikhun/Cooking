@@ -31,7 +31,7 @@ export default function Profile() {
   const { recipes, plans } = useData();
   const { colors, theme } = useAppTheme();
   const [deleting, setDeleting] = useState(false);
-  const showPlans = theme.showMembershipTab || theme.purchasesEnabled;
+  const showPlans = theme.purchasesEnabled;
 
   const moreGroup = (
     <MenuGroup title="আরও">

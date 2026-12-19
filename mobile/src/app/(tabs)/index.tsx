@@ -72,7 +72,7 @@ export default function Home() {
       }
       case 'latest': {
         const list = recipes.slice(0, n);
-        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} total={recipes.length} /> : null;
+        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} /> : null;
       }
       case 'tips': {
         const list = tips.slice(0, n);
@@ -234,7 +234,7 @@ function Row({
 }
 
 /** Newest recipes, one under another, then a button to the full recipe list. */
-function LatestList({ title, list, total }: { title: string; list: import('../../lib/types').Recipe[]; total: number }) {
+function LatestList({ title, list }: { title: string; list: import('../../lib/types').Recipe[] }) {
   const { colors } = useAppTheme();
   const { setFilter } = useUi();
   const openAll = () => {
@@ -262,48 +262,43 @@ function LatestList({ title, list, total }: { title: string; list: import('../..
       {list.map((r) => (
         <RecipeCard key={r.id} recipe={r} layout="list" />
       ))}
-      <MoreRecipesButton onPress={openAll} total={total} />
+      <MoreRecipesButton onPress={openAll} />
     </View>
   );
 }
 
-/** The button under the newest recipes: a soft card with a plate icon, two lines and an arrow. */
-function MoreRecipesButton({ onPress, total }: { onPress: () => void; total: number }) {
+/** The button under the newest recipes: a small centred pill between two thin lines. */
+function MoreRecipesButton({ onPress }: { onPress: () => void }) {
   const { colors } = useAppTheme();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        marginHorizontal: 16,
-        marginTop: 6,
-        borderRadius: 18,
-        overflow: 'hidden',
-        transform: [{ scale: pressed ? 0.98 : 1 }],
-        shadowColor: colors.primary,
-        shadowOpacity: 0.22,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 5 },
-        elevation: 4,
-      })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 12, backgroundColor: colors.primary }}>
-        <View pointerEvents="none" style={{ position: 'absolute', right: -26, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-        <View pointerEvents="none" style={{ position: 'absolute', right: 60, bottom: -40, width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.06)' }} />
-        <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
-          <MaterialCommunityIcons name="silverware-fork-knife" size={22} color="#FFF" />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 8 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: '#E9E5DE' }} />
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          height: 38,
+          paddingLeft: 16,
+          paddingRight: 5,
+          borderRadius: 19,
+          borderWidth: 1.5,
+          borderColor: colors.primary + '33',
+          backgroundColor: pressed ? colors.primary + '10' : '#FFFFFF',
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+        })}
+      >
+        <T bold size={13} color={colors.primary} style={{ lineHeight: 18 }}>
+          আরও রেসিপি দেখুন
+        </T>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="arrow-forward" size={15} color="#FFF" />
         </View>
-        <View style={{ flex: 1 }}>
-          <T bold size={16} color="#FFF">আরও রেসিপি দেখুন</T>
-          <T size={12} color="rgba(255,255,255,0.82)">
-            {total > 0 ? `মোট ${toBengaliDigits(total)}টি রেসিপি, পাতায় ১০টি করে` : 'সব রেসিপি এক জায়গায়'}
-          </T>
-        </View>
-        <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="arrow-forward" size={19} color={colors.primary} />
-        </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      <View style={{ flex: 1, height: 1, backgroundColor: '#E9E5DE' }} />
+    </View>
   );
 }
 

@@ -18,88 +18,104 @@ function pageList(page: number, total: number): (number | null)[] {
   return out;
 }
 
-/** The site's back / next page bar, with page numbers in between. */
+/**
+ * Page switcher: one rounded card with round back / next buttons on the
+ * sides, the page numbers in between and a thin progress line under them.
+ */
 export function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
   const { colors } = useAppTheme();
   if (totalPages <= 1) return null;
   const first = page <= 1;
   const last = page >= totalPages;
+  const Side = ({ dir }: { dir: -1 | 1 }) => {
+    const off = dir < 0 ? first : last;
+    const solid = dir > 0;
+    return (
+      <Pressable
+        disabled={off}
+        onPress={() => onChange(page + dir)}
+        accessibilityLabel={dir < 0 ? 'আগের পাতা' : 'পরের পাতা'}
+        hitSlop={4}
+        style={({ pressed }) => ({
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: off ? '#F4F3F0' : solid ? (pressed ? colors.primaryDark : colors.primary) : pressed ? colors.primary + '14' : colors.primary + '0D',
+        })}
+      >
+        <Ionicons name={dir < 0 ? 'chevron-back' : 'chevron-forward'} size={19} color={off ? '#C9C6C0' : solid ? '#FFF' : colors.primary} />
+      </Pressable>
+    );
+  };
   return (
-    <View style={{ marginHorizontal: 16, marginTop: 6, marginBottom: 8, gap: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-        {pageList(page, totalPages).map((p, i) =>
-          p === null ? (
-            <View key={`gap${i}`} style={{ width: 22, height: 38, alignItems: 'center', justifyContent: 'center' }}>
-              <T muted>…</T>
-            </View>
-          ) : (
-            <Pressable
-              key={p}
-              onPress={() => onChange(p)}
-              style={{
-                minWidth: 38,
-                height: 38,
-                paddingHorizontal: 6,
-                borderRadius: 11,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: p === page ? colors.primary : '#FFFFFF',
-                borderWidth: 1,
-                borderColor: p === page ? colors.primary : '#E7E3DC',
-              }}
-            >
-              <T bold size={14} color={p === page ? '#FFF' : '#3D352B'}>
-                {toBengaliDigits(p)}
+    <View
+      style={{
+        marginHorizontal: 16,
+        marginTop: 8,
+        marginBottom: 10,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: '#EEEAE3',
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 10,
+        shadowColor: '#000',
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 2,
+        gap: 9,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Side dir={-1} />
+        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
+          {pageList(page, totalPages).map((p, i) =>
+            p === null ? (
+              <T key={`gap${i}`} muted size={12} style={{ width: 14, textAlign: 'center' }}>
+                ••
               </T>
-            </Pressable>
-          )
-        )}
+            ) : (
+              <Pressable
+                key={p}
+                onPress={() => onChange(p)}
+                style={{
+                  minWidth: 32,
+                  height: 32,
+                  paddingHorizontal: 4,
+                  borderRadius: 16,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: p === page ? colors.accent : 'transparent',
+                }}
+              >
+                <T bold size={13.5} color={p === page ? '#FFF' : '#5B544A'} style={{ lineHeight: 18 }}>
+                  {toBengaliDigits(p)}
+                </T>
+              </Pressable>
+            )
+          )}
+        </View>
+        <Side dir={1} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable
-          disabled={first}
-          onPress={() => onChange(page - 1)}
-          style={({ pressed }) => ({
-            flex: 1,
-            height: 48,
-            borderRadius: 14,
-            borderWidth: 2,
-            borderColor: first ? '#E5E7EB' : colors.primary + '40',
-            backgroundColor: pressed ? colors.primary + '0D' : '#FFFFFF',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          })}
-        >
-          <Ionicons name="chevron-back" size={18} color={first ? '#D1D5DB' : colors.primary} />
-          <T bold color={first ? '#D1D5DB' : colors.primary}>
-            আগের পাতা
-          </T>
-        </Pressable>
-        <Pressable
-          disabled={last}
-          onPress={() => onChange(page + 1)}
-          style={({ pressed }) => ({
-            flex: 1,
-            height: 48,
-            borderRadius: 14,
-            backgroundColor: last ? '#F3F4F6' : pressed ? colors.primaryDark : colors.primary,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          })}
-        >
-          <T bold color={last ? '#D1D5DB' : '#FFF'}>
-            পরের পাতা
-          </T>
-          <Ionicons name="chevron-forward" size={18} color={last ? '#D1D5DB' : '#FFF'} />
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
+        <T size={11} bold color={first ? '#C9C6C0' : colors.primary} onPress={first ? undefined : () => onChange(page - 1)}>
+          আগের পাতা
+        </T>
+        <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: '#F1EEE9', overflow: 'hidden' }}>
+          <View style={{ width: `${(page / totalPages) * 100}%`, height: 4, borderRadius: 2, backgroundColor: colors.accent }} />
+        </View>
+        <T muted size={11}>
+          {toBengaliDigits(page)} / {toBengaliDigits(totalPages)}
+        </T>
+        <View style={{ width: 1, height: 10, backgroundColor: '#E5E1DA' }} />
+        <T size={11} bold color={last ? '#C9C6C0' : colors.primary} onPress={last ? undefined : () => onChange(page + 1)}>
+          পরের পাতা
+        </T>
       </View>
-      <T center muted size={12}>
-        পাতা {toBengaliDigits(page)} / {toBengaliDigits(totalPages)}
-      </T>
     </View>
   );
 }

@@ -10,10 +10,11 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
  */
 const VB_W = 220;
 const VB_H = 156;
-const W = 150;
-const S = W / VB_W;
-const H = VB_H * S;
 const DUR = 1350;
+
+/** Size of the cooking motion: width W, height H, S = W / viewBox width. */
+const SizeCtx = React.createContext({ W: 150, S: 150 / VB_W, H: (VB_H * 150) / VB_W });
+const useSize = () => React.useContext(SizeCtx);
 
 const PAN =
   'M7.5 24.5C2.8 18.2 7.2 7.2 17.4 6.2C23.5 5.6 31.8 11.4 44.5 21.8C55.6 30.8 63.2 39.2 66.8 44.5C70.2 49.5 76.2 49.8 83.2 48.2C90.6 46.6 97.6 47.4 102.8 50.6C94.2 50.4 84.4 52.8 79.4 58.2C75.8 62.2 77.6 69.2 84.8 76.6C100.6 92.8 128.4 108.4 159.4 115.6C180.6 120.6 198.4 120.2 204.6 112.4C209.6 106.2 206.4 98.4 196.4 90.6C205.8 92.6 216.2 101.4 217.2 111.8C218.2 121.8 207.4 128.2 187.8 128.6C172.2 128.8 153.6 124.2 134.8 116.2C151.6 125.6 171.8 132.4 190.4 133.2C195.8 133.4 201.4 133.2 205.6 132.4C198.2 135.8 187.4 137.4 174.4 136.6C162.8 135.8 151.4 132.8 141.6 128.8C155.8 136.4 173.4 140.4 191.2 140.2C194.6 140.2 198.4 139.8 201.4 139.2C193.6 142.8 181.6 144.4 167.8 143.6C159.8 143 151.8 141.2 144.6 138.8C157.4 144.2 172.4 146.8 186.6 146.4C178.4 148.8 167.4 149.4 154.6 148.2C159.6 149.8 166.2 150.8 172.8 151C160.2 152.6 143.4 150.4 126.4 143.8C91.8 130.4 66.8 103.6 63.2 72.2C61.8 60.4 55.2 52.8 41.2 43.2C27.2 33.6 12.6 31.2 7.5 24.5Z';
@@ -65,13 +66,17 @@ function useLoop(duration: number, delay = 0, easing: (v: number) => number = Ea
   return v;
 }
 
-const Layer = ({ children }: { children: React.ReactNode }) => (
-  <Svg width={W} height={H} viewBox={`0 0 ${VB_W} ${VB_H}`} style={StyleSheet.absoluteFill}>
-    {children}
-  </Svg>
-);
+const Layer = ({ children }: { children: React.ReactNode }) => {
+  const { W, H } = useSize();
+  return (
+    <Svg width={W} height={H} viewBox={`0 0 ${VB_W} ${VB_H}`} style={StyleSheet.absoluteFill}>
+      {children}
+    </Svg>
+  );
+};
 
 function Ingredient({ item }: { item: (typeof INGREDIENTS)[number] }) {
+  const { S } = useSize();
   const k = TOSS[item.toss];
   const t = useLoop(DUR, item.delay, Easing.bezier(0.32, 0.72, 0, 1));
   const input = [0, k.start, k.peak, k.end, 1];
@@ -93,6 +98,7 @@ function Ingredient({ item }: { item: (typeof INGREDIENTS)[number] }) {
 }
 
 function Spices({ group }: { group: 'a' | 'b' | 'c' }) {
+  const { S } = useSize();
   const g = SPICES[group];
   const t = useLoop(DUR, g.delay, Easing.inOut(Easing.ease));
   const input = [0, 0.22, 0.56, 0.92, 1];
@@ -109,7 +115,18 @@ function Spices({ group }: { group: 'a' | 'b' | 'c' }) {
   );
 }
 
+/** The loading screen's tossing pan, at any width (used on the offline page too). */
+export function CookingMotion({ width = 150 }: { width?: number }) {
+  const value = React.useMemo(() => ({ W: width, S: width / VB_W, H: (VB_H * width) / VB_W }), [width]);
+  return (
+    <SizeCtx.Provider value={value}>
+      <Logo />
+    </SizeCtx.Provider>
+  );
+}
+
 function Logo() {
+  const { W, H, S } = useSize();
   const t = useLoop(DUR, 0, Easing.bezier(0.45, 0.05, 0.55, 0.95));
   const input = [0, 0.22, 0.44, 0.72, 1];
   const rot = t.interpolate({ inputRange: input, outputRange: ['0deg', '4.2deg', '-6.2deg', '0.8deg', '0deg'] });
@@ -170,7 +187,7 @@ export function AnimatedSplash({ visible, onHidden, appName = 'রান্ন�
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 999, backgroundColor: '#FCFBF8', alignItems: 'center', justifyContent: 'center', opacity: fade }]}>
       <Animated.View style={{ alignItems: 'center', marginTop: -20, opacity: reveal, transform: [{ translateY: up }] }}>
-        <Logo />
+        <CookingMotion width={150} />
         <Text style={{ marginTop: 12, fontFamily: fonts.brand, fontSize: 26, lineHeight: 36, color: '#2C1108' }}>
           {first}
           {rest.length ? <Text style={{ color: '#1B4D24' }}> {rest.join(' ')}</Text> : null}
