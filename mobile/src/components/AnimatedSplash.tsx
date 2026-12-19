@@ -20,12 +20,13 @@ const PAN =
   'M7.5 24.5C2.8 18.2 7.2 7.2 17.4 6.2C23.5 5.6 31.8 11.4 44.5 21.8C55.6 30.8 63.2 39.2 66.8 44.5C70.2 49.5 76.2 49.8 83.2 48.2C90.6 46.6 97.6 47.4 102.8 50.6C94.2 50.4 84.4 52.8 79.4 58.2C75.8 62.2 77.6 69.2 84.8 76.6C100.6 92.8 128.4 108.4 159.4 115.6C180.6 120.6 198.4 120.2 204.6 112.4C209.6 106.2 206.4 98.4 196.4 90.6C205.8 92.6 216.2 101.4 217.2 111.8C218.2 121.8 207.4 128.2 187.8 128.6C172.2 128.8 153.6 124.2 134.8 116.2C151.6 125.6 171.8 132.4 190.4 133.2C195.8 133.4 201.4 133.2 205.6 132.4C198.2 135.8 187.4 137.4 174.4 136.6C162.8 135.8 151.4 132.8 141.6 128.8C155.8 136.4 173.4 140.4 191.2 140.2C194.6 140.2 198.4 139.8 201.4 139.2C193.6 142.8 181.6 144.4 167.8 143.6C159.8 143 151.8 141.2 144.6 138.8C157.4 144.2 172.4 146.8 186.6 146.4C178.4 148.8 167.4 149.4 154.6 148.2C159.6 149.8 166.2 150.8 172.8 151C160.2 152.6 143.4 150.4 126.4 143.8C91.8 130.4 66.8 103.6 63.2 72.2C61.8 60.4 55.2 52.8 41.2 43.2C27.2 33.6 12.6 31.2 7.5 24.5Z';
 
 type Toss = 'a' | 'b' | 'c' | 'high';
-/** Each ingredient jumps up, turns a full circle in the air (some one way, some the other) and lands back in the pan. */
+/** Each ingredient is thrown by the pan's upward flick (pan dips 0→0.22, flicks up 0.22→0.44 of the cycle),
+ *  turns a full circle in the air (some one way, some the other) and lands back as the pan settles. */
 const TOSS: Record<Toss, { start: number; peak: number; end: number; dx: number; dy: number; spin: number; sc: number }> = {
-  a: { start: 0.22, peak: 0.54, end: 0.9, dx: 1, dy: -15, spin: -360, sc: 1.05 },
-  b: { start: 0.2, peak: 0.52, end: 0.88, dx: -2, dy: -18, spin: 360, sc: 1.06 },
-  c: { start: 0.22, peak: 0.56, end: 0.9, dx: 2, dy: -16, spin: -360, sc: 1.05 },
-  high: { start: 0.18, peak: 0.54, end: 0.9, dx: 2, dy: -22, spin: 360, sc: 1.07 },
+  a: { start: 0.3, peak: 0.55, end: 0.8, dx: 1, dy: -15, spin: -360, sc: 1.05 },
+  b: { start: 0.31, peak: 0.57, end: 0.82, dx: -2, dy: -18, spin: 360, sc: 1.06 },
+  c: { start: 0.3, peak: 0.56, end: 0.81, dx: 2, dy: -16, spin: -360, sc: 1.05 },
+  high: { start: 0.29, peak: 0.58, end: 0.84, dx: 2, dy: -22, spin: 360, sc: 1.07 },
 };
 
 const INGREDIENTS: { toss: Toss; delay: number; cx: number; cy: number; paths: { d: string; fill?: string; stroke?: string }[] }[] = [
@@ -88,15 +89,16 @@ const Layer = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-function Ingredient({ item }: { item: (typeof INGREDIENTS)[number] }) {
+function Ingredient({ item, t }: { item: (typeof INGREDIENTS)[number]; t: Animated.Value }) {
   const { S } = useSize();
   const k = TOSS[item.toss];
-  const t = useLoop(DUR, item.delay, Easing.bezier(0.32, 0.72, 0, 1));
-  const input = [0, k.start, k.peak, k.end, 1];
-  const ty = t.interpolate({ inputRange: input, outputRange: [1, 1, k.dy, 0, 0].map((n) => n * S) });
-  const tx = t.interpolate({ inputRange: input, outputRange: [0, 0, k.dx, 0, 0].map((n) => n * S) });
-  const rot = t.interpolate({ inputRange: input, outputRange: ['0deg', '0deg', `${k.spin * 0.55}deg`, `${k.spin}deg`, `${k.spin}deg`] });
-  const sc = t.interpolate({ inputRange: input, outputRange: [1, 1, k.sc, 1, 1] });
+  const up = k.start + (k.peak - k.start) * 0.5;
+  const down = k.peak + (k.end - k.peak) * 0.5;
+  const input = [0, k.start, up, k.peak, down, k.end, 1];
+  const ty = t.interpolate({ inputRange: input, outputRange: [0, 0, k.dy * 0.78, k.dy, k.dy * 0.72, 0, 0].map((n) => n * S) });
+  const tx = t.interpolate({ inputRange: input, outputRange: [0, 0, k.dx * 0.6, k.dx, k.dx * 0.6, 0, 0].map((n) => n * S) });
+  const rot = t.interpolate({ inputRange: input, outputRange: ['0deg', '0deg', `${k.spin * 0.3}deg`, `${k.spin * 0.55}deg`, `${k.spin * 0.8}deg`, `${k.spin}deg`, `${k.spin}deg`] });
+  const sc = t.interpolate({ inputRange: [0, k.start, k.peak, k.end, 1], outputRange: [1, 1, k.sc, 1, 1] });
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, { transformOrigin: `${item.cx * S}px ${item.cy * S}px`, transform: [{ translateX: tx }, { translateY: ty }, { rotate: rot }, { scale: sc }] } as any]}
@@ -110,11 +112,11 @@ function Ingredient({ item }: { item: (typeof INGREDIENTS)[number] }) {
   );
 }
 
-function Spices({ group }: { group: 'a' | 'b' | 'c' }) {
+function Spices({ group, t }: { group: 'a' | 'b' | 'c'; t: Animated.Value }) {
   const { S } = useSize();
   const g = SPICES[group];
-  const t = useLoop(DUR, g.delay, Easing.inOut(Easing.ease));
-  const input = [0, 0.22, 0.56, 0.92, 1];
+  const lag = g.delay / 4000;
+  const input = [0, 0.3 + lag, 0.56 + lag, 0.84, 1];
   const ty = t.interpolate({ inputRange: input, outputRange: [0, 0, -9 * S, 0, 0] });
   const op = t.interpolate({ inputRange: input, outputRange: [0.85, 0.85, 1, 0.85, 0.85] });
   return (
@@ -159,11 +161,11 @@ function Logo() {
         </Layer>
       </Animated.View>
       {INGREDIENTS.map((it, i) => (
-        <Ingredient key={i} item={it} />
+        <Ingredient key={i} item={it} t={t} />
       ))}
-      <Spices group="a" />
-      <Spices group="b" />
-      <Spices group="c" />
+      <Spices group="a" t={t} />
+      <Spices group="b" t={t} />
+      <Spices group="c" t={t} />
     </View>
   );
 }
