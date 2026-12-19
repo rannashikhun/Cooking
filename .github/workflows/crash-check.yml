@@ -1,5 +1,6 @@
-# Temporary: installs the test APK on an Android emulator, opens it and
-# prints the crash log, to find why the app closes on start.
+# Temporary: builds the same release app for the emulator's CPU (x86_64),
+# opens it on an Android emulator and prints the logs and a screenshot,
+# to check that it starts.
 name: APK crash check
 on:
   push:
@@ -9,15 +10,31 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+        working-directory: mobile
+      - run: npx expo prebuild --platform android --no-install --clean
+        working-directory: mobile
+      - name: Build release APK for x86_64
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Download APK
-        run: curl -sL -o app.apk https://github.com/rannashikhun/Cooking/releases/download/app-preview/ranna-shikhun-preview.apk
+      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -29,11 +46,19 @@ jobs:
             adb install -r app.apk
             adb logcat -c
             adb shell monkey -p com.rannashikhun.app -c android.intent.category.LAUNCHER 1
-            sleep 40
+            sleep 45
             echo "PID: $(adb shell pidof com.rannashikhun.app)"
+            adb exec-out screencap -p > shot.png || true
             adb logcat -d -b crash > crash.txt || true
-            adb logcat -d '*:E' > errors.txt || true
             adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > rn.txt || true
-            echo "===== CRASH BUFFER ====="; head -150 crash.txt
-            echo "===== RN / RUNTIME ====="; head -150 rn.txt
-            echo "===== ERRORS ====="; grep -i "rannashikhun\|FATAL\|Exception\|ReactNative\|expo" errors.txt | head -150 || true
+            echo "===== CRASH BUFFER ====="; head -80 crash.txt
+            echo "===== RN ====="; head -120 rn.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-check
+          path: |
+            shot.png
+            crash.txt
+            rn.txt
+          retention-days: 3
