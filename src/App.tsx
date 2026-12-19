@@ -1104,7 +1104,9 @@ export default function App() {
         onOpenNotificationsPage={handleOpenNotificationsPage}
         categories={categories}
         recipes={recipes}
-        selectedCategory={route.page === 'category' ? route.categoryName : selectedFilter}
+        selectedCategory={
+          route.page === 'category' ? route.categoryName : route.page === 'recipes' ? selectedFilter : ''
+        }
         onSelectCategory={navigateToCategory}
         freeUsedCount={freeUnlockedIds?.length}
         freeQuotaLimit={FREE_RECIPE_LIMIT}

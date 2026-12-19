@@ -8,6 +8,11 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  FileText,
+  Heart,
+  LayoutGrid,
+  Lightbulb,
+  Link2,
   Crown,
   LogOut,
   Mail,
@@ -17,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   User as UserIcon,
+  UtensilsCrossed,
   X,
   XCircle,
 } from 'lucide-react';
@@ -107,6 +113,16 @@ const MOBILE_NAV_ITEMS: Array<{
   { id: 'blog', label: 'ব্লগ', subtitle: 'রান্নার গল্প ও টিপস', icon: BookOpen },
   { id: 'contact', label: 'যোগাযোগ', subtitle: 'সরাসরি বার্তা ও সহায়তা', icon: Mail },
 ];
+
+const HereTag: React.FC<{ color: string }> = ({ color }) => (
+  <span
+    className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-white text-[9.5px] font-bold shrink-0"
+    style={{ background: color }}
+  >
+    <span className="w-1 h-1 rounded-full bg-white" />
+    এখানে
+  </span>
+);
 
 export const Header: React.FC<HeaderProps> = ({
   siteName,
@@ -226,10 +242,88 @@ export const Header: React.FC<HeaderProps> = ({
     return () => window.clearTimeout(timer);
   }, [mobileSearchOpen]);
 
-  const handleMobileNav = (tab: ActiveTab) => {
-    onNavigate(tab);
-    setMobileMenuOpen(false);
-  };
+  const [drawerTab, setDrawerTab] = useState<'cats' | 'links'>('cats');
+
+  const drawerQuotaText = (() => {
+    if (!user) return '';
+    if (user.role === 'admin') return 'এডমিন · সীমাহীন রেসিপি';
+    const paidActive = isPaidPlanActive(user);
+    const freeUsed = Math.min(freeUsedCount ?? getUserFreeUnlockedIds(user).length, freeQuotaLimit);
+    const premUsed = premiumUsedCount ?? getUserPremiumUnlockedIds(user).length;
+    const premTotal = premiumQuotaLimit ?? getUserPremiumQuota(user);
+    if (paidActive || user.subscriptionPlan === 'pro' || user.subscriptionPlan === 'standard') {
+      const planLabel = user.subscriptionPlan === 'pro' ? 'প্রো প্ল্যান' : 'স্ট্যান্ডার্ড প্ল্যান';
+      return `${planLabel}${paidActive ? '' : ' (মেয়াদ শেষ)'} · কোটা: ${toBengaliDigits(premUsed)}/${toBengaliDigits(premTotal)} টি`;
+    }
+    return `বেসিক (ফ্রি) · কোটা: ${toBengaliDigits(freeUsed)}/${toBengaliDigits(freeQuotaLimit)} টি`;
+  })();
+
+  // Links tab of the mobile menu. Membership is always listed on the site.
+  const drawerLinks: Array<{
+    key: string;
+    label: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    go: () => void;
+    active?: boolean;
+    badge?: number;
+  }> = [
+    { key: 'tips', label: 'রান্নার টিপস', subtitle: 'ছোট ছোট কাজের কৌশল', icon: Lightbulb, go: () => onNavigate('tips'), active: activeTab === 'tips' },
+    ...MOBILE_NAV_ITEMS.map((item) => ({
+      key: item.id,
+      label: item.label,
+      subtitle: item.subtitle,
+      icon: item.icon,
+      go: () => onNavigate(item.id),
+      active: activeTab === item.id,
+    })),
+    ...(user
+      ? [
+          {
+            key: 'favorites',
+            label: 'প্রিয় রেসিপি',
+            subtitle: 'আপনার সংরক্ষিত রেসিপি',
+            icon: Heart,
+            go: () => onNavigate('favorites'),
+            active: activeTab === 'favorites',
+          },
+          {
+            key: 'messages',
+            label: 'এডমিনের সাথে কথা',
+            subtitle: 'বার্তা ও নোটিফিকেশন',
+            icon: MessageCircle,
+            go: () => (onOpenNotificationsPage ? onOpenNotificationsPage('messages') : onNavigate('notifications')),
+            active: activeTab === 'notifications',
+            badge: unreadDirectMessagesCount,
+          },
+        ]
+      : []),
+    ...(user?.role === 'admin' || user?.role === 'moderator'
+      ? [
+          {
+            key: 'admin',
+            label: user.role === 'admin' ? 'এডমিন প্যানেল' : 'মোডারেটর প্যানেল',
+            subtitle: 'সাইট পরিচালনা',
+            icon: ShieldCheck,
+            go: () => onNavigate('admin'),
+            active: activeTab === 'admin',
+          },
+        ]
+      : []),
+    {
+      key: 'privacy',
+      label: 'গোপনীয়তা নীতি',
+      subtitle: 'আপনার তথ্য কীভাবে রাখা হয়',
+      icon: FileText,
+      go: () => window.location.assign(`${import.meta.env.BASE_URL}privacy.html`),
+    },
+  ];
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    // Open on the tab that holds the page the person is on.
+    setDrawerTab(['tips', 'pricing', 'blog', 'contact', 'favorites', 'notifications', 'admin'].includes(activeTab) ? 'links' : 'cats');
+  }, [mobileMenuOpen, activeTab]);
 
   return (
     <>
@@ -387,9 +481,9 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Mobile Header (matches reference mobile top bar) */}
-        <div className="flex md:hidden items-center justify-between px-3 h-12">
-          <div className="flex items-center gap-0.5">
+        {/* Mobile Header (app-style top bar: menu left, logo centre, bell + profile right) */}
+        <div className="flex md:hidden items-center px-1.5 h-[54px]">
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => {
@@ -398,34 +492,23 @@ export const Header: React.FC<HeaderProps> = ({
                 setMobileMenuOpen(true);
               }}
               aria-label="মেনু খুলুন"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#1A1A1A] rounded-lg active:bg-gray-100 active:scale-92 transition-transform duration-150"
+              className="w-11 h-11 flex items-center justify-center text-[#1A1A1A] rounded-xl active:bg-gray-100 transition-colors duration-150"
             >
-              <Menu className="w-6 h-6" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen(false);
-                setMobileSearchOpen((prev) => !prev);
-              }}
-              aria-label="খুঁজুন"
-              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-gray-100 active:scale-92 transition-all duration-150 ${
-                mobileSearchOpen ? 'text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/8' : 'text-[#1A1A1A]'
-              }`}
-            >
-              {mobileSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+              <Menu className="w-[26px] h-[26px]" />
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="flex items-center justify-center active:scale-97 transition-transform duration-150"
-          >
-            <BrandMark siteName={siteName} compact />
-          </button>
+          <div className="flex-1 flex justify-center min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex items-center justify-center active:scale-97 transition-transform duration-150"
+            >
+              <BrandMark siteName={siteName} compact />
+            </button>
+          </div>
 
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center">
             {user && (
               <button
                 ref={mobileBellBtnRef}
@@ -462,11 +545,11 @@ export const Header: React.FC<HeaderProps> = ({
                   src={user.photoURL}
                   alt={user.displayName}
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full object-cover border border-gray-200"
+                  className="w-8 h-8 rounded-full object-cover p-px border-[1.5px] border-[color:var(--rs-primary)]/35"
                 />
               ) : (
                 <div className="w-8 h-8 rounded-full bg-[#222222] text-white flex items-center justify-center">
-                  <UserIcon className="w-4 h-4" />
+                  <UserIcon className="w-4 h-4 fill-white" />
                 </div>
               )}
             </button>
@@ -750,240 +833,202 @@ export const Header: React.FC<HeaderProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-72 max-w-[82vw] bg-white h-full shadow-2xl flex flex-col justify-between p-5 z-10 overflow-y-auto will-change-transform"
+              className="relative w-[310px] max-w-[84vw] bg-white h-full shadow-2xl rounded-r-[22px] flex flex-col z-10 overflow-hidden will-change-transform"
             >
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+              {/* Top: logo + close */}
+              <div className="flex items-center justify-between px-4 pt-4 pb-3">
                 <BrandMark siteName={siteName} compact />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="মেনু বন্ধ করুন"
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-gray-100 active:scale-90 transition-transform duration-150"
+                  className="w-[38px] h-[38px] rounded-xl bg-[#F5F5F4] flex items-center justify-center active:scale-95 transition-transform"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5 text-[#1A1A1A]" />
                 </button>
               </div>
 
-              <div className="mt-4">
-                <p className="px-1.5 text-[11px] font-bold text-gray-400 tracking-wide mb-2">
-                  প্রয়োজনীয় লিংক
-                </p>
-                <div className="space-y-2">
-                  {MOBILE_NAV_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
+              <div className="flex-1 overflow-y-auto px-4 pb-4">
+                {/* Profile card */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (user) onNavigate('profile');
+                    else onOpenAuth('profile');
+                  }}
+                  className="w-full flex items-center gap-3 p-3 rounded-2xl border border-[color:var(--rs-primary)]/15 bg-[color:var(--rs-primary)]/[0.06] text-left active:scale-[0.99] transition-transform"
+                >
+                  <span className="w-11 h-11 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center shrink-0 overflow-hidden">
+                    {user?.photoURL ? (
+                      <img src={user.photoURL} alt={user.displayName} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                    ) : (
+                      <UserIcon className="w-5 h-5 fill-white" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-bold text-[#1F1A14] truncate">
+                      {user ? user.displayName : 'লগইন / নতুন একাউন্ট'}
+                    </span>
+                    <span className="block text-[12px] text-[#6B7280] truncate">
+                      {user ? 'আমার প্রোফাইল দেখুন' : 'প্রিয় রেসিপি সব জায়গায় একসাথে'}
+                    </span>
+                    {user && (
+                      <span className="block font-numeral-bn text-[11px] font-semibold text-[color:var(--rs-primary)] truncate tabular-nums mt-0.5">
+                        {drawerQuotaText}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
+                </button>
+
+                {/* Segmented tabs */}
+                <div className="mt-4 p-1 rounded-[14px] bg-[#F4F2EE] grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'cats', label: 'ক্যাটাগরি', icon: LayoutGrid },
+                      { id: 'links', label: 'প্রয়োজনীয় লিংক', icon: Link2 },
+                    ] as const
+                  ).map((t) => {
+                    const Icon = t.icon;
+                    const on = drawerTab === t.id;
                     return (
                       <button
-                        key={item.id}
+                        key={t.id}
                         type="button"
-                        onClick={() => handleMobileNav(item.id)}
-                        className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] ${
-                          isActive
-                            ? 'border-[color:var(--rs-primary)]/30 bg-[#F3F8F4] text-[color:var(--rs-primary)]'
-                            : 'border-gray-100 bg-[color:var(--rs-soft-bg)]/70 hover:bg-[color:var(--rs-soft-bg)] hover:border-gray-200 text-[#1A1A1A]'
+                        onClick={() => setDrawerTab(t.id)}
+                        className={`h-9 rounded-[11px] inline-flex items-center justify-center gap-1.5 text-[13px] font-bold transition-colors ${
+                          on ? 'bg-white text-[color:var(--rs-primary)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'text-[#6B7280]'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-                              isActive
-                                ? 'bg-[color:var(--rs-primary)] border-[color:var(--rs-primary)] text-white'
-                                : 'bg-white border-gray-200/80 text-[color:var(--rs-accent)]'
-                            }`}
-                          >
-                            <Icon className="w-[17px] h-[17px]" strokeWidth={1.75} />
-                          </span>
-                          <div className="min-w-0">
-                            <p
-                              className={`text-[14.5px] leading-tight ${
-                                isActive ? 'font-bold text-[color:var(--rs-primary)]' : 'font-semibold text-[#1A1A1A]'
-                              }`}
-                            >
-                              {item.label}
-                            </p>
-                            <p className="text-[11px] text-gray-500 mt-0.5 truncate">
-                              {item.subtitle}
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronRight
-                          className={`w-4 h-4 shrink-0 ${
-                            isActive ? 'text-[color:var(--rs-primary)]' : 'text-gray-300'
-                          }`}
-                        />
+                        <Icon className="w-4 h-4" />
+                        {t.label}
                       </button>
                     );
                   })}
+                </div>
 
-                  {(user?.role === 'admin' || user?.role === 'moderator') && (
-                    <button
-                      type="button"
-                      onClick={() => handleMobileNav('admin')}
-                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border text-left transition-all ${
-                        activeTab === 'admin'
-                          ? 'border-[color:var(--rs-primary)] bg-[color:var(--rs-primary)] text-white'
-                          : 'border-[color:var(--rs-primary)]/20 bg-[color:var(--rs-primary)]/8 text-[color:var(--rs-primary)]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            activeTab === 'admin'
-                              ? 'bg-white/15 text-white'
-                              : 'bg-white text-[color:var(--rs-primary)] border border-[color:var(--rs-primary)]/15'
+                {drawerTab === 'cats' ? (
+                  <div className="mt-3 space-y-2">
+                    {[
+                      { id: '__all', name: 'সব রেসিপি', count: recipes.length, all: true, iconKey: undefined as string | undefined, iconImageUrl: undefined as string | undefined },
+                      ...categories
+                        .filter((c) => c.isActive !== false)
+                        .map((c) => ({ id: c.id, name: c.name, count: countCategoryRecipes(c.name), all: false, iconKey: c.iconKey, iconImageUrl: c.iconImageUrl })),
+                    ].map((row) => {
+                      const on =
+                        activeTab === 'recipes' &&
+                        (row.all ? selectedCategory === 'সব' : selectedCategory.trim() === row.name.trim());
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            onSelectCategory?.(row.all ? 'সব' : row.name);
+                          }}
+                          className={`relative w-full flex items-center gap-3 pl-3 pr-2.5 py-2 rounded-2xl border text-left overflow-hidden active:scale-[0.99] transition-transform ${
+                            on ? 'bg-[#FBEDEA] border-[color:var(--rs-accent)]/50' : 'bg-white border-[#F0EEEA]'
                           }`}
                         >
-                          <ShieldCheck className="w-[17px] h-[17px]" strokeWidth={1.75} />
-                        </span>
-                        <span className="text-[14.5px] font-semibold">
-                          {user.role === 'admin' ? 'এডমিন প্যানেল' : 'মোডারেটর প্যানেল'}
-                        </span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {categories.filter((c) => c.isActive !== false).length > 0 && (
-                <div className="mt-5 pt-4 border-t border-gray-100">
-                  <div className="flex items-center justify-between px-1 mb-3">
-                    <p className="text-xs font-bold text-gray-600">রেসিপি ক্যাটাগরি</p>
-                    <span className="font-numeral-bn text-[11px] font-semibold text-[color:var(--rs-primary)] bg-[color:var(--rs-primary)]/8 px-2 py-0.5 rounded-full tabular-nums">
-                      {toBengaliDigits(categories.filter((c) => c.isActive !== false).length)}টি
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {categories
-                      .filter((c) => c.isActive !== false)
-                      .map((cat) => {
-                        const isSelected = selectedCategory === cat.name && activeTab === 'recipes';
-                        const recipeCount = countCategoryRecipes(cat.name);
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => {
-                              setMobileMenuOpen(false);
-                              onSelectCategory?.(cat.name);
-                            }}
-                            className={`flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border text-center transition-all duration-150 active:scale-[0.97] cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#FDF2F0] border-[color:var(--rs-accent)]/45 ring-1 ring-[color:var(--rs-accent)]/20 shadow-2xs'
-                                : 'bg-[#FAF8F5] hover:bg-[#FDF4F1] border-gray-100 hover:border-[#E8C6BD]'
+                          {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[color:var(--rs-accent)]" />}
+                          <span
+                            className={`w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 ${
+                              row.all ? 'bg-[color:var(--rs-primary)] text-white' : 'bg-white border border-[#ECE8E1]'
                             }`}
                           >
-                            <span
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
-                                isSelected
-                                  ? 'bg-white border-[color:var(--rs-accent)]/20 shadow-2xs'
-                                  : 'bg-white border-gray-200/70'
-                              }`}
-                            >
-                              <CategoryIcon
-                                iconKey={cat.iconKey}
-                                iconImageUrl={cat.iconImageUrl}
-                                name={cat.name}
-                                size="sm"
-                              />
+                            {row.all ? (
+                              <UtensilsCrossed className="w-[17px] h-[17px]" />
+                            ) : (
+                              <CategoryIcon iconKey={row.iconKey} iconImageUrl={row.iconImageUrl} name={row.name} size="sm" className="w-6! h-6!" />
+                            )}
+                          </span>
+                          <span className={`flex-1 min-w-0 text-[14px] truncate ${on ? 'font-bold text-[color:var(--rs-accent)]' : 'font-semibold text-[#1F1A14]'}`}>
+                            {row.name}
+                          </span>
+                          {on ? (
+                            <HereTag color="var(--rs-accent)" />
+                          ) : (
+                            <span className="font-numeral-bn px-2 py-0.5 rounded-full bg-[#F1EEE8] text-[11px] font-semibold text-[#6B7280] tabular-nums shrink-0">
+                              {toBengaliDigits(row.count)}টি
                             </span>
-                            <div className="w-full min-w-0">
-                              <p
-                                className={`text-[12.5px] leading-snug break-words ${
-                                  isSelected
-                                    ? 'font-semibold text-[color:var(--rs-accent)]'
-                                    : 'font-medium text-[#1A1A1A]'
-                                }`}
-                              >
-                                {cat.name}
-                              </p>
-                              <p
-                                className={`font-numeral-bn text-[11px] font-semibold mt-0.5 tabular-nums ${
-                                  isSelected ? 'text-[color:var(--rs-accent)]/85' : 'text-[color:var(--rs-primary)]'
-                                }`}
-                              >
-                                {toBengaliDigits(recipeCount)}টি রেসিপি
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
+                          )}
+                          <ChevronRight className="w-4 h-4 text-[#C9C2B6] shrink-0" />
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 pt-5 border-t border-gray-100">
-              {user ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2.5 px-2">
-                    <div className="w-9 h-9 rounded-full bg-[color:var(--rs-primary)] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
-                      {user.photoURL ? (
-                        <img
-                          src={user.photoURL}
-                          alt={user.displayName}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        user.displayName.charAt(0)
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{user.displayName}</p>
-                      <p className="font-numeral-bn text-xs font-medium text-[color:var(--rs-primary)] leading-snug tabular-nums">
-                        {(() => {
-                          if (user.role === 'admin') {
-                            return 'এডমিন · সীমাহীন রেসিপি';
-                          }
-                          const paidActive = isPaidPlanActive(user);
-                          const freeUsed = Math.min(
-                            freeUsedCount ?? getUserFreeUnlockedIds(user).length,
-                            freeQuotaLimit
-                          );
-                          const premUsed =
-                            premiumUsedCount ?? getUserPremiumUnlockedIds(user).length;
-                          const premTotal =
-                            premiumQuotaLimit ?? getUserPremiumQuota(user);
-
-                          if (paidActive) {
-                            const planLabel =
-                              user.subscriptionPlan === 'pro' ? 'প্রো প্ল্যান' : 'স্ট্যান্ডার্ড প্ল্যান';
-                            return `${planLabel} · কোটা: ${toBengaliDigits(premUsed)}/${toBengaliDigits(premTotal)} টি`;
-                          }
-                          if (user.subscriptionPlan === 'pro' || user.subscriptionPlan === 'standard') {
-                            const planLabel =
-                              user.subscriptionPlan === 'pro'
-                                ? 'প্রো প্ল্যান (মেয়াদ শেষ)'
-                                : 'স্ট্যান্ডার্ড প্ল্যান (মেয়াদ শেষ)';
-                            return `${planLabel} · কোটা: ${toBengaliDigits(premUsed)}/${toBengaliDigits(premTotal)} টি`;
-                          }
-                          return `বেসিক (ফ্রি) · কোটা: ${toBengaliDigits(freeUsed)}/${toBengaliDigits(freeQuotaLimit)} টি`;
-                        })()}
-                      </p>
-                    </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {drawerLinks.map((item) => {
+                      const Icon = item.icon;
+                      const on = Boolean(item.active);
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            item.go();
+                          }}
+                          className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl border text-left active:scale-[0.99] transition-transform ${
+                            on
+                              ? 'bg-[color:var(--rs-primary)]/[0.07] border-[color:var(--rs-primary)]/35'
+                              : 'bg-[#FAF9F7] border-[#F0EEEA]'
+                          }`}
+                        >
+                          <span
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                              on
+                                ? 'bg-[color:var(--rs-primary)] border-[color:var(--rs-primary)] text-white'
+                                : 'bg-white border-[#E7E5E0] text-[color:var(--rs-accent)]'
+                            }`}
+                          >
+                            <Icon className="w-[17px] h-[17px]" strokeWidth={1.9} />
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className={`block text-[14.5px] leading-tight truncate ${on ? 'font-bold text-[color:var(--rs-primary)]' : 'font-semibold text-[#1F1A14]'}`}>
+                              {item.label}
+                            </span>
+                            <span className="block text-[11.5px] text-[#6B7280] mt-0.5 truncate">{item.subtitle}</span>
+                          </span>
+                          {item.badge ? (
+                            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[color:var(--rs-accent)] text-white text-[10.5px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                              {item.badge > 9 ? '৯+' : toBengaliDigits(item.badge)}
+                            </span>
+                          ) : on ? (
+                            <HereTag color="var(--rs-primary)" />
+                          ) : null}
+                          <ChevronRight className={`w-4 h-4 shrink-0 ${on ? 'text-[color:var(--rs-primary)]' : 'text-[#C9C2B6]'}`} />
+                        </button>
+                      );
+                    })}
                   </div>
+                )}
+              </div>
+
+              {/* Bottom: logout / login */}
+              <div className="px-4 pt-3 pb-5 border-t border-[#F0EEEA]">
+                {user ? (
                   <button
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       onLogout();
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    className="w-full h-11 flex items-center justify-center gap-2 rounded-[14px] border border-[color:var(--rs-accent)]/25 bg-[color:var(--rs-accent)]/[0.04] text-[14px] font-bold text-[color:var(--rs-accent)] active:scale-[0.99] transition-transform"
                   >
                     <LogOut className="w-4 h-4" />
-                    লগআউট করুন
+                    লগআউট
                   </button>
-                </div>
-              ) : (
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       onOpenAuth();
                     }}
-                    className="w-full py-2.5 rounded-xl bg-[color:var(--rs-primary)] text-white text-sm font-semibold active:scale-[0.98] transition-transform duration-150"
+                    className="w-full h-11 rounded-[14px] bg-[color:var(--rs-primary)] text-white text-[14px] font-bold active:scale-[0.99] transition-transform"
                   >
                     লগইন / নিবন্ধন করুন
                   </button>
