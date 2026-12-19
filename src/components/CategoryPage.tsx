@@ -75,9 +75,9 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
   }, [recipes, categoryName]);
 
   return (
-    <div className="pb-10">
+    <div className="pb-10 md:pb-10">
       {/* Category Page Hero / Breadcrumb Banner */}
-      <section className="bg-gradient-to-b from-[#FDF5F3]/85 to-white border-b border-gray-100">
+      <section className="hidden md:block bg-gradient-to-b from-[#FDF5F3]/85 to-white border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-6 md:pt-7 md:pb-7">
           <nav
             aria-label="ব্রেডক্রাম্ব"
@@ -141,7 +141,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
       </section>
 
       {/* Switch Between All Dedicated Category Pages */}
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 pt-5">
+      <div className="hidden md:block max-w-6xl mx-auto px-3 sm:px-6 pt-5">
         <CategoryStrip
           embedded
           showAllButton
@@ -179,6 +179,7 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
         hideSearchAndFilters
         hideCategoryStrip
         centerHeading
+        mobileAppHeader
         pageSize={10}
         desktopPageSize={9}
         currentPage={currentPage}

@@ -104,7 +104,8 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   return (
     <nav aria-label={ariaLabel} className={className}>
-      {/* Mobile: one slim row — small back pill, page count, small next pill */}
+      {/* Mobile (admin tables): one slim row — small back pill, page count, small next pill */}
+      {compact && (
       <div className="sm:hidden flex items-center justify-between gap-2">
         <button
           type="button"
@@ -130,6 +131,83 @@ export const Pagination: React.FC<PaginationProps> = ({
           <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
         </button>
       </div>
+      )}
+
+      {/* Mobile: app-style card — round back / next, page numbers, thin progress line */}
+      {!compact && total > 1 && (
+        <div className="sm:hidden mx-4 rounded-[22px] bg-white border border-[#EEEAE3] shadow-[0_3px_10px_rgba(0,0,0,0.05)] px-2 pt-2 pb-2.5 flex flex-col gap-[9px]">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isFirst}
+              onClick={() => onPageChange(current - 1)}
+              aria-label="আগের পাতা"
+              className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center bg-[color:var(--rs-primary)]/[0.05] text-[color:var(--rs-primary)] active:bg-[color:var(--rs-primary)]/[0.08] disabled:bg-[#F4F3F0] disabled:text-[#C9C6C0] cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-[19px] h-[19px]" strokeWidth={2.5} />
+            </button>
+            <div className="flex-1 flex items-center justify-center gap-0.5 font-numeral-bn tabular-nums">
+              {pageList.map((p, i) =>
+                p === null ? (
+                  <span key={`mgap-${i}`} className="w-3.5 text-center text-[12px] text-[#9CA3AF] select-none">
+                    ••
+                  </span>
+                ) : (
+                  <button
+                    key={`m-${p}`}
+                    type="button"
+                    onClick={() => p !== current && onPageChange(p)}
+                    aria-current={p === current ? 'page' : undefined}
+                    aria-label={`পৃষ্ঠা ${bn(p)}`}
+                    className={`min-w-8 h-8 px-1 rounded-full text-[13.5px] font-bold flex items-center justify-center cursor-pointer ${
+                      p === current ? 'bg-[color:var(--rs-accent)] text-white' : 'text-[#5B544A]'
+                    }`}
+                  >
+                    {bn(p)}
+                  </button>
+                ),
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={isLast}
+              onClick={() => onPageChange(current + 1)}
+              aria-label="পরের পাতা"
+              className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center bg-[color:var(--rs-primary)] text-white active:bg-[color:var(--rs-primary-dark)] disabled:bg-[#F4F3F0] disabled:text-[#C9C6C0] cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronRight className="w-[19px] h-[19px]" strokeWidth={2.5} />
+            </button>
+          </div>
+          <div className="flex items-center gap-2 px-1.5 text-[11px]">
+            <button
+              type="button"
+              disabled={isFirst}
+              onClick={() => onPageChange(current - 1)}
+              className="font-bold text-[color:var(--rs-primary)] disabled:text-[#C9C6C0] cursor-pointer disabled:cursor-not-allowed"
+            >
+              আগের পাতা
+            </button>
+            <span className="flex-1 h-1 rounded-full bg-[#F1EEE9] overflow-hidden">
+              <span
+                className="block h-1 rounded-full bg-[color:var(--rs-accent)]"
+                style={{ width: `${(current / total) * 100}%` }}
+              />
+            </span>
+            <span className="text-[#6B7280] font-numeral-bn tabular-nums">
+              {bn(current)} / {bn(total)}
+            </span>
+            <span className="w-px h-2.5 bg-[#E5E1DA]" />
+            <button
+              type="button"
+              disabled={isLast}
+              onClick={() => onPageChange(current + 1)}
+              className="font-bold text-[color:var(--rs-primary)] disabled:text-[#C9C6C0] cursor-pointer disabled:cursor-not-allowed"
+            >
+              পরের পাতা
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* PC: back left, numbers centre, next right */}
       <div className="hidden sm:flex items-center justify-between gap-4">

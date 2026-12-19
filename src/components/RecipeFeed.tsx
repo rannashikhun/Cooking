@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Heart, Lock, Search, Star } from 'lucide-react';
-import { CategoryStrip } from './CategoryIcon';
+import { CheckCircle2, Heart, Lock, Search, Star, X } from 'lucide-react';
+import { CategoryIcon, CategoryStrip } from './CategoryIcon';
+import { AppEmpty, AppRecipeCard, AppSearchBox, toBn } from './MobileAppUi';
 import { Pagination } from './Pagination';
 import type { Recipe, RecipeCategory } from '../types';
 
@@ -32,6 +33,8 @@ interface RecipeFeedProps {
   currentPage?: number;
   onPageChange?: (page: number) => void;
   hidePagination?: boolean;
+  /** Mobile only: show the app-style search, category chips and heading above the list. */
+  mobileAppHeader?: boolean;
 }
 
 const FILTER_OPTIONS = [
@@ -86,7 +89,9 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
   currentPage: controlledPage,
   onPageChange,
   hidePagination = false,
+  mobileAppHeader = false,
 }) => {
+  const chipsRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const [internalPage, setInternalPage] = useState(1);
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -198,6 +203,33 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFilter, searchQuery]);
 
+  const mobileChips = useMemo(
+    () =>
+      categories
+        .filter((c) => c.isActive !== false)
+        .map((c) => ({ id: c.id, name: c.name, iconKey: c.iconKey, iconImageUrl: c.iconImageUrl })),
+    [categories]
+  );
+
+  const mobileHeading =
+    selectedFilter === 'সব'
+      ? 'সব রেসিপি'
+      : selectedFilter === 'বিনামূল্যে'
+        ? 'ফ্রি রেসিপি'
+        : selectedFilter === 'প্রিমিয়াম'
+          ? 'প্রিমিয়াম রেসিপি'
+          : selectedFilter;
+
+  // Keep the active category chip in view on mobile.
+  useEffect(() => {
+    if (!mobileAppHeader) return;
+    const box = chipsRef.current;
+    const chip = box?.querySelector<HTMLElement>('[data-active="true"]');
+    if (box && chip) {
+      box.scrollLeft = chip.offsetLeft - box.clientWidth / 2 + chip.clientWidth / 2;
+    }
+  }, [mobileAppHeader, selectedFilter, mobileChips.length]);
+
   const handlePageChange = (nextPage: number) => {
     const clamped = Math.max(1, Math.min(nextPage, totalPages));
     if (onPageChange) {
@@ -209,11 +241,65 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
   };
 
   return (
-    <section ref={sectionRef} className="max-w-6xl mx-auto px-3 sm:px-6 py-4 md:py-10">
+    <section ref={sectionRef} className="max-w-6xl mx-auto px-0 md:px-6 py-3 md:py-10">
+      {mobileAppHeader && (
+        <div className="md:hidden">
+          <div className="px-4">
+            <AppSearchBox value={searchQuery} onChange={onSearchChange} placeholder="রেসিপি খুঁজুন..." />
+          </div>
+          {mobileChips.length > 0 && (
+            <div
+              ref={chipsRef}
+              className="flex gap-2 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {[{ id: 'সব', name: 'সব রেসিপি', iconKey: 'all', iconImageUrl: undefined as string | undefined }, ...mobileChips].map((c) => {
+                const active = c.id === 'সব' ? selectedFilter === 'সব' : selectedFilter.trim() === c.name.trim();
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    data-active={active ? 'true' : undefined}
+                    onClick={() => {
+                      if (c.id === 'সব') onFilterChange('সব');
+                      else (onSelectCategory || onFilterChange)(c.name);
+                    }}
+                    className={`shrink-0 h-9 pl-1.5 pr-3.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors cursor-pointer ${
+                      active ? 'bg-[#1F2937] border-[#1F2937] text-white' : 'bg-white border-[#E7E3DC] text-[#4B5563]'
+                    }`}
+                  >
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center ${active ? 'bg-white' : 'bg-[#FAF7F2]'}`}>
+                      <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size="sm" className="w-4! h-4!" />
+                    </span>
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3 px-4 mt-3 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-1 h-[22px] rounded-full bg-[color:var(--rs-accent)] shrink-0" />
+              <h2 className="text-[17px] font-bold text-[#1F1A14] truncate">{mobileHeading}</h2>
+              <span className="text-[13px] text-[#6B7280] shrink-0">{toBn(filteredRecipes.length)}টি</span>
+            </div>
+            {selectedFilter !== 'সব' && (
+              <button
+                type="button"
+                onClick={() => onFilterChange('সব')}
+                className="shrink-0 h-8 px-3 rounded-full bg-[color:var(--rs-primary)]/10 text-[color:var(--rs-primary)] text-[12.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                সব দেখুন
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Section Header + Optional Search & Filter Tabs */}
       <div
         className={`${
-          centerHeading ? 'flex flex-col items-center text-center' : 'hidden md:flex flex-col lg:flex-row lg:items-center justify-between'
+          centerHeading ? `${mobileAppHeader ? 'hidden md:flex' : 'flex'} flex-col items-center text-center` : 'hidden md:flex flex-col lg:flex-row lg:items-center justify-between'
         } gap-4 mb-5 md:mb-6`}
       >
         <div>
@@ -258,6 +344,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
         )}
       </div>
 
+      <div className={mobileAppHeader ? 'hidden md:block' : 'px-3 md:px-0'}>
       {categorySlot}
 
       {/* Arrow-enabled & Touch-swipeable Category Strip on Recipes Page */}
@@ -272,10 +359,16 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
             onSelectCategory={onSelectCategory || onFilterChange}
           />
         )}
+      </div>
 
       {/* Empty State */}
       {filteredRecipes.length === 0 && (
-        <div className="text-center py-14 px-4 bg-gray-50 rounded-2xl border border-gray-100">
+        <div className="md:hidden">
+          <AppEmpty title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />
+        </div>
+      )}
+      {filteredRecipes.length === 0 && (
+        <div className="hidden md:block text-center py-14 px-4 bg-gray-50 rounded-2xl border border-gray-100">
           <p className="text-base font-semibold text-gray-800">কোনো রেসিপি পাওয়া যায়নি</p>
           <p className="text-sm text-gray-500 mt-1">অন্য কোনো ফিল্টার বা শব্দ দিয়ে খুঁজে দেখুন</p>
           <button
@@ -291,112 +384,19 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
         </div>
       )}
 
-      {/* MOBILE FEED LAYOUT */}
-      <div className="md:hidden space-y-5">
-        {paginatedRecipes.map((recipe) => {
-          const isFav = favoriteIds.includes(recipe.id);
-          const { isBlocked, isPermUnlocked, ctaLabel } = getRecipeAccessVisual(recipe);
-          return (
-            <article key={recipe.id} className="bg-white">
-              {/* Image Container */}
-              <div
-                onClick={() => onSelectRecipe(recipe)}
-                className="relative rounded-2xl overflow-hidden shadow-xs cursor-pointer bg-gray-100 transition-transform duration-150 active:scale-[0.985]"
-              >
-                <img
-                  src={recipe.imageUrl}
-                  alt={recipe.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-44 object-cover"
-                />
-
-                {/* Subtle bottom gradient for overlay legibility */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15 pointer-events-none" />
-
-                {/* Top-Right Free/Premium Badge */}
-                <div className="absolute top-2.5 right-2.5">
-                  {recipe.isPremium ? (
-                    isPermUnlocked ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold shadow">
-                        <CheckCircle2 className="w-3 h-3" />
-                        আনলকড
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E5B83B] text-[#1A1A1A] text-xs font-bold shadow">
-                        <Lock className="w-3 h-3" />
-                        প্রিমিয়াম
-                      </span>
-                    )
-                  ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)] text-white text-xs font-bold shadow">
-                      বিনামূল্যে
-                    </span>
-                  )}
-                </div>
-
-                {/* Top-Left Favorite Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite(recipe.id);
-                  }}
-                  aria-label="প্রিয় তালিকায় রাখুন"
-                  className="absolute top-2 left-2 w-9 h-9 rounded-full bg-black/40 backdrop-blur-xs flex items-center justify-center text-white transition-transform duration-150 active:scale-85"
-                >
-                  <Heart className={`w-4 h-4 ${isFav ? 'fill-[#E53935] text-[#E53935]' : 'text-white'}`} />
-                </button>
-
-                {/* Bottom-Left Cuisine & Category Badges (no veg/non-veg badge) */}
-                <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[color:var(--rs-primary)]/95 text-white text-[11px] font-semibold">
-                    {recipe.category}
-                  </span>
-                </div>
-
-                {/* Bottom-Right Time Badge */}
-                <div className="absolute bottom-2.5 right-2.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[11px] font-medium">
-                    {recipe.cookTime}
-                  </span>
-                </div>
-              </div>
-
-              {/* Card Footer Info & Action Button (no recipe numbering on mobile) */}
-              <div className="flex items-center justify-between gap-3 pt-2.5 pb-4 border-b border-gray-100">
-                <div
-                  onClick={() => onSelectRecipe(recipe)}
-                  className="min-w-0 flex-1 cursor-pointer"
-                >
-                  <h3 className="text-[17px] font-bold text-[#1A1A1A] truncate">
-                    {recipe.title}
-                  </h3>
-                  <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-0.5 tabular-nums">
-                    <span className="font-semibold text-[#1A1A1A]">{toBengaliDigits(recipe.rating.toFixed(1))}</span>
-                    <Star className="w-3.5 h-3.5 fill-[#F4C430] text-[#F4C430]" />
-                    <span aria-hidden="true">|</span>
-                    <span className="truncate">
-                      {recipe.cookTime} • {recipe.difficulty}
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectRecipe(recipe)}
-                  className={`shrink-0 min-h-[40px] px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap transition-transform duration-150 active:scale-95 ${
-                    isBlocked
-                      ? 'bg-[color:var(--rs-accent)] text-white'
-                      : 'bg-[color:var(--rs-primary)] text-white'
-                  }`}
-                >
-                  {isBlocked && <Lock className="w-3.5 h-3.5" />}
-                  {ctaLabel}
-                </button>
-              </div>
-            </article>
-          );
-        })}
+      {/* MOBILE FEED LAYOUT (app-style cards) */}
+      <div className="md:hidden">
+        {paginatedRecipes.map((recipe) => (
+          <AppRecipeCard
+            key={recipe.id}
+            recipe={recipe}
+            layout="feature"
+            categories={categories}
+            onClick={() => onSelectRecipe(recipe)}
+            isFavorite={favoriteIds.includes(recipe.id)}
+            onToggleFavorite={() => onToggleFavorite(recipe.id)}
+          />
+        ))}
       </div>
 
       {/* DESKTOP 3-COLUMN CATALOG GRID */}
@@ -507,7 +507,7 @@ export const RecipeFeed: React.FC<RecipeFeedProps> = ({
           totalPages={totalPages}
           onPageChange={handlePageChange}
           ariaLabel="রেসিপি পেজিনেশন"
-          className="mt-8 pt-6 border-t border-gray-100"
+          className="mt-6 md:mt-8 md:pt-6 md:border-t border-gray-100"
         />
       )}
     </section>

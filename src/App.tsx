@@ -13,6 +13,7 @@ import { EditProfilePage } from './components/EditProfilePage';
 import { Header } from './components/Header';
 import { HeroCarousel } from './components/HeroCarousel';
 import { HomeBanner } from './components/HomeBanner';
+import { MobileHome } from './components/MobileHome';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsMessagesPage } from './components/NotificationsMessagesPage';
 import { PricingSection } from './components/PricingSection';
@@ -1135,68 +1136,46 @@ export default function App() {
         {route.page === 'home' && (
           <>
             <div className={homeTypoClass}>
-              {/* Mobile Category Strip directly below Top Bar */}
-              <div className="md:hidden bg-[#FCFCFA] border-b border-gray-100">
-                <CategoryStrip
-                  compact
-                  categories={categories}
-                  selectedCategory={selectedFilter}
-                  onSelectCategory={navigateToCategory}
-                />
-              </div>
-
-              <HomeBanner
-                banner={siteTheme.banner}
-                onButtonClick={() => navigate({ page: siteTheme.banner.buttonLink })}
+              {/* MOBILE: app-style home (search, banner, featured, categories, premium, free, new, tips) */}
+              <MobileHome
+                recipes={recipes}
+                categories={categories}
+                tips={tips}
+                selectedCategory={selectedFilter}
+                showLatest={homeLayout.showFeed}
+                latestCount={
+                  homeLayout.feedCount === DEFAULT_SITE_THEME.home.feedCount ? 10 : homeLayout.feedCount
+                }
+                banner={
+                  <HomeBanner
+                    banner={siteTheme.banner}
+                    onButtonClick={() => navigate({ page: siteTheme.banner.buttonLink })}
+                  />
+                }
+                onOpenRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+                onOpenCategory={navigateToCategory}
+                onOpenRecipes={(filter) => {
+                  setSelectedFilter(filter);
+                  setRecipesPage(1);
+                  navigate({ page: 'recipes' });
+                }}
+                onNavigate={navigate}
               />
 
-              {homeLayout.showHero && (
-                <HeroCarousel
-                  recipes={recipes}
-                  onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+              {/* DESKTOP: banner + hero carousel (unchanged) */}
+              <div className="hidden md:block">
+                <HomeBanner
+                  banner={siteTheme.banner}
+                  onButtonClick={() => navigate({ page: siteTheme.banner.buttonLink })}
                 />
-              )}
 
-              {/* Mobile Primary Recipe Feed (10 newest recipes + 'সকল রেসিপি পেজে যান' button) */}
-              {homeLayout.showFeed && (
-              <div className="md:hidden pb-5">
-                <RecipeFeed
-                  recipes={recipes}
-                  selectedFilter={selectedFilter}
-                  onFilterChange={setSelectedFilter}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
-                  favoriteIds={user?.favoriteRecipeIds || []}
-                  onToggleFavorite={handleToggleFavorite}
-                  hasActiveSubscription={hasActivePremiumAccess}
-                  unlockedIds={effectiveUnlockedIds}
-                  quotaLimit={effectiveQuotaLimit}
-                  freeUnlockedIds={freeUnlockedIds}
-                  premiumUnlockedIds={premiumUnlockedIds}
-                  premiumQuotaLimit={premiumQuotaLimit}
-                  freeQuotaLimit={FREE_RECIPE_LIMIT}
-                  pageSize={
-                    homeLayout.feedCount === DEFAULT_SITE_THEME.home.feedCount ? 10 : homeLayout.feedCount
-                  }
-                  currentPage={1}
-                  hidePagination
-                />
-                <div className="px-4 mt-1 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRecipesPage(1);
-                      navigate({ page: 'recipes' });
-                    }}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[color:var(--rs-primary)] hover:bg-[color:var(--rs-primary-dark)] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
-                  >
-                    সকল রেসিপি পেজে যান
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
+                {homeLayout.showHero && (
+                  <HeroCarousel
+                    recipes={recipes}
+                    onSelectRecipe={(r) => navigate({ page: 'recipe-detail', id: r.id })}
+                  />
+                )}
               </div>
-              )}
             </div>
 
             {/* Desktop recipe list above the plans when the admin app puts the plans last */}
@@ -1242,6 +1221,7 @@ export default function App() {
               title="সকল রেসিপি সংগ্রহ"
               hideSearchAndFilters
               centerHeading
+              mobileAppHeader
               pageSize={10}
               desktopPageSize={9}
               currentPage={recipesPage}
