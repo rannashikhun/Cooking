@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
@@ -52,17 +52,29 @@ const SPICES: Record<'a' | 'b' | 'c', { delay: number; dots: [number, number, nu
   c: { delay: 280, dots: [[184.5, 54.8, 2.1, '#E51C23'], [199.6, 79.2, 2, '#F39C12'], [140.4, 70.8, 2, '#2DAE4F']] },
 };
 
-/** A 0→1 value that repeats every `duration` ms, starting after `delay`. */
+/** A 0→1 value that repeats every `duration` ms, starting after `delay`, until the view goes away.
+ *  (Restarted by hand: Animated.loop with the native driver played only once on web.) */
 function useLoop(duration: number, delay = 0, easing: (v: number) => number = Easing.linear) {
   const v = useRef(new Animated.Value(0)).current;
+  const ease = useRef(easing).current;
   useEffect(() => {
-    const anim = Animated.loop(Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true }));
-    const t = setTimeout(() => anim.start(), delay);
-    return () => {
-      clearTimeout(t);
-      anim.stop();
+    let alive = true;
+    let anim: Animated.CompositeAnimation | null = null;
+    const run = () => {
+      if (!alive) return;
+      v.setValue(0);
+      anim = Animated.timing(v, { toValue: 1, duration, easing: ease, useNativeDriver: Platform.OS !== 'web' });
+      anim.start(({ finished }) => {
+        if (finished && alive) run();
+      });
     };
-  }, [v, duration, delay, easing]);
+    const t = setTimeout(run, delay);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+      anim?.stop();
+    };
+  }, [v, duration, delay, ease]);
   return v;
 }
 

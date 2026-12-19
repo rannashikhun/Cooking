@@ -71,7 +71,7 @@ function SplashGate() {
   const [maxDone, setMaxDone] = useState(false);
   const [gone, setGone] = useState(false);
   useEffect(() => {
-    const a = setTimeout(() => setMinDone(true), 3000);
+    const a = setTimeout(() => setMinDone(true), 2750);
     const b = setTimeout(() => setMaxDone(true), 6000);
     return () => {
       clearTimeout(a);

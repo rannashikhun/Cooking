@@ -4,4 +4,6 @@ import type { PaymentMethodKey } from './siteExtras';
 export const PAY_LOGOS: Partial<Record<PaymentMethodKey, number>> = {
   bkash: require('../../assets/pay/bkash.png'),
   nagad: require('../../assets/pay/nagad.png'),
+  rocket: require('../../assets/pay/rocket.png'),
+  bank: require('../../assets/pay/bank.png'),
 };
