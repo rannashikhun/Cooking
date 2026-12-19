@@ -1263,6 +1263,7 @@ export default function App() {
         {route.page === 'recipe-detail' && (
           <RecipeDetailPage
             recipe={recipes.find((r) => r.id === route.id)}
+            categories={categories}
             allRecipes={recipes}
             user={user}
             hasAccess={hasActivePremiumAccess}

@@ -12,7 +12,9 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  BookOpen,
   CheckSquare,
+  Circle,
   ChefHat,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +40,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { db } from '../firebase';
+import { CategoryIcon } from './CategoryIcon';
+import { AccessBadge, AppRecipeCard, HRow, MoreCard } from './MobileAppUi';
 import {
   FREE_RECIPE_LIMIT,
   GUEST_READS_KEY,
@@ -63,6 +67,7 @@ import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import type {
   PageRoute,
   Recipe,
+  RecipeCategory,
   RecipeComment,
   RecipeContent,
   RecipeHistoryEntry,
@@ -86,6 +91,8 @@ interface RecipeDetailPageProps {
   onToast?: (msg: string) => void;
   plans: SubscriptionPlan[];
   siteSettings?: SiteSettings;
+  /** Site categories (for the category icon on mobile). */
+  categories?: RecipeCategory[];
 }
 
 const toBengaliDigits = (val: string | number): string => {
@@ -143,6 +150,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   onToast,
   plans,
   siteSettings,
+  categories = [],
 }) => {
   const recipeFontScopeClass = getRecipeTypographyClass(
     siteSettings?.recipeFontDesktop,
@@ -249,6 +257,44 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
   const isPermanentlyUnlockedPremium = Boolean(
     recipe?.isPremium && premiumUnlockedIds.includes(recipe.id)
   );
+
+  const recipeCategory = recipe
+    ? categories.find((c) => c.name.trim() === (recipe.category || '').trim())
+    : undefined;
+
+  // Mobile quota box (same wording as the app; guests and members both have 10 free recipes on the site).
+  const mobileQuota = useMemo(() => {
+    if (!recipe) return null;
+    let label = '';
+    let used = 0;
+    let total = 0;
+    let note = '';
+    if (recipe.isPremium) {
+      if (paidActive) {
+        label = 'প্রিমিয়াম রেসিপি';
+        used = premiumUnlockedIds.length;
+        total = Math.max(premiumQuota, used);
+        note = `আরও ${toBengaliDigits(remainingNewPremium)}টি নতুন প্রিমিয়াম রেসিপি খুলতে পারবেন`;
+      } else if (premiumUnlockedIds.length > 0) {
+        label = 'খোলা প্রিমিয়াম রেসিপি';
+        used = premiumUnlockedIds.length;
+        total = premiumUnlockedIds.length;
+        note = 'আগে খোলা প্রিমিয়াম রেসিপি সবসময় খোলা থাকবে';
+      } else {
+        return null;
+      }
+    } else {
+      label = user ? 'ফ্রি রেসিপি' : 'অতিথি হিসেবে ফ্রি রেসিপি';
+      used = Math.min(freeUnlockedIds.length, FREE_RECIPE_LIMIT);
+      total = FREE_RECIPE_LIMIT;
+      const left = Math.max(0, total - used);
+      note = left
+        ? `আরও ${toBengaliDigits(left)}টি নতুন ফ্রি রেসিপি দেখতে পারবেন (একই রেসিপি বারবার দেখলেও ১ বারই গোনা হয়)`
+        : 'ফ্রি রেসিপির লিমিট শেষ';
+    }
+    const pct = total > 0 ? Math.min(1, used / total) : 0;
+    return { label, used, total, note, pct, full: total > 0 && used >= total };
+  }, [recipe, user, paidActive, premiumUnlockedIds, premiumQuota, remainingNewPremium, freeUnlockedIds]);
 
   useEffect(() => {
     if (!recipe) return;
@@ -960,15 +1006,15 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         <div className="min-w-0 space-y-6 lg:space-y-12">
       {/* ===== MOBILE / TABLET (below lg) RECIPE LAYOUT: unchanged ===== */}
       <div className="lg:hidden space-y-6">
-      {/* Top Quiet Diary Navigation Row */}
-      <div className="flex items-center justify-between gap-4">
+      {/* Top row: back + round share / favourite buttons (app style) */}
+      <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => onNavigate({ page: 'recipes' })}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#5A5044] hover:text-[color:var(--rs-primary)] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-9 pl-2 pr-3 rounded-full bg-white border border-[#ECE8E1] text-[13px] font-semibold text-[#3D352B] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>সব রেসিপিতে ফিরুন</span>
+          <span>সব রেসিপি</span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -985,25 +1031,37 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   setTimeout(() => setShareCopied(false), 2400);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2DAC6] bg-[#FCF9F2] hover:bg-[#F5EFE1] text-[#3D352B] text-xs font-bold cursor-pointer transition-colors"
+              aria-label="শেয়ার করুন"
+              className={`h-9 rounded-full bg-white border border-[#ECE8E1] text-[#1F2937] inline-flex items-center justify-center gap-1.5 cursor-pointer ${shareCopied ? 'px-3 text-[12px] font-bold' : 'w-9'}`}
             >
-              <Share2 className="w-3.5 h-3.5 text-[color:var(--rs-primary)]" />
-              <span>{shareCopied ? 'লিংক কপি হয়েছে' : 'শেয়ার করুন'}</span>
+              <Share2 className="w-[18px] h-[18px]" />
+              {shareCopied && <span>লিংক কপি হয়েছে</span>}
             </button>
           )}
 
           <button
             type="button"
             onClick={() => onToggleFavorite(recipe.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
-              isFavorite
-                ? 'border-[color:var(--rs-accent)]/40 bg-[color:var(--rs-accent)]/8 text-[color:var(--rs-accent)]'
-                : 'border-[#E2DAC6] bg-[#FCF9F2] hover:bg-[#F5EFE1] text-[#3D352B]'
-            }`}
+            aria-label={isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}
+            className="w-9 h-9 rounded-full bg-white border border-[#ECE8E1] inline-flex items-center justify-center cursor-pointer"
           >
-            <Heart className={`w-4 h-4 ${isFavorite ? 'fill-[color:var(--rs-accent)] text-[color:var(--rs-accent)]' : ''}`} />
-            <span>{isFavorite ? 'প্রিয় তালিকায় আছে' : 'প্রিয়তে রাখুন'}</span>
+            <Heart className={`w-[19px] h-[19px] ${isFavorite ? 'fill-[#E0245E] text-[#E0245E]' : 'text-[#1F2937]'}`} />
           </button>
+        </div>
+      </div>
+
+      {/* Photo on top with the free / premium badge (app style) */}
+      <div className="relative rounded-xl overflow-hidden bg-[#F3EDE0] border border-[#E4DCC8] -mt-2">
+        <img
+          src={recipe.imageUrl}
+          alt={recipe.title}
+          referrerPolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+          className="w-full h-44 sm:h-56 md:h-64 object-cover block"
+        />
+        <div className="absolute top-2.5 left-2.5">
+          <AccessBadge premium={recipe.isPremium} />
         </div>
       </div>
 
@@ -1016,29 +1074,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
         />
 
         <div className="px-4 sm:pl-14 sm:pr-9 py-6 sm:py-8 space-y-6">
-          {/* Diary Entry Header: Clean Metadata + Title + Subtitle */}
-          <header className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[#6D6254]">
-              <button
-                type="button"
-                onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
-                className="text-[color:var(--rs-primary)] hover:underline cursor-pointer"
-              >
-                {recipe.category}
-              </button>
-              <span aria-hidden="true" className="text-[#C7BFA9]">·</span>
-              <span className={recipe.isPremium ? 'text-[#A66E00]' : 'text-[color:var(--rs-primary)]'}>
-                {recipe.isPremium ? 'প্রিমিয়াম (১০ টাকা)' : 'বিনামূল্যে'}
-              </span>
-              <span aria-hidden="true" className="text-[#C7BFA9]">·</span>
-              <span>{recipe.cuisine || 'বাঙ্গালি'}</span>
-              <span aria-hidden="true" className="text-[#C7BFA9]">·</span>
-              <span className="inline-flex items-center gap-1 tabular-nums text-[#4A4136]">
-                <Star className="w-3.5 h-3.5 fill-[#E5B83B] text-[#E5B83B]" />
-                {toBengaliDigits(recipe.rating.toFixed(1))} ({toBengaliDigits(recipe.ratingCount)})
-              </span>
-            </div>
-
+          {/* Title + subtitle */}
+          <header className="space-y-2">
             <h1 className="font-recipe-diary-heading rf-diary-title text-[#1F1A14] leading-[1.35] text-balance">
               {recipe.title}
             </h1>
@@ -1050,20 +1087,8 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
             )}
           </header>
 
-          {/* Mounted Hero Photograph (Static, no zoom) */}
-          <div className="relative rounded-xl sm:rounded-2xl overflow-hidden bg-[#F3EDE0] border border-[#E4DCC8]">
-            <img
-              src={recipe.imageUrl}
-              alt={recipe.title}
-              referrerPolicy="no-referrer"
-              loading="eager"
-              decoding="async"
-              className="w-full h-44 sm:h-56 md:h-64 object-cover block"
-            />
-          </div>
-
           {/* Minimal Ruled Recipe Summary Strip */}
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-y border-[#E8E0CD] text-sm">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-3.5 py-3 border-y border-[#E8E0CD] text-sm">
             <div className="flex items-center gap-2.5">
               <Clock className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0" />
               <div>
@@ -1085,68 +1110,66 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                 <dd className="font-semibold text-[#1F1A14]">{recipe.difficulty}</dd>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Star className="w-4 h-4 fill-[#E5B83B] text-[#E5B83B] shrink-0" />
-              <div>
-                <dt className="text-[11px] text-[#7A6F60]">পাঠক রেটিং</dt>
-                <dd className="font-semibold text-[#1F1A14] tabular-nums">
-                  {toBengaliDigits(recipe.rating.toFixed(1))} ({toBengaliDigits(recipe.ratingCount)})
-                </dd>
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
+              className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+            >
+              <CategoryIcon
+                iconKey={recipeCategory?.iconKey}
+                iconImageUrl={recipeCategory?.iconImageUrl}
+                name={recipe.category}
+                size="sm"
+                className="w-[18px]! h-[18px]!"
+              />
+              <div className="min-w-0">
+                <dt className="text-[11px] text-[#7A6F60]">ক্যাটাগরি</dt>
+                <dd className="font-semibold text-[#1F1A14] truncate">{recipe.category}</dd>
               </div>
-            </div>
+            </button>
           </dl>
 
-          {/* Quota Status Line for Non-Admins */}
-          {!isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#F5EFE1]/80 border border-[#E6DEC8] text-xs text-[#4A4136]">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* Quota box with a progress line (app style) for non-admins */}
+          {!isAdmin && mobileQuota && (
+            <div className="rounded-xl bg-[#F5EFE1] border border-[#E6DEC8] px-3.5 py-[11px] space-y-[7px]">
+              <div className="flex items-center gap-2">
                 {recipe.isPremium ? (
-                  <>
-                    <span>
-                      প্রিমিয়াম কোটা:{' '}
-                      <strong className="text-[color:var(--rs-primary)] tabular-nums">
-                        {toBengaliDigits(premiumUnlockedIds.length)} / {toBengaliDigits(premiumQuota)}টি
-                      </strong>{' '}
-                      আনলকড
-                      {paidActive && (
-                        <> (বাকি {toBengaliDigits(remainingNewPremium)}টি)</>
-                      )}
-                    </span>
-                    {isPermanentlyUnlockedPremium && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-[color:var(--rs-primary)] font-bold">
-                        <CheckCircle2 className="w-3 h-3" />
-                        চিরস্থায়ী আনলকড
-                      </span>
-                    )}
-                  </>
+                  <Crown className="w-[17px] h-[17px] text-[#A66E00] shrink-0" />
                 ) : (
-                  <span>
-                    ফ্রি রেসিপি কোটা:{' '}
-                    <strong className="text-[color:var(--rs-primary)] tabular-nums">
-                      {toBengaliDigits(Math.min(freeUnlockedIds.length, FREE_RECIPE_LIMIT))} /{' '}
-                      {toBengaliDigits(FREE_RECIPE_LIMIT)}টি
-                    </strong>{' '}
-                    দেখা হয়েছে
-                    {paidActive ? (
-                      <>
-                        {' '}· প্রিমিয়াম বাকি{' '}
-                        <strong className="text-[color:var(--rs-accent)] tabular-nums">
-                          {toBengaliDigits(remainingNewPremium)}টি
-                        </strong>
-                      </>
-                    ) : (
-                      ' (একই রেসিপি বারবার দেখলেও ১ বারই গণনা হয়)'
-                    )}
+                  <BookOpen className="w-[17px] h-[17px] text-[color:var(--rs-primary)] shrink-0" />
+                )}
+                <span className="flex-1 text-[12.5px] font-bold text-[#4A4136]">{mobileQuota.label}</span>
+                <span className={`text-[13px] font-bold tabular-nums ${mobileQuota.full ? 'text-[#B3381C]' : 'text-[#1F1A14]'}`}>
+                  {toBengaliDigits(mobileQuota.used)} / {toBengaliDigits(mobileQuota.total)}টি
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-[#E9E0CB] overflow-hidden">
+                <div
+                  className="h-1.5 rounded-full"
+                  style={{
+                    width: `${Math.round(mobileQuota.pct * 100)}%`,
+                    background: mobileQuota.full ? '#D4563A' : recipe.isPremium ? '#C99A12' : 'var(--rs-primary)',
+                  }}
+                />
+              </div>
+              <p className="text-[11.5px] text-[#6D6254] leading-relaxed">
+                {mobileQuota.note}
+                {isPermanentlyUnlockedPremium && (
+                  <span className="ml-1.5 inline-flex items-center gap-1 px-1.5 py-[1px] rounded-full bg-emerald-100 text-[color:var(--rs-primary)] font-bold align-middle">
+                    <CheckCircle2 className="w-3 h-3" />
+                    চিরস্থায়ী আনলকড
                   </span>
                 )}
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate({ page: 'pricing' })}
-                className="font-bold text-[color:var(--rs-accent)] hover:underline cursor-pointer"
-              >
-                {paidActive ? 'কোটা বাড়ান / আপগ্রেড →' : 'প্রো প্ল্যান নিন →'}
-              </button>
+              </p>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'pricing' })}
+                  className="text-[12px] font-bold text-[color:var(--rs-accent)] cursor-pointer"
+                >
+                  {paidActive ? 'কোটা বাড়ান / আপগ্রেড করুন →' : 'আপগ্রেড করে আরও রেসিপি দেখুন →'}
+                </button>
+              )}
             </div>
           )}
 
@@ -1236,29 +1259,29 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                   </span>
                 </div>
 
-                <ul className="flex flex-wrap gap-2 sm:gap-2.5">
+                <ul className="grid grid-cols-2 gap-2">
                   {content.ingredients.map((item, idx) => {
                     const checked = Boolean(checkedIngredients[idx]);
                     return (
-                      <li key={idx}>
+                      <li key={idx} className="min-w-0">
                         <button
                           type="button"
                           onClick={() =>
                             setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
                           }
-                          className={`inline-flex items-start gap-2 text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                          className={`w-full h-full flex items-start gap-[7px] text-left px-2.5 py-[9px] rounded-xl border transition-colors cursor-pointer ${
                             checked
                               ? 'bg-[#EEF5EF] border-[color:var(--rs-primary)]/30'
                               : 'bg-[#F6F1E4]/75 hover:bg-[#EFE8D5] border-[#E4DCC8]'
                           }`}
                         >
                           {checked ? (
-                            <CheckSquare className="w-4 h-4 text-[color:var(--rs-primary)] shrink-0 mt-1" />
+                            <CheckCircle2 className="w-[17px] h-[17px] text-white fill-[color:var(--rs-primary)] shrink-0 mt-1" />
                           ) : (
-                            <Square className="w-4 h-4 text-[#8C8070] shrink-0 mt-1" />
+                            <Circle className="w-[17px] h-[17px] text-[#A89C88] shrink-0 mt-1" />
                           )}
                           <span
-                            className={`font-recipe-diary rf-diary-ingredient leading-snug ${
+                            className={`font-recipe-diary rf-diary-ingredient leading-snug min-w-0 break-words ${
                               checked ? 'line-through text-[#8C8070]' : 'text-[#241E17]'
                             }`}
                           >
@@ -1284,7 +1307,7 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
 
                 <ol className="divide-y divide-dashed divide-[#E3DBC6]">
                   {content.steps.map((rawStep, idx) => {
-                    const step = splitStepTitle(rawStep).text;
+                    const { title: stepTitle, text: step } = splitStepTitle(rawStep);
                     const stepImg = content.stepImages?.[idx]?.trim();
                     const showStepImg = Boolean(stepImg && !brokenStepImages[idx]);
 
@@ -1293,10 +1316,18 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
                         key={idx}
                         className="py-6 first:pt-2 last:pb-2 space-y-4"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-recipe-diary-heading text-base sm:text-lg tracking-wide text-[color:var(--rs-primary)] tabular-nums">
-                            ধাপ {toBengaliDigits(idx + 1)}
+                        <div className="flex items-center gap-3">
+                          <span className="w-[38px] h-[38px] rounded-full bg-[#E8F5EA] border border-[#CFE3D3] text-[#1E7B34] text-[17px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                            {toBengaliDigits(idx + 1)}
                           </span>
+                          <div className="min-w-0">
+                            <p className="font-sans text-[11px] text-[#7A6F60] tabular-nums">
+                              ধাপ {toBengaliDigits(idx + 1)} / {toBengaliDigits(content.steps.length)}
+                            </p>
+                            <p className="font-recipe-diary-heading text-[19px] font-bold text-[#161616] leading-[1.35]">
+                              {stepTitle || `ধাপ ${toBengaliDigits(idx + 1)}`}
+                            </p>
+                          </div>
                         </div>
 
                         {showStepImg && (
@@ -1345,7 +1376,10 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
               {/* Chef's Diary Postscript Note */}
               {content.chefTip && (
                 <aside className="p-5 sm:p-6 rounded-2xl bg-[#F1F6EF] border border-[color:var(--rs-primary)]/20 space-y-1.5">
-                  <p className="font-recipe-diary-heading text-base text-[color:var(--rs-primary)]">শেফের বিশেষ টিপস</p>
+                  <p className="font-recipe-diary-heading text-base text-[color:var(--rs-primary)] inline-flex items-center gap-1.5">
+                    <ChefHat className="w-[18px] h-[18px]" />
+                    শেফের বিশেষ টিপস
+                  </p>
                   <p className="font-recipe-diary rf-diary-tip text-[#241E17] leading-[1.9] whitespace-pre-wrap break-words">
                     {content.chefTip}
                   </p>
@@ -2044,49 +2078,27 @@ export const RecipeDetailPage: React.FC<RecipeDetailPageProps> = ({
       {/* 4 RELATED CATEGORY SUGGESTIONS WITH SMALL THUMBNAILS */}
       {relatedRecipes.length > 0 && (
         <>
-        <section className="space-y-4 pt-2 lg:hidden">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[#DFD6C0]">
-            <h2 className="font-display-bn text-lg sm:text-xl font-bold text-[#1F1A14]">
-              এই ক্যাটাগরির আরও রেসিপি ({recipe.category})
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
-              className="text-xs font-bold text-[color:var(--rs-primary)] hover:underline cursor-pointer whitespace-nowrap"
-            >
-              সব দেখুন →
-            </button>
+        <section className="lg:hidden -mx-3.5 sm:-mx-6">
+          <div className="flex items-center gap-2.5 px-4 mb-2.5">
+            <span className="w-1 h-[22px] rounded-full bg-[color:var(--rs-accent)]" />
+            <h2 className="text-[18px] font-bold text-[#1F1A14]">আরও রেসিপি</h2>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <HRow>
             {relatedRecipes.map((rel) => (
-              <article
+              <AppRecipeCard
                 key={rel.id}
+                recipe={rel}
+                layout="grid"
+                categories={categories}
                 onClick={() => onNavigate({ page: 'recipe-detail', id: rel.id })}
-                className="group bg-[#FCF9F2] rounded-2xl border border-[#E4DCC8] p-3 hover:bg-[#F7F2E6] lg:bg-white lg:border-[#E2EFE4] lg:hover:bg-[#F1F7F2] transition-colors cursor-pointer flex items-center gap-3.5"
-              >
-                <div className="relative w-24 h-20 sm:w-28 sm:h-20 rounded-xl bg-[#F3EDE0] overflow-hidden shrink-0">
-                  <img
-                    src={rel.imageUrl}
-                    alt={rel.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="min-w-0 flex-1 flex flex-col justify-between">
-                  <h3 className="text-sm font-bold text-[#1F1A14] group-hover:text-[color:var(--rs-accent)] line-clamp-2 leading-snug">
-                    {rel.title}
-                  </h3>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#6D6254]">
-                    <span>{rel.cookTime}</span>
-                    <span className={`font-bold whitespace-nowrap ${rel.isPremium ? 'text-[color:var(--rs-accent)]' : 'text-[color:var(--rs-primary)]'}`}>
-                      {rel.isPremium ? 'প্রিমিয়াম' : 'বিনামূল্যে'}
-                    </span>
-                  </div>
-                </div>
-              </article>
+              />
             ))}
-          </div>
+            <MoreCard
+              width={130}
+              label="আরও দেখুন"
+              onClick={() => onNavigate({ page: 'category', categoryName: recipe.category })}
+            />
+          </HRow>
         </section>
 
           {/* Desktop: related recipes as photo cards in the page's green style */}
