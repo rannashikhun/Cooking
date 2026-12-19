@@ -23,7 +23,7 @@ import { friendlyAuthError } from '../lib/format';
 import { resolveAuthIdentifier, syncUserProfile } from '../lib/service';
 
 export default function Login() {
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
@@ -125,7 +125,11 @@ export default function Login() {
             {mode === 'login' ? 'আবার স্বাগতম' : 'নতুন একাউন্ট খুলুন'}
           </T>
           <T muted center size={13.5}>
-            {mode === 'login' ? 'লগইন করে প্রিয় রেসিপি আর প্ল্যান ফিরে পান' : 'একদম ফ্রি, এক মিনিটেই শেষ'}
+            {mode === 'login'
+              ? theme.purchasesEnabled
+                ? 'লগইন করে প্রিয় রেসিপি আর প্ল্যান ফিরে পান'
+                : 'লগইন করে আপনার প্রিয় রেসিপি ফিরে পান'
+              : 'একদম ফ্রি, এক মিনিটেই শেষ'}
           </T>
         </View>
 

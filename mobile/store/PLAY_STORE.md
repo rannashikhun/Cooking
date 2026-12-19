@@ -3,29 +3,39 @@
 ## ১. শুধু আপনি যা করবেন
 
 1. **Google Play Console একাউন্ট:** https://play.google.com/console এ নিজের Google একাউন্ট দিয়ে ডেভেলপার একাউন্ট খুলুন। একবারের ফি ২৫ ডলার, আর জাতীয় পরিচয়পত্র দিয়ে পরিচয় যাচাই লাগে। ব্যক্তিগত (Personal) একাউন্ট হলে প্রথম অ্যাপ প্রকাশের আগে ১২ জন টেস্টার দিয়ে ১৪ দিন "Closed testing" চালানো বাধ্যতামূলক।
-2. **Expo একাউন্ট (ফ্রি):** https://expo.dev এ একাউন্ট খুলুন। এটা দিয়ে ক্লাউডে AAB ফাইল বিল্ড হবে, নিজের কম্পিউটারে Android Studio লাগবে না।
-3. **Firebase এ অ্যান্ড্রয়েড অ্যাপ যোগ (Google লগইনের জন্য):** Firebase Console → Project settings → Add app → Android, প্যাকেজ নাম `com.rannashikhun.app`। তারপর দুইটা SHA-1 যোগ করবেন: EAS বিল্ডের সাইনিং কী এর SHA-1 (`eas credentials` এ দেখায়) আর Play Console → App integrity → App signing key এর SHA-1। এটা না করলে Google দিয়ে লগইন অ্যাপে কাজ করবে না, ইমেইল/মোবাইল লগইন ঠিকই চলবে।
-4. **গোপনীয়তা নীতির পাতা অনলাইনে রাখা:** `store/privacy.html` সাইটে `privacy.html` হিসেবে তুলতে হবে (আপনার অনুমতি পেলে আমি তুলে দেব)। লিংক হবে https://rannashikhun.github.io/Cooking/privacy.html। পাতার প্রতিশ্রুতিগুলো (৭ দিনে মুছে ফেলা, পেমেন্টের হিসাব ১ বছর) আপনার জন্য ঠিক কি না দেখে নিন।
-5. **Play Console এর ফর্মগুলো জমা দেওয়া:** App content অংশে Privacy policy, Data safety, Content rating (প্রশ্নপত্র), Target audience, Ads ("No ads"), App access (রিভিউয়ারের জন্য একটা টেস্ট একাউন্টের ইমেইল ও পাসওয়ার্ড), Account deletion লিংক। কী উত্তর দেবেন তা নিচে লেখা আছে।
-6. **স্ক্রিনশট তোলা:** টেস্ট APK ফোনে ইনস্টল করে কমপক্ষে ২টা (ভালো হয় ৪–৬টা) স্ক্রিনশট: হোম, রেসিপির তালিকা, রেসিপির ধাপ, প্ল্যান।
-7. **রিলিজ জমা দেওয়া:** AAB আপলোড করে রিভিউতে পাঠানো।
+2. **কেনার ব্যবস্থার সিদ্ধান্ত:** শুধু সাইট থেকে কেনা (অ্যাপে কেনার কোনো লিংক নেই), নাকি Google Play Billing। প্লে স্টোরে জমা দেওয়ার আগে সফটওয়্যারের "অ্যাপ কাস্টমাইজ" থেকে "অ্যাপে সাবস্ক্রিপশন ও প্ল্যান কেনা চালু" সুইচটা বন্ধ করতে হবে।
+3. **Google লগইন চালু করা:** Firebase Console → Project settings → Add app → Android, প্যাকেজ নাম `com.rannashikhun.app`, তারপর SHA-1 যোগ করা (নিচের ২ নম্বর অংশ দেখুন)। এটা না করলে Google দিয়ে লগইন অ্যাপে কাজ করবে না, ইমেইল/মোবাইল লগইন ঠিকই চলবে।
+4. **Play Console এর ফর্মগুলো জমা দেওয়া:** App content অংশে Privacy policy, Data safety, Content rating (প্রশ্নপত্র), Target audience, Ads ("No ads"), App access (রিভিউয়ারের জন্য একটা টেস্ট একাউন্টের ইমেইল ও পাসওয়ার্ড, যা আপনি নিজে বানিয়ে Play Console এ লিখবেন), Account deletion লিংক। কী উত্তর দেবেন তা নিচে লেখা আছে।
+5. **রিলিজ জমা দেওয়া:** AAB আপলোড করে রিভিউতে পাঠানো।
 
-## ২. বিল্ড করার নিয়ম (আমি করে দিতে পারি, Expo একাউন্টে লগইন লাগবে)
+যা তৈরি হয়ে গেছে:
+- গোপনীয়তা নীতির পাতা: https://rannashikhun.github.io/Cooking/privacy.html (একাউন্ট মোছার অংশ `#delete-account`)
+- অ্যাপ আইকন, ফিচার গ্রাফিক আর ৭টি স্ক্রিনশট (`store/screenshots/`, ১০৮০×১৯২০)
+- Expo একাউন্ট `rannashikhun` আর প্রজেক্ট (app.json এ বসানো)
 
-```bash
-cd mobile
-npm install
-npx eas-cli login              # আপনার Expo একাউন্ট
-npx eas-cli init               # প্রথমবার, প্রজেক্ট আইডি app.json এ বসবে
-npx eas-cli build -p android --profile preview      # টেস্টের জন্য APK (ফোনে সরাসরি ইনস্টল)
-npx eas-cli build -p android --profile production   # প্লে স্টোরের জন্য AAB
-```
+## ২. Google লগইন আর সাইনিং কী
 
-- প্রথম বিল্ডে EAS নিজেই সাইনিং কী (keystore) বানিয়ে নিরাপদে রাখে। Play Console এ "Play App Signing" চালু রাখুন (ডিফল্ট)।
+অ্যাপের কোড তৈরি আছে (`@react-native-google-signin`, সাইটের একই Web client ID)। Google শুধু চেনা সাইনিং কী দিয়ে বানানো অ্যাপকেই লগইন করতে দেয়, তাই Firebase এর Android অ্যাপে এই SHA-1 গুলো লাগবে:
+
+| কোন বিল্ড | SHA-1 | কখন যোগ হবে |
+|---|---|---|
+| GitHub এর টেস্ট APK (debug কী) | `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` | এখনই যোগ করা যায়, নতুন APK লাগবে না |
+| প্লে স্টোরের অ্যাপ (Google এর app signing key) | Play Console → Test and release → App integrity এ দেখাবে | প্রথম AAB আপলোডের পর |
+| Upload key (AAB সাইন করার কী) | কী বানানোর পর জানা যাবে | AAB বানানোর আগে |
+
+Firebase এ Android অ্যাপ যোগ করলে Google নিজেই Android OAuth client বানিয়ে নেয়। `google-services.json` ফাইল এই অ্যাপে লাগে না।
+
+## ৩. বিল্ড করার নিয়ম
+
+- এখানকার কাজের কম্পিউটার থেকে Expo এর সার্ভারে সরাসরি যাওয়া যায় না, তাই টেস্ট APK বানানো হয় GitHub Actions দিয়ে (`.github/workflows/android-apk.yml`, `mobile-app` ব্রাঞ্চ)। APK এখন শুধু আপনি বললে বানানো হয়।
+- প্লে স্টোরের AAB এর জন্য দুটো পথ, আপনি বললে যেকোনো একটা ঠিক করা হবে:
+  1. **GitHub Actions:** একটা upload key বানিয়ে GitHub এর গোপন সেটিংসে (Secrets) রাখা, আর একটা আলাদা ওয়ার্কফ্লো যা হাতে চালালে সাইন করা AAB বানায়।
+  2. **Expo (EAS):** expo.dev এ সাইনিং কী রাখা আর সেখান থেকে বিল্ড। এর জন্য keystore ফাইল expo.dev এ আপলোড করতে হয়।
+- দুই পথেই Play Console এ "Play App Signing" চালু থাকবে (ডিফল্ট), Google আসল কী নিরাপদে রাখে।
 - নতুন আপডেটের আগে `app.json` এ `version` (যেমন 1.0.1) আর `android.versionCode` (১ করে বাড়বে) বদলাতে হবে।
 - পুরোনো অ্যাপ বন্ধ করতে চাইলে সফটওয়্যারের "অ্যাপ কাস্টমাইজ" এ মিনিমাম versionCode (`appUpdate.minVersionCode`) বাড়ান; অ্যাপ তখন "আপডেট করুন" দেখাবে।
 
-## ৩. স্টোরের লেখা (বাংলা, bn-BD)
+## ৪. স্টোরের লেখা (বাংলা, bn-BD)
 
 **অ্যাপের নাম (৩০ অক্ষর):**
 রান্না শিখুন: বাংলা রেসিপি
@@ -37,12 +47,15 @@ npx eas-cli build -p android --profile production   # প্লে স্টো�
 রান্না শিখুন হলো সহজ ও খাঁটি বাংলা রান্নার বিশ্বস্ত ঠিকানা। মাছ, মাংস, ভাত-পোলাও, ডাল, সবজি, নাস্তা, চাইনিজ, ডেজার্ট আর পানীয়: প্রতিটি রেসিপি পরিষ্কার বাংলায়, ধাপে ধাপে ছবি সহ।
 
 যা পাবেন:
-• ধাপে ধাপে ছবি সহ রেসিপি, উপকরণের টিক-চিহ্ন তালিকা
+• ধাপে ধাপে ছবি সহ রেসিপি, প্রতিটি ধাপের শিরোনাম আর বড় করে দেখার সুবিধা
+• উপকরণের টিক-চিহ্ন তালিকা
 • ক্যাটাগরি অনুযায়ী রেসিপি আর দ্রুত খোঁজার সুবিধা
 • ফ্রি ও প্রিমিয়াম রেসিপি; একবার খোলা প্রিমিয়াম রেসিপি সবসময় আপনার
-• প্রিয় রেসিপি জমিয়ে রাখা আর সম্প্রতি দেখা রেসিপির তালিকা
+• প্রিয় রেসিপি জমিয়ে রাখা, ইন্টারনেট না থাকলেও সেগুলো দেখা
+• সম্প্রতি দেখা রেসিপির তালিকা
 • রান্নার টিপস ও ব্লগ
-• রেসিপিতে কমেন্ট আর এডমিনের সাথে সরাসরি মেসেজ
+• রেসিপিতে নিজের রান্নার ছবিসহ কমেন্ট
+• এডমিনের সাথে সরাসরি মেসেজ
 • প্রিমিয়াম সদস্যদের জন্য বিশেষ রেসিপি
 • ইমেইল, মোবাইল নম্বর বা Google দিয়ে লগইন
 • একই একাউন্টে ওয়েবসাইট আর অ্যাপ দুই জায়গাতেই
@@ -57,8 +70,9 @@ npx eas-cli build -p android --profile production   # প্লে স্টো�
 **গ্রাফিক্স (তৈরি আছে):**
 - অ্যাপ আইকন ৫১২×৫১২: `store/play-icon-512.png`
 - ফিচার গ্রাফিক ১০২৪×৫০০: `store/feature-graphic-1024x500.png`
+- ফোনের স্ক্রিনশট ১০৮০×১৯২০, ৭টি (`store/screenshots/`): হোম, রেসিপির তালিকা, রেসিপি পাতা, ধাপগুলো, ধাপ বড় করে দেখা, সাইড মেনু, রান্নার টিপস। কেনার অংশ বন্ধ রেখে তোলা, তাই প্লে স্টোরের সংস্করণের মতোই দেখায়।
 
-## ৪. Data safety ফর্মের উত্তর
+## ৫. Data safety ফর্মের উত্তর
 
 - Does your app collect or share user data? **Yes, collects. Does not share.**
 - Is all data encrypted in transit? **Yes**
@@ -72,7 +86,7 @@ npx eas-cli build -p android --profile production   # প্লে স্টো�
 | Personal info → Address | Yes | App functionality | হ্যাঁ |
 | Personal info → Other info (বয়স) | Yes | App functionality | হ্যাঁ |
 | Financial info → Purchase history (প্ল্যানের অর্ডার, প্রেরক নম্বর, TxID) | Yes | App functionality | হ্যাঁ |
-| Photos | Yes (প্রোফাইল ছবি) | App functionality | হ্যাঁ |
+| Photos | Yes (প্রোফাইল ছবি, কমেন্টের ছবি) | App functionality | হ্যাঁ |
 | Messages → Other in-app messages (কমেন্ট, এডমিনকে মেসেজ) | Yes | App functionality | হ্যাঁ |
 | App activity → Other user-generated content / App interactions (দেখা রেসিপি, প্রিয়) | Yes | App functionality | না |
 
@@ -80,7 +94,7 @@ Location, contacts, device ID, ads ID: **Not collected** (অ্যাপে)।
 
 **Account deletion URL:** https://rannashikhun.github.io/Cooking/privacy.html#delete-account
 
-## ৫. Content rating ও অন্যান্য
+## ৬. Content rating ও অন্যান্য
 
 - Content rating প্রশ্নপত্র: ক্যাটাগরি "Reference, News, or Educational" বা "All other app types"; সহিংসতা/যৌনতা/জুয়া নেই। ব্যবহারকারী কমেন্ট ও মেসেজ করতে পারে, তাই "Users can interact" = **Yes**। ফল সাধারণত সবার জন্য (Everyone / 3+) আসে।
 - Target audience: **১৮+ বা ১৩+** বেছে নিন (শিশুদের জন্য বানানো নয়)।
