@@ -74,8 +74,10 @@ export interface AppConfig {
   logoUrl: string;
   colors: AppColors;
   darkModeAllowed: boolean;
-  /** Show every subscription part (plans, checkout, orders, membership tab) in the Android app. Off by default (Play Store). */
+  /** Show the app's Google Play membership screens (plans, subscribe buttons, membership tab, plan links). Off by default. */
   purchasesEnabled: boolean;
+  /** Show Google ads in the app (banners, full-screen, watch-an-ad unlock) to guests and free members. On by default. */
+  adsEnabled: boolean;
   /** Recipe page font key (see RECIPE_FONT_OPTIONS). Empty: the site's mobile recipe font. */
   recipeFont: string;
   /** Recipe text size in percent: '100'…'120'. Empty: the site's mobile recipe size. */
@@ -127,6 +129,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   },
   darkModeAllowed: true,
   purchasesEnabled: false,
+  adsEnabled: true,
   recipeFont: '',
   recipeFontSize: '',
   showMembershipTab: true,
@@ -225,6 +228,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     colors,
     darkModeAllowed: bool(r.darkModeAllowed, d.darkModeAllowed),
     purchasesEnabled: bool(r.purchasesEnabled, false),
+    adsEnabled: bool(r.adsEnabled, true),
     recipeFont: RECIPE_FONT_KEYS.includes(r.recipeFont) ? r.recipeFont : '',
     recipeFontSize: RECIPE_SIZE_KEYS.includes(r.recipeFontSize) ? r.recipeFontSize : '',
     showMembershipTab: bool(r.showMembershipTab, true),
@@ -265,16 +269,17 @@ export function appConfigSize(config: AppConfig): number {
 }
 
 export async function saveAppConfig(config: AppConfig): Promise<void> {
-  const { recipeFont, recipeFontSize, showMembershipTab, showCategoryBar, ...clean } = normalizeAppConfig(config);
+  const { recipeFont, recipeFontSize, showMembershipTab, showCategoryBar, adsEnabled, ...clean } = normalizeAppConfig(config);
   await setDoc(doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC), {
     ...clean,
-    // These four are left out while they hold the app's default, so the app falls
-    // back to the site's mobile recipe font/size and shows both menu parts. It also
+    // These five are left out while they hold the app's default, so the app falls
+    // back to the site's mobile recipe font/size, shows both menu parts and shows ads. It also
     // keeps saving working with older Firestore rules that don't list them yet.
     ...(recipeFont ? { recipeFont } : {}),
     ...(recipeFontSize ? { recipeFontSize } : {}),
     ...(showMembershipTab ? {} : { showMembershipTab }),
     ...(showCategoryBar ? {} : { showCategoryBar }),
+    ...(adsEnabled ? {} : { adsEnabled }),
     updatedBy: auth.currentUser?.uid || '',
     updatedAt: serverTimestamp(),
   });

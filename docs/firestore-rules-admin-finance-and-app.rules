@@ -43,7 +43,7 @@
       function rsValidAppConfig(data) {
         return data.keys().hasAll(['appName', 'colors', 'homeSections', 'updatedAt']) &&
           data.keys().hasOnly([
-            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
+            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled', 'adsEnabled',
             'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
             'updatedBy', 'updatedAt'
@@ -56,6 +56,7 @@
           (!('banners' in data) || (data.banners is list && data.banners.size() <= 5)) &&
           (!('notices' in data) || (data.notices is list && data.notices.size() <= 5)) &&
           (!('purchasesEnabled' in data) || data.purchasesEnabled is bool) &&
+          (!('adsEnabled' in data) || data.adsEnabled is bool) &&
           (!('recipeFont' in data) || (data.recipeFont is string && data.recipeFont.size() <= 40)) &&
           (!('recipeFontSize' in data) || data.recipeFontSize in ['100', '105', '110', '115', '120']) &&
           (!('showMembershipTab' in data) || data.showMembershipTab is bool) &&

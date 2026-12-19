@@ -30,7 +30,8 @@ data code in `desktop/renderer/appConfig.ts`).
 | `colors.surface` | string | `#FFFFFF` | Cards and boxes (light mode). |
 | `colors.text` | string | `#1F2937` | Normal text (light mode). |
 | `darkModeAllowed` | bool | `true` | `false`: always use light mode. |
-| `purchasesEnabled` | bool | `false` | `true`: show every subscription part in the app (plans, buy buttons, checkout, orders, membership tab, plan links). Missing or `false`: hide all of them (keep it off for the Play Store build). Set by the switch "অ্যাপে সাবস্ক্রিপশন ও প্ল্যান কেনা চালু" in the desktop app. |
+| `purchasesEnabled` | bool | `false` | `true`: show the app's Google Play membership screens (membership page, plans, Google Play subscribe buttons, membership tab, plan links). Missing or `false`: hide all of them. The app has no manual payment. Set by the switch "অ্যাপে গুগল প্লে মেম্বারশিপ চালু" in the desktop app. |
+| `adsEnabled` | bool | `true` | `true` or missing: show Google ads (banners, full-screen ads, watch-an-ad unlock) to guests and free members. `false`: show no ads. Set by the switch "অ্যাপে গুগল বিজ্ঞাপন চালু" in the desktop app. |
 | `recipeFont` | string | `""` | Font for the recipe page (title, ingredients, steps, tip). One of `bensen`, `atma`, `alkatra`, `galada`, `tiro-italic`, `noto-serif`, `tiro`, `hind-siliguri`, `anek-bangla`, `baloo-da-2`, `mina`, `noto-sans`. Empty or unknown: use the site's mobile recipe font (`siteSettings/main.recipeFontMobile`), else `noto-serif`. |
 | `recipeFontSize` | string | `""` | Recipe text size: `100`, `105`, `110`, `115` or `120` (percent). Empty: use the site's mobile recipe size. |
 | `showMembershipTab` | bool | `true` | `false`: hide the "মেম্বারশিপ" tab in the bottom menu (and the plan links that lead to it). |
@@ -86,6 +87,7 @@ details such as contact info and payment numbers stay in `siteSettings/main`.
               "background": "#FAFAF8", "surface": "#FFFFFF", "text": "#1F2937" },
   "darkModeAllowed": true,
   "purchasesEnabled": false,
+  "adsEnabled": true,
   "recipeFont": "noto-serif",
   "recipeFontSize": "100",
   "showMembershipTab": true,
