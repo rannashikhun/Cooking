@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdPreviewHost } from '../components/AdPreviewHost';
+import { PremiumGateHost } from '../components/PremiumGate';
 import { AnimatedSplash } from '../components/AnimatedSplash';
 import { MonetizationBridge } from '../components/Monetization';
 import { OfflineFavoritesSync, OfflineGate } from '../components/Offline';
@@ -172,6 +173,7 @@ function AppStack() {
         <Stack.Screen name="about" options={{ title: 'যোগাযোগ ও তথ্য' }} />
       </Stack>
       <MonetizationBridge />
+      <PremiumGateHost />
       <AdPreviewHost />
     </>
   );

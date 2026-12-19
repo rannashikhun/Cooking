@@ -575,7 +575,7 @@ function LockCard({
   const buy = theme.purchasesEnabled;
   const [adBusy, setAdBusy] = useState<'' | 'ad' | 'wait'>('');
   // Free members may open a premium recipe by watching an ad, a few times a day.
-  const adOffer = theme.adsEnabled && (reason === 'premium' || reason === 'plan_expired');
+  const adOffer = theme.adsEnabled && (reason === 'premium' || reason === 'plan_expired' || reason === 'quota_paid');
   const adLeft = adUnlocksLeftToday(adUnlocks);
   const adOpened = adUnlocks.recipeIds.includes(recipeId);
   useEffect(() => {

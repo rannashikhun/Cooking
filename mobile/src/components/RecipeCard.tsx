@@ -1,10 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { toBengaliDigits } from '../lib/format';
+import { openRecipe } from '../lib/premiumGate';
 import type { Recipe, RecipeCategory } from '../lib/types';
 import { CategoryIcon } from './CategoryIcon';
 import { Pic, T } from './ui';
@@ -90,7 +90,7 @@ export function RecipeCard({
   const { colors } = useAppTheme();
   const { categories } = useData();
   const cat = category || categories.find((c) => c.name === recipe.category);
-  const open = () => router.push(`/recipe/${recipe.id}`);
+  const open = () => openRecipe(recipe);
 
   if (layout === 'feature') {
     return (
