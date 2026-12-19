@@ -13,7 +13,6 @@ export type PageRoute =
   | { page: 'tips' }
   | { page: 'tip-detail'; id: string }
   | { page: 'pricing' }
-  | { page: 'checkout'; planId: string }
   | { page: 'blog' }
   | { page: 'blog-detail'; id: string }
   | { page: 'contact' }
@@ -184,24 +183,6 @@ export interface DirectMessageThread {
   unreadByAdmin: number;
   unreadByUser: number;
   updatedAt?: unknown;
-}
-
-export interface SubscriptionOrder {
-  id: string;
-  userId: string;
-  userEmail: string;
-  userName: string;
-  planId: string;
-  planName: string;
-  planTier: PlanTier;
-  durationDays: number;
-  recipeLimit?: number;
-  amount: number;
-  paymentMethod: 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক' | 'ফ্রি';
-  senderNumber: string;
-  transactionId: string;
-  status: 'pending' | 'active' | 'rejected' | 'revoked';
-  createdAt?: unknown;
 }
 
 export interface CookingTip {

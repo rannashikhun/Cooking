@@ -1,66 +1,59 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import React from 'react';
-import { Pressable, View } from 'react-native';
-import { useAuth } from '../context/AuthContext';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useAppTheme } from '../context/ThemeContext';
-import { isPaidPlanActive } from '../lib/service';
-import type { SubscriptionPlan } from '../lib/types';
 import { Gradient } from './Brand';
 import { T } from './ui';
 
-export function planPalette(plan: SubscriptionPlan, primary: string, accent: string) {
-  if (plan.accentColor === 'gold') return { main: '#C69214', from: '#B8860B', to: '#E2B73B', tint: '#FBF5E6', icon: 'diamond' as const };
-  if (plan.accentColor === 'red') return { main: accent, from: '#9E1C19', to: '#D14E28', tint: '#FCEFEC', icon: 'flame' as const };
+export type PlanLook = 'free' | 'standard' | 'pro';
+
+export function planPalette(look: PlanLook, primary: string, accent: string) {
+  if (look === 'standard') return { main: '#C69214', from: '#B8860B', to: '#E2B73B', tint: '#FBF5E6', icon: 'diamond' as const };
+  if (look === 'pro') return { main: accent, from: '#9E1C19', to: '#D14E28', tint: '#FCEFEC', icon: 'flame' as const };
   return { main: primary, from: '#123A1B', to: '#2D6A3A', tint: '#F1F6EF', icon: 'leaf' as const };
 }
 
-export function planDisplayName(plan: SubscriptionPlan) {
-  return plan.name === 'Basic' ? 'বেসিক' : plan.name;
-}
-
 /**
- * One membership plan. Price, duration and features come live from the
- * site's subscriptionPlans, so a price changed on the site shows here at once.
+ * One membership plan card. Prices come from Google Play (in the web
+ * preview, example prices), features are written for the app.
  */
-export function PlanCard({ plan }: { plan: SubscriptionPlan }) {
-  const { colors, theme } = useAppTheme();
-  const { user } = useAuth();
-  const p = planPalette(plan, colors.primary, colors.accent);
-  const isCurrent =
-    Boolean(user) &&
-    user!.subscriptionPlan === plan.tier &&
-    (plan.tier === 'basic' ? user!.subscriptionStatus === 'active' : isPaidPlanActive(user));
-  const basicLocked = plan.tier === 'basic' && Boolean(user);
-  const canBuy = theme.purchasesEnabled && !basicLocked;
-  const label = basicLocked
-    ? isCurrent
-      ? 'অ্যাকাউন্টে চালু আছে'
-      : 'বিনামূল্যে অন্তর্ভুক্ত'
-    : !theme.purchasesEnabled
-      ? 'শীঘ্রই অ্যাপ থেকে নেওয়া যাবে'
-      : isCurrent
-        ? 'প্ল্যান রিনিউ / কোটা বাড়ান'
-        : plan.priceAmount > 0
-          ? 'অ্যাক্টিভেট করুন'
-          : 'ফ্রি শুরু করুন';
-
-  const choose = () => {
-    if (!canBuy) return;
-    if (!user) {
-      router.push({ pathname: '/login', params: { next: `/checkout/${plan.id}` } });
-      return;
-    }
-    router.push(`/checkout/${plan.id}`);
-  };
-
+export function PlanCard({
+  look,
+  name,
+  price,
+  per,
+  note,
+  badge,
+  features,
+  current,
+  button,
+  onPress,
+  disabled,
+  busy,
+}: {
+  look: PlanLook;
+  name: string;
+  price: string;
+  per?: string;
+  note?: string;
+  badge?: string;
+  features: string[];
+  current?: boolean;
+  button: string;
+  onPress?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}) {
+  const { colors } = useAppTheme();
+  const p = planPalette(look, colors.primary, colors.accent);
+  const active = Boolean(onPress) && !disabled;
   return (
     <View
       style={{
         backgroundColor: '#FFFFFF',
         borderRadius: 22,
-        borderWidth: isCurrent ? 2 : 1,
-        borderColor: isCurrent ? p.main : '#ECE7DD',
+        borderWidth: current ? 2 : 1,
+        borderColor: current ? p.main : '#ECE7DD',
         overflow: 'hidden',
         shadowColor: '#3B2A14',
         shadowOpacity: 0.08,
@@ -77,34 +70,42 @@ export function PlanCard({ plan }: { plan: SubscriptionPlan }) {
           <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={p.icon} size={20} color="#FFF" />
           </View>
-          <View style={{ flex: 1 }}>
-            <T bold size={19} color="#FFF">
-              {planDisplayName(plan)}
-            </T>
-            <T size={12.5} color="rgba(255,255,255,0.85)">
-              {plan.durationLabel}
-            </T>
-          </View>
-          {isCurrent ? (
+          <T bold size={19} color="#FFF" style={{ flex: 1 }}>
+            {name}
+          </T>
+          {current ? (
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name="checkmark-circle" size={13} color={p.main} />
               <T bold size={11} color={p.main}>
                 চালু আছে
               </T>
             </View>
+          ) : badge ? (
+            <View style={{ backgroundColor: '#F4C430', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <T bold size={11} color="#3D2A00">
+                {badge}
+              </T>
+            </View>
           ) : null}
         </View>
-        <T bold size={30} color="#FFF" style={{ marginTop: 12, lineHeight: 40 }}>
-          {plan.priceLabel}
-        </T>
-        {plan.subtitle ? (
-          <T size={12.5} color="rgba(255,255,255,0.9)">
-            {plan.subtitle}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 12 }}>
+          <T bold size={30} color="#FFF" style={{ lineHeight: 40 }}>
+            {price}
+          </T>
+          {per ? (
+            <T size={13.5} color="rgba(255,255,255,0.88)" style={{ marginBottom: 7 }}>
+              {per}
+            </T>
+          ) : null}
+        </View>
+        {note ? (
+          <T size={12.5} color="rgba(255,255,255,0.92)">
+            {note}
           </T>
         ) : null}
       </View>
       <View style={{ padding: 18, gap: 11 }}>
-        {plan.features.map((f, i) => (
+        {features.map((f, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: p.tint, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
               <Ionicons name="checkmark" size={13} color={p.main} />
@@ -115,21 +116,25 @@ export function PlanCard({ plan }: { plan: SubscriptionPlan }) {
           </View>
         ))}
         <Pressable
-          onPress={choose}
-          disabled={!canBuy}
+          onPress={onPress}
+          disabled={!active || busy}
           style={({ pressed }) => ({
             marginTop: 8,
             borderRadius: 999,
             paddingVertical: 13,
             alignItems: 'center',
-            backgroundColor: canBuy ? p.main : basicLocked ? p.tint : '#F3F2EF',
-            borderWidth: canBuy ? 0 : 1,
-            borderColor: basicLocked ? p.main + '40' : '#E7E4DE',
+            flexDirection: 'row',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: active ? (current ? p.tint : p.main) : p.tint,
+            borderWidth: active && !current ? 0 : 1,
+            borderColor: p.main + '40',
             opacity: pressed ? 0.88 : 1,
           })}
         >
-          <T bold size={14.5} color={canBuy ? '#FFF' : basicLocked ? p.main : '#8A857D'}>
-            {label}
+          {busy ? <ActivityIndicator size="small" color={current || !active ? p.main : '#FFF'} /> : null}
+          <T bold size={14.5} color={active && !current ? '#FFF' : p.main}>
+            {button}
           </T>
         </Pressable>
       </View>

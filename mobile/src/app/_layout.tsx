@@ -7,7 +7,9 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AdPreviewHost } from '../components/AdPreviewHost';
 import { AnimatedSplash } from '../components/AnimatedSplash';
+import { MonetizationBridge } from '../components/Monetization';
 import { OfflineFavoritesSync, OfflineGate } from '../components/Offline';
 import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
@@ -160,8 +162,6 @@ function AppStack() {
         <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="notifications" options={{ title: 'নোটিফিকেশন' }} />
         <Stack.Screen name="plans" options={{ title: 'মেম্বারশিপ' }} />
-        <Stack.Screen name="checkout/[planId]" options={{ title: 'পেমেন্ট' }} />
-        <Stack.Screen name="orders" options={{ title: 'আমার অর্ডার' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'প্রোফাইল এডিট' }} />
         <Stack.Screen name="history" options={{ title: 'সম্প্রতি দেখা রেসিপি' }} />
         <Stack.Screen name="messages" options={{ title: 'এডমিনের সাথে কথা' }} />
@@ -171,6 +171,8 @@ function AppStack() {
         <Stack.Screen name="blog/[id]" options={{ title: 'ব্লগ' }} />
         <Stack.Screen name="about" options={{ title: 'যোগাযোগ ও তথ্য' }} />
       </Stack>
+      <MonetizationBridge />
+      <AdPreviewHost />
     </>
   );
 }

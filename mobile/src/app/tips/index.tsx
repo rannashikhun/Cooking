@@ -9,6 +9,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { toBengaliDigits } from '../../lib/format';
 import { sortByNewestCreatedAt } from '../../lib/service';
 import type { CookingTip } from '../../lib/types';
+import { AdBanner } from '../../components/AdBanner';
 
 /** One colour per tip category, so the same kind of tip always looks the same. */
 const TONES = [
@@ -40,6 +41,7 @@ export default function Tips() {
       style={{ flex: 1, backgroundColor: colors.background }}
       data={list}
       keyExtractor={(t) => t.id}
+      ListFooterComponent={<AdBanner style={{ marginHorizontal: 0 }} />}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: insets.bottom + 24, gap: 12 }}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 2 }}>

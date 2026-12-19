@@ -45,6 +45,7 @@ export interface AppThemeConfig {
   maintenance: AppConfig['maintenance'];
   appUpdate: AppConfig['appUpdate'];
   purchasesEnabled: boolean;
+  adsEnabled: boolean;
   showMembershipTab: boolean;
   showCategoryBar: boolean;
 }
@@ -117,6 +118,7 @@ function fromConfig(config: AppConfig, siteColors: Partial<ThemeColors>, site: S
     maintenance: config.maintenance,
     appUpdate: config.appUpdate,
     purchasesEnabled: config.purchasesEnabled,
+    adsEnabled: config.adsEnabled,
     showMembershipTab: config.showMembershipTab,
     showCategoryBar: config.showCategoryBar,
   };

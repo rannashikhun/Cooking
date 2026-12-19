@@ -16,6 +16,7 @@ import { toBengaliDigits } from '../../lib/format';
 import { matchesFilter, searchRecipes } from '../../lib/interest';
 import { recordCategoryInterestClick } from '../../lib/service';
 import type { Recipe } from '../../lib/types';
+import { AdBanner } from '../../components/AdBanner';
 
 const PAGE_SIZE = 10;
 
@@ -139,7 +140,12 @@ export default function RecipesScreen() {
           onScroll={onScroll}
           scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"
-          ListFooterComponent={<Pagination page={page} totalPages={totalPages} onChange={goPage} />}
+          ListFooterComponent={
+            <>
+              <Pagination page={page} totalPages={totalPages} onChange={goPage} />
+              <AdBanner />
+            </>
+          }
           ListEmptyComponent={<Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />}
         />
       )}

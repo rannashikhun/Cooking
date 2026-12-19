@@ -13,8 +13,10 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Where a paid plan stands: null when there is nothing to say. */
 export function usePlanRenewal() {
-  const { user } = useAuth();
+  const { user, playMembership } = useAuth();
   if (!user || user.role === 'admin') return null;
+  // A Google Play membership renews by itself; nothing to remind.
+  if (playMembership?.autoRenewing && (playMembership.state === 'active' || playMembership.state === 'grace')) return null;
   if (user.subscriptionPlan !== 'standard' && user.subscriptionPlan !== 'pro') return null;
   const exp = getSubscriptionExpiresMillis(user.subscriptionExpiresAt);
   if (exp === null) return null;

@@ -1,32 +1,21 @@
 /**
- * Extra site settings from siteSettings/siteExtras, saved by the website's admin
- * settings page: which payment methods checkout shows, the Rocket number, bank
- * details, a WhatsApp number and social links. Copied from the site's
- * src/utils/siteExtras.ts (read side only). The document reuses allowed field names:
- *   paymentBkashNumber -> Rocket number, paymentNagadNumber -> WhatsApp number,
- *   paymentInstructions -> bank details, robotsTxtExtra -> JSON {m: methods, s: social}.
+ * Contact extras from siteSettings/siteExtras (saved by the website's admin
+ * settings page): the WhatsApp number and social links. The app reads only
+ * these; it shows nothing about buying outside Google Play. The document reuses
+ * allowed field names: paymentNagadNumber -> WhatsApp number,
+ * robotsTxtExtra -> JSON {s: social}.
  */
-export type PaymentMethodKey = 'bkash' | 'nagad' | 'rocket' | 'bank';
-
 export interface SiteExtras {
-  methods: Record<PaymentMethodKey, boolean>;
-  rocketNumber: string;
-  bankDetails: string;
   whatsappNumber: string;
   social: { facebook: string; youtube: string; instagram: string; tiktok: string };
 }
 
 export const DEFAULT_SITE_EXTRAS: SiteExtras = {
-  methods: { bkash: true, nagad: true, rocket: true, bank: true },
-  rocketNumber: '',
-  bankDetails: '',
   whatsappNumber: '',
   social: { facebook: '', youtube: '', instagram: '', tiktok: '' },
 };
 
 const cleanStr = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
-const cleanBool = (v: unknown, fallback: boolean): boolean =>
-  v === 1 || v === true ? true : v === 0 || v === false ? false : fallback;
 
 /** Keeps only http(s) links. */
 export function cleanLink(v: unknown): string {
@@ -46,17 +35,8 @@ export function extrasFromDoc(data: Record<string, unknown> | undefined | null):
   } catch {
     packed = {};
   }
-  const m = (packed.m && typeof packed.m === 'object' ? packed.m : {}) as Record<string, unknown>;
   const s = (packed.s && typeof packed.s === 'object' ? packed.s : {}) as Record<string, unknown>;
   return {
-    methods: {
-      bkash: cleanBool(m.bk, d.methods.bkash),
-      nagad: cleanBool(m.ng, d.methods.nagad),
-      rocket: cleanBool(m.rk, d.methods.rocket),
-      bank: cleanBool(m.bn, d.methods.bank),
-    },
-    rocketNumber: cleanStr(data.paymentBkashNumber, 40),
-    bankDetails: cleanStr(data.paymentInstructions, 400),
     whatsappNumber: cleanStr(data.paymentNagadNumber, 40),
     social: {
       facebook: cleanLink(s.fb),

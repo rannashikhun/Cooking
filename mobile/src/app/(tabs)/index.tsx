@@ -16,6 +16,7 @@ import { openBannerLink } from '../../lib/links';
 import { searchRecipes } from '../../lib/interest';
 import { localStore } from '../../lib/localStore';
 import { toBengaliDigits } from '../../lib/format';
+import { AdBanner } from '../../components/AdBanner';
 
 const DISMISSED_KEY = 'dismissed-notices';
 
@@ -175,7 +176,13 @@ export default function Home() {
                 </Pressable>
               </View>
             ))}
-            {theme.homeSections.map(renderSection)}
+            {theme.homeSections.map((sec, i) => (
+              <React.Fragment key={sec.key}>
+                {renderSection(sec)}
+                {i === 2 ? <AdBanner /> : null}
+              </React.Fragment>
+            ))}
+            <AdBanner />
           </>
         )}
       </ScrollView>

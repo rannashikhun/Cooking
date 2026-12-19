@@ -5,6 +5,7 @@ import { Card, Empty, Loader, Pic, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { sortByNewestCreatedAt } from '../../lib/service';
+import { AdBanner } from '../../components/AdBanner';
 
 export default function Blog() {
   const { blogPosts, loaded } = useData();
@@ -15,6 +16,7 @@ export default function Blog() {
       style={{ flex: 1, backgroundColor: colors.background }}
       data={sortByNewestCreatedAt(blogPosts)}
       keyExtractor={(p) => p.id}
+      ListFooterComponent={<AdBanner style={{ marginHorizontal: 0 }} />}
       contentContainerStyle={{ padding: 16, gap: 14 }}
       renderItem={({ item }) => (
         <Card onPress={() => router.push(`/blog/${item.id}`)} style={{ padding: 0, overflow: 'hidden' }}>

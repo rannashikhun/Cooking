@@ -67,7 +67,6 @@ export function SideMenu() {
     ? [
         { icon: 'chatbubbles-outline', label: 'এডমিনের সাথে কথা', subtitle: 'প্রশ্ন বা সাহায্য', go: () => router.push('/messages'), badge: unreadMessages, path: '/messages' },
         { icon: 'time-outline', label: 'সম্প্রতি দেখা', subtitle: 'যে রেসিপিগুলো দেখেছেন', go: () => router.push('/history'), path: '/history' },
-        ...(theme.purchasesEnabled ? [{ icon: 'receipt-outline' as const, label: 'আমার অর্ডার', subtitle: 'পেমেন্টের অবস্থা', go: () => router.push('/orders'), path: '/orders' }] : []),
       ]
     : [];
   const onPath = (p: string) => pathname === p || pathname.startsWith(p + '/');

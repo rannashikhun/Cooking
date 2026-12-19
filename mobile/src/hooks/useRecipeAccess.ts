@@ -44,7 +44,7 @@ export interface AccessCounts {
  * - free recipes: at most 10 different ones per person (guests counted on this phone).
  */
 export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void, purchasesEnabled = false) {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, adUnlocks } = useAuth();
   const { plans, recipes } = useData();
   const [content, setContent] = useState<RecipeContent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,6 +106,15 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         const totalQuota = getUserPremiumQuota(user, plans, recipes);
 
         if (currentPremiumIds.includes(recipe.id)) {
+          const res = await fetchRecipeContent(recipe.id, true, true);
+          if (res.locked) return lock('premium');
+          show(res.content);
+          history();
+          live('premium');
+          return;
+        }
+        // Opened earlier by watching an ad (the server checked the reward).
+        if (user && adUnlocks.recipeIds.includes(recipe.id)) {
           const res = await fetchRecipeContent(recipe.id, true, true);
           if (res.locked) return lock('premium');
           show(res.content);
@@ -187,7 +196,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       unsubContent?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length]);
+  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id)]);
 
   const freeIds = getUserFreeUnlockedIds(user, recipes);
   const premiumIds = getUserPremiumUnlockedIds(user, recipes);
@@ -203,5 +212,5 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
     premiumLeft: paid ? Math.max(0, premiumQuota - premiumIds.length) : 0,
     alreadyOpen: false,
   };
-  return { content, loading, lockReason, freeUsed, guestTick, counts, freeIds, premiumIds };
+  return { content, loading, lockReason, freeUsed, guestTick, counts, freeIds, premiumIds, adUnlockedIds: adUnlocks.recipeIds };
 }

@@ -8,6 +8,7 @@ import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
+import { offlineLimit } from '../lib/membership';
 import { getOfflineRecipe, hasOfflineRecipe, listOfflineRecipes, pruneOfflineRecipes, saveOfflineRecipe, type OfflineRecipe } from '../lib/offlineRecipes';
 import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds } from '../lib/service';
 import { CookingMotion } from './AnimatedSplash';
@@ -325,7 +326,7 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
  */
 export function OfflineFavoritesSync() {
   const offline = useOffline();
-  const { user } = useAuth();
+  const { user, adUnlocks } = useAuth();
   const { recipes } = useData();
   const favKey = (user?.favoriteRecipeIds || []).join(',');
   useEffect(() => {
@@ -334,7 +335,7 @@ export function OfflineFavoritesSync() {
     pruneOfflineRecipes(favs);
     const isAdmin = user.role === 'admin';
     const free = new Set(getUserFreeUnlockedIds(user, recipes));
-    const premium = new Set(getUserPremiumUnlockedIds(user, recipes));
+    const premium = new Set([...getUserPremiumUnlockedIds(user, recipes), ...adUnlocks.recipeIds]);
     let stop = false;
     (async () => {
       for (const id of favs) {
@@ -346,7 +347,7 @@ export function OfflineFavoritesSync() {
         if (!allowed) continue;
         try {
           const res = await fetchRecipeContent(id, r.isPremium, true);
-          if (res.content) saveOfflineRecipe(r, res.content);
+          if (res.content && !saveOfflineRecipe(r, res.content, offlineLimit(user))) return;
         } catch {
           // try again next time
         }

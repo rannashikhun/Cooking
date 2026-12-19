@@ -3,9 +3,9 @@
 ## ১. শুধু আপনি যা করবেন
 
 1. **Google Play Console একাউন্ট:** https://play.google.com/console এ নিজের Google একাউন্ট দিয়ে ডেভেলপার একাউন্ট খুলুন। একবারের ফি ২৫ ডলার, আর জাতীয় পরিচয়পত্র দিয়ে পরিচয় যাচাই লাগে। ব্যক্তিগত (Personal) একাউন্ট হলে প্রথম অ্যাপ প্রকাশের আগে ১২ জন টেস্টার দিয়ে ১৪ দিন "Closed testing" চালানো বাধ্যতামূলক।
-2. **কেনার ব্যবস্থার সিদ্ধান্ত:** শুধু সাইট থেকে কেনা (অ্যাপে কেনার কোনো লিংক নেই), নাকি Google Play Billing। প্লে স্টোরে জমা দেওয়ার আগে সফটওয়্যারের "অ্যাপ কাস্টমাইজ" থেকে "অ্যাপে সাবস্ক্রিপশন ও প্ল্যান কেনা চালু" সুইচটা বন্ধ করতে হবে।
+2. **বিজ্ঞাপন আর মেম্বারশিপ:** আপনার সিদ্ধান্ত (২০২৬-১২-১৯): অ্যাপে Google AdMob বিজ্ঞাপন আর Google Play Billing দিয়ে মেম্বারশিপ; হাতে পেমেন্ট (বিকাশ/নগদ/রকেট/ব্যাংক) অ্যাপ থেকে পুরো সরানো হয়েছে। চালু করার ধাপ: `store/BILLING_AND_ADS.md` (AdMob একাউন্ট, Play Console এ প্রোডাক্ট, Firebase Blaze আর সার্ভার ফাংশন)।
 3. **Google লগইন চালু করা:** Firebase Console → Project settings → Add app → Android, প্যাকেজ নাম `com.rannashikhun.app`, তারপর SHA-1 যোগ করা (নিচের ২ নম্বর অংশ দেখুন)। এটা না করলে Google দিয়ে লগইন অ্যাপে কাজ করবে না, ইমেইল/মোবাইল লগইন ঠিকই চলবে।
-4. **Play Console এর ফর্মগুলো জমা দেওয়া:** App content অংশে Privacy policy, Data safety, Content rating (প্রশ্নপত্র), Target audience, Ads ("No ads"), App access (রিভিউয়ারের জন্য একটা টেস্ট একাউন্টের ইমেইল ও পাসওয়ার্ড, যা আপনি নিজে বানিয়ে Play Console এ লিখবেন), Account deletion লিংক। কী উত্তর দেবেন তা নিচে লেখা আছে।
+4. **Play Console এর ফর্মগুলো জমা দেওয়া:** App content অংশে Privacy policy, Data safety, Content rating (প্রশ্নপত্র), Target audience, Ads ("Yes, contains ads"), App access (রিভিউয়ারের জন্য একটা টেস্ট একাউন্টের ইমেইল ও পাসওয়ার্ড, যা আপনি নিজে বানিয়ে Play Console এ লিখবেন), Account deletion লিংক। কী উত্তর দেবেন তা নিচে লেখা আছে।
 5. **রিলিজ জমা দেওয়া:** AAB আপলোড করে রিভিউতে পাঠানো।
 
 যা তৈরি হয়ে গেছে:
@@ -70,11 +70,11 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 **গ্রাফিক্স (তৈরি আছে):**
 - অ্যাপ আইকন ৫১২×৫১২: `store/play-icon-512.png`
 - ফিচার গ্রাফিক ১০২৪×৫০০: `store/feature-graphic-1024x500.png`
-- ফোনের স্ক্রিনশট ১০৮০×১৯২০, ৭টি (`store/screenshots/`): হোম, রেসিপির তালিকা, রেসিপি পাতা, ধাপগুলো, ধাপ বড় করে দেখা, সাইড মেনু, রান্নার টিপস। কেনার অংশ বন্ধ রেখে তোলা, তাই প্লে স্টোরের সংস্করণের মতোই দেখায়।
+- ফোনের স্ক্রিনশট ১০৮০×১৯২০, ৭টি (`store/screenshots/`): হোম, রেসিপির তালিকা, রেসিপি পাতা, ধাপগুলো, ধাপ বড় করে দেখা, সাইড মেনু, রান্নার টিপস। বিজ্ঞাপন আর মেম্বারশিপের আগে তোলা; চাইলে নতুন করে তোলা যাবে।
 
 ## ৫. Data safety ফর্মের উত্তর
 
-- Does your app collect or share user data? **Yes, collects. Does not share.**
+- Does your app collect or share user data? **Yes, collects and shares** (শুধু বিজ্ঞাপনের তথ্য Google AdMob এর সাথে)।
 - Is all data encrypted in transit? **Yes**
 - Can users request data deletion? **Yes** (অ্যাপের ভেতর থেকে ও লিংক দিয়ে)
 
@@ -85,12 +85,15 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 | Personal info → Phone number | Yes | Account management | হ্যাঁ |
 | Personal info → Address | Yes | App functionality | হ্যাঁ |
 | Personal info → Other info (বয়স) | Yes | App functionality | হ্যাঁ |
-| Financial info → Purchase history (প্ল্যানের অর্ডার, প্রেরক নম্বর, TxID) | Yes | App functionality | হ্যাঁ |
+| Financial info → Purchase history (Google Play মেম্বারশিপ: কোন প্ল্যান, মেয়াদ, কেনার টোকেন) | Yes | App functionality | হ্যাঁ |
+| Device or other IDs (Advertising ID) | Yes, **Shared** with Google AdMob | Advertising or marketing, Fraud prevention | না (ফোনের সেটিংস থেকে বন্ধ করা যায়) |
+| App info and performance → Crash logs / Diagnostics (AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing, Analytics | না |
+| Location → Approximate location (IP থেকে, AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing | না |
 | Photos | Yes (প্রোফাইল ছবি, কমেন্টের ছবি) | App functionality | হ্যাঁ |
 | Messages → Other in-app messages (কমেন্ট, এডমিনকে মেসেজ) | Yes | App functionality | হ্যাঁ |
 | App activity → Other user-generated content / App interactions (দেখা রেসিপি, প্রিয়) | Yes | App functionality | না |
 
-Location, contacts, device ID, ads ID: **Not collected** (অ্যাপে)।
+Contacts, precise location: **Not collected**। "Does your app share data?" এর উত্তর এখন **Yes** (বিজ্ঞাপনের জন্য Google AdMob)। পেমেন্টের কার্ড/ব্যাংক তথ্য Google Play নিজে রাখে, অ্যাপ পায় না।
 
 **Account deletion URL:** https://rannashikhun.github.io/Cooking/privacy.html#delete-account
 
@@ -98,6 +101,6 @@ Location, contacts, device ID, ads ID: **Not collected** (অ্যাপে)।
 
 - Content rating প্রশ্নপত্র: ক্যাটাগরি "Reference, News, or Educational" বা "All other app types"; সহিংসতা/যৌনতা/জুয়া নেই। ব্যবহারকারী কমেন্ট ও মেসেজ করতে পারে, তাই "Users can interact" = **Yes**। ফল সাধারণত সবার জন্য (Everyone / 3+) আসে।
 - Target audience: **১৮+ বা ১৩+** বেছে নিন (শিশুদের জন্য বানানো নয়)।
-- Ads: **No**
-- In-app purchases: নেই। প্রথম সংস্করণে অ্যাপে প্ল্যান কেনার অংশ বন্ধ (আপনার সিদ্ধান্ত, ২০২৬-১২-১৮)। আগে যারা কিনেছেন তারা অ্যাপেও প্রিমিয়াম পাবেন। সফটওয়্যারের "অ্যাপ কাস্টমাইজ" থেকে `purchasesEnabled` চালু করলে অ্যাপে প্ল্যান ও বিকাশ/নগদ পেমেন্ট আবার দেখাবে; তবে প্লে স্টোরের নিয়মে অ্যাপের ভেতরে ডিজিটাল কনটেন্ট বিক্রিতে সাধারণত Google Play Billing লাগে, তাই চালু করার আগে এই ঝুঁকি মাথায় রাখবেন।
+- Ads: **Yes** (Google AdMob; মেম্বারদের জন্য বিজ্ঞাপন নেই)। Advertising ID declaration: **Yes**।
+- In-app purchases: **Yes**, Google Play Billing দিয়ে স্ট্যান্ডার্ড আর প্রো মেম্বারশিপ (মাসিক/বাৎসরিক, প্রো তে নতুনদের ৭ দিন ফ্রি)। সাইট থেকে আগে কেনা প্ল্যানও অ্যাপে কাজ করে, কিন্তু অ্যাপে সাইটে কেনার কোনো লিংক বা কথা নেই। সফটওয়্যারের `purchasesEnabled` এখন শুধু Google Play মেম্বারশিপের পাতা দেখানো/লুকানো ঠিক করে।
 - App access: রিভিউয়ারের জন্য একটা সাধারণ টেস্ট একাউন্ট (ইমেইল ও পাসওয়ার্ড) দিন।

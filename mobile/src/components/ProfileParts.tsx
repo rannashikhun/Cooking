@@ -73,7 +73,7 @@ export function AdminChatCard({ unread, onPress }: { unread: number; onPress: ()
             এডমিনের সাথে কথা বলুন
           </T>
           <T size={12.5} color="#5B6B5E" style={{ lineHeight: 19 }}>
-            {unread ? `${toBengaliDigits(unread)}টি নতুন বার্তা আছে` : 'রেসিপি, পেমেন্ট বা যেকোনো প্রশ্নে সরাসরি বার্তা পাঠান'}
+            {unread ? `${toBengaliDigits(unread)}টি নতুন বার্তা আছে` : 'রেসিপি, মেম্বারশিপ বা যেকোনো প্রশ্নে সরাসরি বার্তা পাঠান'}
           </T>
         </View>
         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>

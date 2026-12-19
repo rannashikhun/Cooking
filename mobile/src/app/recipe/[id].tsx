@@ -15,6 +15,9 @@ import { useToast } from '../../context/ToastContext';
 import { useUi } from '../../context/UiContext';
 import { GUEST_FREE_LIMIT, useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks/useRecipeAccess';
 import { removeOfflineRecipe, saveOfflineRecipe } from '../../lib/offlineRecipes';
+import { useShowAds } from '../../hooks/useShowAds';
+import { noteRecipeOpenForAds, showRewardedForRecipe } from '../../lib/ads';
+import { AD_UNLOCKS_PER_DAY, adUnlocksLeftToday, offlineLimit } from '../../lib/membership';
 import { SITE_URL } from '../../lib/config';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
@@ -49,6 +52,7 @@ export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { recipes, plans, loaded, categories } = useData();
   const { user, updateUser } = useAuth();
+  const showAds = useShowAds();
   const { colors, theme, recipeScale } = useAppTheme();
   const { bumpInterest, setFilter } = useUi();
   const toast = useToast();
@@ -77,12 +81,23 @@ export default function RecipeDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id]);
 
-  // Favourites are kept on the phone for reading without internet.
+  // A full-screen ad after every few recipe openings, for people who see ads.
+  // Never inside the step viewer: it only runs when a recipe page opens.
+  useEffect(() => {
+    if (recipe && showAds) noteRecipeOpenForAds();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe?.id]);
+
+  // Favourites are kept on the phone for reading without internet (members may keep more).
   const favNow = Boolean(recipe && user?.favoriteRecipeIds?.includes(recipe.id));
   useEffect(() => {
     if (!recipe) return;
-    if (favNow && content) saveOfflineRecipe(recipe, content);
-    else if (!favNow) removeOfflineRecipe(recipe.id);
+    if (favNow && content) {
+      const limit = offlineLimit(user);
+      if (!saveOfflineRecipe(recipe, content, limit)) {
+        toast(`অফলাইনে সর্বোচ্চ ${toBengaliDigits(limit)}টি রেসিপি রাখা যায়। এটা অনলাইনে প্রিয় তালিকায় থাকবে।`);
+      }
+    } else if (!favNow) removeOfflineRecipe(recipe.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [favNow, content, recipe?.id]);
 
@@ -554,9 +569,35 @@ function LockCard({
   openPlans: () => void;
   recipeId: string;
 }) {
-  const { user } = useAuth();
+  const { user, adUnlocks } = useAuth();
   const { colors, theme } = useAppTheme();
+  const toast = useToast();
   const buy = theme.purchasesEnabled;
+  const [adBusy, setAdBusy] = useState<'' | 'ad' | 'wait'>('');
+  // Free members may open a premium recipe by watching an ad, a few times a day.
+  const adOffer = theme.adsEnabled && (reason === 'premium' || reason === 'plan_expired');
+  const adLeft = adUnlocksLeftToday(adUnlocks);
+  const adOpened = adUnlocks.recipeIds.includes(recipeId);
+  useEffect(() => {
+    if (adBusy !== 'wait') return;
+    if (adOpened) return setAdBusy('');
+    const t = setTimeout(() => {
+      setAdBusy('');
+      toast('বিজ্ঞাপনটি এখনো যাচাই হয়নি। একটু পরে পাতাটি আবার খুলে দেখুন।');
+    }, 20_000);
+    return () => clearTimeout(t);
+  }, [adBusy, adOpened, toast]);
+  const watchAd = async () => {
+    if (!user) return router.push({ pathname: '/login', params: { next: `/recipe/${recipeId}` } });
+    if (adLeft <= 0 || adBusy) return;
+    setAdBusy('ad');
+    const r = await showRewardedForRecipe(user.uid, recipeId);
+    if (r === 'earned') return setAdBusy('wait');
+    setAdBusy('');
+    if (r === 'preview') toast('প্রিভিউতে রেসিপি খোলে না। অ্যাপে বিজ্ঞাপন শেষ হলে রেসিপিটি খুলে যাবে।');
+    else if (r === 'closed') toast('বিজ্ঞাপনটি শেষ পর্যন্ত দেখলে রেসিপিটি খুলবে।');
+    else toast('এখন কোনো বিজ্ঞাপন পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।');
+  };
   const text: Record<NonNullable<LockReason>, { title: string; body: string }> = {
     premium: {
       title: 'এটি একটি প্রিমিয়াম রেসিপি',
@@ -565,8 +606,8 @@ function LockCard({
           ? 'এই রেসিপিটি প্রিমিয়াম সদস্যদের জন্য। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
           : 'প্রিমিয়াম সদস্য হলে লগইন করে রেসিপিটি দেখুন।'
         : user
-        ? 'স্ট্যান্ডার্ড বা প্রো প্ল্যান নিলে প্রিমিয়াম রেসিপি আনলক হবে। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
-        : 'প্রিমিয়াম রেসিপি দেখতে লগইন করে একটি প্ল্যান নিন।',
+        ? 'স্ট্যান্ডার্ড বা প্রো মেম্বারশিপে প্রিমিয়াম রেসিপি খোলে, সাথে অ্যাপে কোনো বিজ্ঞাপন থাকে না। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
+        : 'প্রিমিয়াম রেসিপি দেখতে লগইন করুন।',
     },
     plan_expired: {
       title: 'আপনার প্ল্যানের মেয়াদ শেষ',
@@ -604,6 +645,27 @@ function LockCard({
           <Pressable onPress={() => router.push({ pathname: '/login', params: { next: `/recipe/${recipeId}` } })} style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <Ionicons name="log-in-outline" size={18} color="#FFF" />
             <T bold color="#FFF">লগইন / একাউন্ট খুলুন</T>
+          </Pressable>
+        ) : null}
+        {adOffer ? (
+          <Pressable
+            onPress={watchAd}
+            disabled={Boolean(adBusy) || (Boolean(user) && adLeft <= 0)}
+            style={{ backgroundColor: '#FFF', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, alignItems: 'center', gap: 2, opacity: user && adLeft <= 0 ? 0.6 : 1 }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <MaterialCommunityIcons name="play-circle-outline" size={19} color={colors.primary} />
+              <T bold color={colors.primary}>
+                {adBusy === 'ad' ? 'বিজ্ঞাপন আসছে...' : adBusy === 'wait' ? 'রেসিপি খুলছে...' : 'বিজ্ঞাপন দেখে রেসিপিটি খুলুন'}
+              </T>
+            </View>
+            <T size={11.5} color="#6B6256">
+              {!user
+                ? 'লগইন করলে দিনে ৩টি প্রিমিয়াম রেসিপি এভাবে খোলা যায়'
+                : adLeft > 0
+                  ? `আজ আরও ${toBengaliDigits(adLeft)}টি খোলা যাবে (দিনে ${toBengaliDigits(AD_UNLOCKS_PER_DAY)}টি)`
+                  : 'আজকের ৩টি খোলা হয়ে গেছে, কাল আবার পারবেন'}
+            </T>
           </Pressable>
         ) : null}
         {showPlans && reason !== 'guest_limit' ? (

@@ -12,9 +12,6 @@ import { T } from './ui';
 
 export const NOTIFICATION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   comment_reply: 'chatbubble-ellipses-outline',
-  payment_approved: 'checkmark-circle-outline',
-  payment_rejected: 'close-circle-outline',
-  payment_pending: 'time-outline',
   free_limit_reached: 'lock-closed-outline',
   pro_limit_reached: 'lock-closed-outline',
   plan_expiry_reminder: 'alarm-outline',
@@ -25,7 +22,6 @@ export function openNotification(uid: string, n: UserNotification, purchasesEnab
   if (!n.isRead) markNotificationRead(uid, n.id).catch(() => {});
   if (n.recipeId) router.push(`/recipe/${n.recipeId}`);
   else if (!purchasesEnabled) return;
-  else if (n.orderId || n.type.startsWith('payment')) router.push('/orders');
   else if (n.type === 'free_limit_reached' || n.type === 'pro_limit_reached' || n.type === 'plan_expiry_reminder')
     router.push('/plans');
 }

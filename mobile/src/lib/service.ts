@@ -1,7 +1,8 @@
 /**
  * Data functions for the app. Ported from the site's src/services/firestoreService.ts
  * so the app follows exactly the same rules (free 10-recipe limit, premium quota,
- * manual payment orders, comments, notifications). Keep the two in step.
+ * comments, notifications). Keep the two in step. Buying in the app goes
+ * through Google Play (see lib/billing), never the site's manual payment.
  */
 import {
   deleteDoc,
@@ -901,6 +902,17 @@ export async function notifyProLimitReached(uid: string, totalQuota: number, buy
   });
 }
 
+/** True when the server saw a Google Play membership for this person that renews by itself. */
+export async function playMembershipRenews(uid: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'appMemberships', uid));
+    const d = snap.exists() ? snap.data() : null;
+    return Boolean(d && d.autoRenewing === true && (d.state === 'active' || d.state === 'grace'));
+  } catch {
+    return false;
+  }
+}
+
 export async function checkAndNotifyPlanExpiry(
   user: UserProfile | null,
   buy = false
@@ -921,6 +933,10 @@ export async function checkAndNotifyPlanExpiry(
   if (remainingMs > ONE_DAY_MS) {
     return { notified: false, isExpired: false, isExpiringSoon: false };
   }
+  // A Google Play membership that renews by itself needs no reminder.
+  if (await playMembershipRenews(user.uid)) {
+    return { notified: false, isExpired: false, isExpiringSoon: false };
+  }
 
   const isExpired = remainingMs <= 0;
   const dayBucket = Math.floor(expMs / ONE_DAY_MS);
@@ -936,11 +952,11 @@ export async function checkAndNotifyPlanExpiry(
 
   const message = isExpired
     ? buy
-      ? `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে অনুগ্রহ করে প্ল্যান রিনিউ করুন। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
-      : `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ শেষ হয়ে গেছে। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
+      ? `আপনার ${planLabel} প্ল্যানের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে অনুগ্রহ করে প্ল্যান রিনিউ করুন। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
+      : `আপনার ${planLabel} প্ল্যানের মেয়াদ শেষ হয়ে গেছে। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
     : buy
-    ? `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`
-    : `আপনার ${planLabel} প্ল্যানের ১ মাসের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। আগে দেখা প্রিমিয়াম রেসিপিগুলো খোলাই থাকবে।`;
+    ? `আপনার ${planLabel} প্ল্যানের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`
+    : `আপনার ${planLabel} প্ল্যানের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। আগে দেখা প্রিমিয়াম রেসিপিগুলো খোলাই থাকবে।`;
 
   const notified = await ensureUserSystemNotification(user.uid, notifId, {
     type: 'plan_expiry_reminder',
@@ -1191,97 +1207,6 @@ export async function markAllNotificationsRead(uid: string, unreadIds: string[])
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/notifications`);
-  }
-}
-
-export async function submitSubscriptionOrder(params: {
-  user: UserProfile;
-  plan: SubscriptionPlan;
-  paymentMethod: 'বিকাশ' | 'নগদ' | 'রকেট' | 'ব্যাংক' | 'ফ্রি';
-  senderNumber: string;
-  transactionId: string;
-}): Promise<{ status: 'active' | 'pending'; orderId: string }> {
-  const { user, plan, paymentMethod, senderNumber, transactionId } = params;
-  const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const isFree = plan.tier === 'basic' && plan.priceAmount === 0;
-
-  try {
-    const orderRecipeLimit =
-      plan.recipeLimit && plan.recipeLimit > 0
-        ? Math.round(plan.recipeLimit)
-        : plan.tier === 'pro'
-          ? 25
-          : 10;
-
-    if (isFree) {
-      const expiresAt = Timestamp.fromDate(
-        new Date(Date.now() + plan.durationDays * 24 * 60 * 60 * 1000)
-      );
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'subscriptionOrders', orderId), {
-        userId: user.uid,
-        userEmail: user.email,
-        userName: user.displayName,
-        planId: plan.id,
-        planName: plan.name,
-        planTier: plan.tier,
-        durationDays: plan.durationDays,
-        recipeLimit: orderRecipeLimit,
-        amount: 0,
-        paymentMethod: 'ফ্রি',
-        senderNumber: '-',
-        transactionId: `FREE_${Date.now()}`,
-        status: 'active',
-        createdAt: serverTimestamp(),
-      });
-      batch.update(doc(db, 'users', user.uid), {
-        subscriptionPlan: 'basic',
-        subscriptionStatus: 'active',
-        subscriptionExpiresAt: expiresAt,
-        lastOrderId: orderId,
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-      return { status: 'active', orderId };
-    }
-
-    const notifId = `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const cleanSender = senderNumber.trim();
-    const cleanTxId = transactionId.trim();
-    const proofParts: string[] = [];
-    if (cleanSender) proofParts.push(`প্রেরক: ${cleanSender}`);
-    if (cleanTxId) proofParts.push(`TxID: ${cleanTxId}`);
-    const proofSummary = proofParts.join(' · ') || 'ভেরিফিকেশন তথ্য';
-
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'subscriptionOrders', orderId), {
-      userId: user.uid,
-      userEmail: user.email,
-      userName: user.displayName,
-      planId: plan.id,
-      planName: plan.name,
-      planTier: plan.tier,
-      durationDays: plan.durationDays,
-      recipeLimit: orderRecipeLimit,
-      amount: plan.priceAmount,
-      paymentMethod,
-      senderNumber: cleanSender,
-      transactionId: cleanTxId,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'users', user.uid, 'notifications', notifId), {
-      type: 'payment_pending',
-      title: 'পেমেন্ট যাচাইয়ের জন্য জমা হয়েছে',
-      message: `${plan.name} প্ল্যান (${plan.priceAmount} টাকা) — ${proofSummary} এডমিন যাচাইয়ের জন্য অপেক্ষমাণ আছে।`,
-      orderId,
-      isRead: false,
-      createdAt: serverTimestamp(),
-    });
-    await batch.commit();
-    return { status: 'pending', orderId };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `subscriptionOrders/${orderId}`);
   }
 }
 

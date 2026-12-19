@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { toBengaliDigits } from '../../lib/format';
+import { AdBanner } from '../../components/AdBanner';
 
 export default function Favorites() {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export default function Favorites() {
           data={favs}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingBottom: 24 }}
+          ListFooterComponent={favs.length ? <AdBanner /> : undefined}
           ListHeaderComponent={
             favs.length ? (
               <View>

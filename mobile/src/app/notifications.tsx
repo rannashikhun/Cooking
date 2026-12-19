@@ -22,7 +22,7 @@ export default function Notifications() {
         <Empty
           icon="notifications-outline"
           title="নোটিফিকেশন দেখতে লগইন করুন"
-          text="পেমেন্ট, কমেন্টের উত্তর আর প্ল্যানের খবর এখানে আসবে।"
+          text="কমেন্টের উত্তর আর মেম্বারশিপের খবর এখানে আসবে।"
           action={<Button title="লগইন করুন" onPress={() => router.push({ pathname: '/login', params: { next: '/notifications' } })} style={{ marginTop: 8 }} />}
         />
       </View>

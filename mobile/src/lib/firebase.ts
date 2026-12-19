@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { FIRESTORE_DATABASE_ID, firebaseConfig } from './config';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+export const firebaseApp = app;
 
 /**
  * Keeps the sign-in on the phone between app starts.

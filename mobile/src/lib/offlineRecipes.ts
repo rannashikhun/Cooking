@@ -31,7 +31,17 @@ export function hasOfflineRecipe(id: string): boolean {
   return localStore.getItem(KEY(id)) !== null;
 }
 
-export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent): void {
+/** How many recipes are kept on the phone now. */
+export function offlineCount(): number {
+  return readIndex().length;
+}
+
+/**
+ * Keeps a recipe on the phone. `limit` is how many this person may keep
+ * (more for members, see OFFLINE_LIMITS). Returns false when it was not kept.
+ */
+export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent, limit = Infinity): boolean {
+  if (!hasOfflineRecipe(recipe.id) && readIndex().length >= limit) return false;
   // Keep plain fields only (timestamps don't survive JSON).
   const { createdAt, updatedAt, ...r } = recipe;
   const c: RecipeContent = {
@@ -45,7 +55,7 @@ export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent): void 
   if (json.length > MAX_CHARS) {
     data.content.stepImages = [];
     json = JSON.stringify(data);
-    if (json.length > MAX_CHARS) return;
+    if (json.length > MAX_CHARS) return false;
   }
   localStore.setItem(KEY(recipe.id), json);
   const idx = readIndex();
@@ -54,6 +64,7 @@ export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent): void 
     .map((u) => resolveImageUrl(u))
     .filter((u): u is string => Boolean(u && /^https?:/i.test(u)));
   if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
+  return true;
 }
 
 export function removeOfflineRecipe(id: string): void {

@@ -5,6 +5,7 @@ import { RecipeCard } from '../../components/RecipeCard';
 import { Empty } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 
 export default function CategoryScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -22,6 +23,7 @@ export default function CategoryScreen() {
         contentContainerStyle={{ paddingVertical: 16 }}
         renderItem={({ item }) => <RecipeCard recipe={item} layout="feature" />}
         ListEmptyComponent={<Empty title="এই ক্যাটাগরিতে এখনও রেসিপি নেই" />}
+        ListFooterComponent={list.length ? <AdBanner /> : undefined}
       />
     </>
   );

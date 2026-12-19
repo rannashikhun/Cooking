@@ -203,7 +203,6 @@ export default function Profile() {
         <MenuGroup title="আমার রান্নাঘর">
           <MenuRow icon="heart-outline" label="প্রিয় রেসিপি" onPress={() => router.navigate('/favorites')} tint="#E0245E" />
           <MenuRow icon="time-outline" label="সম্প্রতি দেখা রেসিপি" onPress={() => router.push('/history')} tint="#7C3AED" />
-          {theme.purchasesEnabled ? <MenuRow icon="receipt-outline" label="আমার অর্ডার" onPress={() => router.push('/orders')} tint="#0EA5E9" /> : null}
           <MenuRow icon="person-outline" label="প্রোফাইল এডিট" onPress={() => router.push('/edit-profile')} last />
         </MenuGroup>
 

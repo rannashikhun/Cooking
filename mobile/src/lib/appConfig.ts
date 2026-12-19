@@ -77,8 +77,10 @@ export interface AppConfig {
   notices: AppNotice[];
   maintenance: { enabled: boolean; message: string };
   appUpdate: { minVersionCode: number; latestVersionCode: number; message: string; storeUrl: string };
-  /** Show plan buying (plans, checkout) in the app. Off by default for the Play Store. */
+  /** Show the Google Play membership screens (plans, subscribe buttons) in the app. */
   purchasesEnabled: boolean;
+  /** Show Google ads (banners, full-screen, watch-an-ad unlock) to guests and free members. */
+  adsEnabled: boolean;
   /** Recipe page font key (same keys as the website's fonts); '' = follow the website's mobile recipe font. */
   recipeFont: string;
   /** Recipe page text size '100'..'120' (percent); '' = follow the website. */
@@ -145,6 +147,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   maintenance: { enabled: false, message: 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।' },
   appUpdate: { minVersionCode: 0, latestVersionCode: 0, message: 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', storeUrl: '' },
   purchasesEnabled: false,
+  adsEnabled: true,
   recipeFont: '',
   recipeFontSize: '',
   showMembershipTab: true,
@@ -244,6 +247,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       storeUrl: str(r.appUpdate?.storeUrl, 300),
     },
     purchasesEnabled: bool(r.purchasesEnabled, false),
+    adsEnabled: bool(r.adsEnabled, true),
     recipeFont: (RECIPE_FONT_KEYS as readonly string[]).includes(r.recipeFont) ? r.recipeFont : '',
     recipeFontSize: (RECIPE_FONT_SIZE_KEYS as readonly string[]).includes(r.recipeFontSize) ? r.recipeFontSize : '',
     showMembershipTab: bool(r.showMembershipTab, true),
