@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppHeader } from '../../components/AppHeader';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { Pagination } from '../../components/Pagination';
 import { RecipeCard } from '../../components/RecipeCard';
@@ -85,8 +84,8 @@ export default function RecipesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader />
-      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 10 }}>
+      {/* No top bar on this page (their ask): the search box sits right under the status bar. */}
+      <View style={{ paddingHorizontal: 16, paddingTop: insets.top + 12, paddingBottom: 6, gap: 10 }}>
         <SearchBox value={q} onChangeText={setQ} />
         <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
           {chips.map((c) => {
