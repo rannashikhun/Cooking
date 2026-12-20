@@ -7,6 +7,7 @@ import { CategoryStrip } from '../../components/CategoryStrip';
 import { MoreCard, RecipeCard } from '../../components/RecipeCard';
 import { RenewNotice } from '../../components/RenewNotice';
 import { SearchBox } from '../../components/SearchBox';
+import { DataError } from '../../components/DataError';
 import { Card, Empty, Loader, Pic, SectionTitle, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -22,7 +23,7 @@ const DISMISSED_KEY = 'dismissed-notices';
 
 export default function Home() {
   const { theme, colors, radius } = useAppTheme();
-  const { recipes, categories, tips, blogPosts, loaded, error, errorKind, reload } = useData();
+  const { recipes, categories, tips, blogPosts, loaded, error, reload } = useData();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
@@ -157,24 +158,7 @@ export default function Home() {
         ) : !loaded ? (
           <Loader label="রেসিপি আসছে..." />
         ) : error && recipes.length === 0 ? (
-          <Empty
-            icon={errorKind === 'busy' ? 'time-outline' : 'cloud-offline-outline'}
-            title={errorKind === 'busy' ? 'রেসিপি আনতে একটু দেরি হচ্ছে' : 'রেসিপি আনা যাচ্ছে না'}
-            text={
-              errorKind === 'busy'
-                ? 'সার্ভার এই মুহূর্তে ব্যস্ত। কিছুক্ষণ পর নিজে থেকেই আবার চেষ্টা হবে।'
-                : 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'
-            }
-            action={
-              <Pressable
-                onPress={reload}
-                style={{ marginTop: 6, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-              >
-                <Ionicons name="refresh" size={17} color="#FFF" />
-                <T bold color="#FFF">আবার চেষ্টা করুন</T>
-              </Pressable>
-            }
-          />
+          <DataError />
         ) : (
           <>
             <RenewNotice style={{ marginHorizontal: 16, marginTop: 14 }} />

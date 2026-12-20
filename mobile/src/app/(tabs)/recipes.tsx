@@ -7,6 +7,7 @@ import { CategoryIcon } from '../../components/CategoryIcon';
 import { Pagination } from '../../components/Pagination';
 import { RecipeCard } from '../../components/RecipeCard';
 import { SearchBox } from '../../components/SearchBox';
+import { DataError } from '../../components/DataError';
 import { Empty, Loader, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
@@ -26,7 +27,7 @@ const PAGE_SIZE = 10;
  */
 export default function RecipesScreen() {
   const params = useLocalSearchParams<{ q?: string; page?: string }>();
-  const { recipes, categories, loaded } = useData();
+  const { recipes, categories, loaded, error } = useData();
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const { filter, setFilter, bumpInterest, setTabBarHidden } = useUi();
@@ -146,7 +147,7 @@ export default function RecipesScreen() {
               <AdBanner />
             </>
           }
-          ListEmptyComponent={<Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />}
+          ListEmptyComponent={error && recipes.length === 0 ? <DataError /> : <Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />}
         />
       )}
     </View>
