@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3' b:responsive='true' b:templateUrl='ranna-shikhun' b:templateVersion='1.0.0' lang='bn' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<!-- রান্না শিখুন Blogger theme. Source: blogger/src in the rannashikhun/Cooking repo. Build: node blogger/tools/build-theme.mjs -->
+<head>
+<meta content='width=device-width, initial-scale=1' name='viewport'/>
+<title><b:if cond='data:view.isHomepage'><data:blog.title.escaped/> | ঘরে বসে সহজে রান্না শিখুন<b:else/><data:view.title.escaped/> | <data:blog.title.escaped/></b:if></title>
+<b:include data='blog' name='all-head-content'/>
+<meta content='#1B4D24' name='theme-color'/>
+<link href='https://fonts.googleapis.com' rel='preconnect'/>
+<link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+<link href='https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;family=Noto+Serif+Bengali:wght@600;700&amp;display=swap' rel='stylesheet'/>
+<b:skin version='1.0.0'><![CDATA[
+{{CSS}}
+]]></b:skin>
+<b:template-skin><![CDATA[
+body#layout .rs-ad-park, body#layout .rs-drawer { display: block !important; position: static !important; transform: none !important; }
+]]></b:template-skin>
+<script>//<![CDATA[
+window.RS_CONFIG = { playUrl: '{{PLAY}}', homeUrl: '/' };
+//]]></script>
+</head>
+<body expr:class='data:view.isPost ? "rs is-post" : (data:view.isPage ? "rs is-page" : (data:view.isHomepage ? "rs is-home" : "rs is-list"))'>
+
+<!-- ===== Header ===== -->
+<header class='rs-header'>
+  <div class='rs-wrap rs-header-in'>
+    <button aria-label='মেনু' class='rs-icon-btn' data-rs='drawer' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M4 7h16M4 12h16M4 17h16'/></svg></button>
+    <a class='rs-brand' expr:href='data:blog.homepageUrl'><img alt='' height='43' src='{{LOGO}}' width='66'/><span><data:blog.title/></span></a>
+    <nav class='rs-nav'>
+      <a data-nav='home' expr:href='data:blog.homepageUrl'>হোম</a>
+      <a data-nav='recipes' expr:href='data:blog.homepageUrl + "search"'>রেসিপি</a>
+      <a data-nav='premium' expr:href='data:blog.homepageUrl + "search/label/প্রিমিয়াম"'>প্রিমিয়াম</a>
+      <a data-nav='tips' expr:href='data:blog.homepageUrl + "search/label/টিপস"'>টিপস</a>
+      <a data-nav='blog' expr:href='data:blog.homepageUrl + "search/label/ব্লগ"'>ব্লগ</a>
+      <a data-nav='contact' expr:href='data:blog.homepageUrl + "p/contact.html"'>যোগাযোগ</a>
+    </nav>
+    <form class='rs-search' expr:action='data:blog.searchUrl' method='get' role='search'>
+      <svg class='rs-svg' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/></svg>
+      <input aria-label='রেসিপি খুঁজুন' name='q' placeholder='রেসিপি খুঁজুন...' type='search'/>
+    </form>
+    <a class='rs-app-cta' data-rs-play='1' href='#' rel='noopener'><svg class='rs-svg' viewBox='0 0 24 24'><rect height='19' rx='2.5' width='10' x='7' y='2.5'/><path d='M11 18.5h2'/></svg>অ্যাপ ডাউনলোড</a>
+    <button aria-label='খুঁজুন' class='rs-icon-btn' data-rs='search' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/></svg></button>
+  </div>
+</header>
+
+<!-- ===== Mobile search ===== -->
+<div class='rs-msearch'>
+  <form expr:action='data:blog.searchUrl' method='get' role='search'>
+    <input aria-label='রেসিপি খুঁজুন' name='q' placeholder='কোন রেসিপি খুঁজছেন?' type='search'/>
+    <button aria-label='বন্ধ করুন' class='rs-close' data-rs='search-close' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M6 6l12 12M18 6L6 18'/></svg></button>
+  </form>
+</div>
+
+<!-- ===== Drawer (categories) ===== -->
+<div class='rs-drawer-bg' data-rs='drawer-close'></div>
+<aside class='rs-drawer' aria-label='মেনু'>
+  <div class='rs-drawer-top'>
+    <a class='rs-brand' expr:href='data:blog.homepageUrl'><img alt='' height='35' src='{{LOGO}}' width='54'/><span><data:blog.title/></span></a>
+    <button aria-label='বন্ধ করুন' class='rs-close' data-rs='drawer-close' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M6 6l12 12M18 6L6 18'/></svg></button>
+  </div>
+  <div class='rs-drawer-body'>
+    <a class='rs-drawer-app' data-rs-play='1' href='#' rel='noopener'>
+      <span class='rs-dot'><svg class='rs-svg' viewBox='0 0 24 24'><rect height='19' rx='2.5' width='10' x='7' y='2.5'/><path d='M11 18.5h2'/></svg></span>
+      <span><b>রান্না শিখুন অ্যাপ</b><small>প্রিমিয়াম রেসিপি আর আরও অনেক কিছু অ্যাপে</small></span>
+    </a>
+    <h4>ক্যাটাগরি</h4>
+    <b:section class='rs-drawer-cats' id='drawer-cats' maxwidgets='1' showaddelement='false'>
+      <b:widget id='Label1' locked='true' title='ক্যাটাগরি' type='Label' version='2' visible='true'>
+        <b:widget-settings>
+          <b:widget-setting name='sorting'>ALPHA</b:widget-setting>
+          <b:widget-setting name='display'>LIST</b:widget-setting>
+          <b:widget-setting name='selectedLabelsList'/>
+          <b:widget-setting name='showType'>ALL</b:widget-setting>
+          <b:widget-setting name='showFreqNumbers'>true</b:widget-setting>
+        </b:widget-settings>
+        <b:includable id='main' var='this'>
+          <ul class='rs-cat-list'>
+            <b:loop values='data:labels' var='label'>
+              <b:if cond='data:label.name != "প্রিমিয়াম" and data:label.name != "টিপস" and data:label.name != "ব্লগ"'>
+                <li><a expr:data-name='data:label.name' expr:href='data:label.url'><span class='rs-cat-ico'>🍽️</span><span class='rs-cat-name'><data:label.name/></span><span class='rs-cnt'><data:label.count/></span></a></li>
+              </b:if>
+            </b:loop>
+          </ul>
+        </b:includable>
+      </b:widget>
+    </b:section>
+    <h4>আরও</h4>
+    <div class='rs-drawer-links'>
+      <a expr:href='data:blog.homepageUrl + "search"'>সব রেসিপি</a>
+      <a expr:href='data:blog.homepageUrl + "search/label/প্রিমিয়াম"'>প্রিমিয়াম রেসিপি</a>
+      <a expr:href='data:blog.homepageUrl + "search/label/টিপস"'>রান্নার টিপস</a>
+      <a expr:href='data:blog.homepageUrl + "search/label/ব্লগ"'>ব্লগ</a>
+      <a expr:href='data:blog.homepageUrl + "p/about.html"'>আমাদের সম্পর্কে</a>
+      <a expr:href='data:blog.homepageUrl + "p/contact.html"'>যোগাযোগ</a>
+      <a expr:href='data:blog.homepageUrl + "p/privacy-policy.html"'>গোপনীয়তা নীতি</a>
+    </div>
+  </div>
+</aside>
+
+<!-- ===== Main ===== -->
+<main class='rs-wrap rs-main' id='rs-main'>
+  <b:if cond='data:view.isHomepage'>
+    <section class='rs-hero-home'>
+      <div style='position:relative;z-index:1'>
+        <h1>ঘরে বসে সহজে রান্না শিখুন</h1>
+        <p>ধাপে ধাপে ছবি দিয়ে সাজানো বাংলা রেসিপি, একদম বিনামূল্যে।</p>
+        <form expr:action='data:blog.searchUrl' method='get' role='search'>
+          <input aria-label='রেসিপি খুঁজুন' name='q' placeholder='কোন রেসিপি খুঁজছেন?' type='search'/>
+          <button type='submit'>খুঁজুন</button>
+        </form>
+      </div>
+      <div class='rs-hero-app'>
+        <b>রান্না শিখুন অ্যাপ</b>
+        <small>প্রিমিয়াম রেসিপি, প্রিয় তালিকা আর নতুন রেসিপির খবর, সব এক জায়গায়।</small>
+        <a class='rs-play' data-rs-play='1' href='#' rel='noopener'><svg viewBox='0 0 24 26'><path d='M1.5 1.2 13.6 13 1.5 24.8c-.3-.2-.5-.6-.5-1.1V2.3c0-.5.2-.9.5-1.1z' fill='#00D7FE'/><path d='m17.6 9-4 4 4 4 4.6-2.6c1.3-.8 1.3-2 0-2.8z' fill='#FFCE00'/><path d='M1.5 1.2 13.6 13l4-4L3.2.6C2.5.2 1.9.3 1.5 1.2z' fill='#00F076'/><path d='M1.5 24.8 13.6 13l4 4-14.4 8.4c-.7.4-1.3.3-1.7-.6z' fill='#F83A4E'/></svg><span>GET IT ON<b>Google Play</b></span></a>
+      </div>
+    </section>
+    <h2 class='rs-sec-title'>ক্যাটাগরি</h2>
+    <div class='rs-tiles' id='rs-tiles'></div>
+    <section hidden='hidden' id='rs-premium-wrap'>
+      <h2 class='rs-sec-title gold'>প্রিমিয়াম রেসিপি <a class='rs-more' expr:href='data:blog.homepageUrl + "search/label/প্রিমিয়াম"'>সব দেখুন ›</a></h2>
+      <div class='rs-row' id='rs-premium-row'></div>
+    </section>
+  </b:if>
+
+  <b:section class='rs-blog' id='main' maxwidgets='1' showaddelement='false'>
+    <b:widget id='Blog1' locked='true' title='রেসিপি' type='Blog' version='2' visible='true'>
+      <b:widget-settings>
+        <b:widget-setting name='showDateHeader'>false</b:widget-setting>
+        <b:widget-setting name='commentLabel'>মন্তব্য</b:widget-setting>
+        <b:widget-setting name='showShareButtons'>false</b:widget-setting>
+        <b:widget-setting name='showLabels'>true</b:widget-setting>
+        <b:widget-setting name='showComments'>true</b:widget-setting>
+        <b:widget-setting name='style.textcolor'>#1F2937</b:widget-setting>
+      </b:widget-settings>
+      <b:includable id='main' var='top'>
+        <b:if cond='data:view.isError'>
+          <div class='rs-empty'><h1 class='rs-sec-title' style='justify-content:center'>পাতাটি পাওয়া যায়নি</h1><p>যে পাতাটি খুঁজছেন সেটি সরানো হয়েছে বা ঠিকানা ভুল।</p><p><a class='rs-app-btn' expr:href='data:blog.homepageUrl'>হোমে ফিরে যান</a></p></div>
+        <b:elseif cond='data:view.isMultipleItems'/>
+          <b:include name='rsList'/>
+        <b:else/>
+          <b:loop values='data:posts' var='post'>
+            <b:include data='post' name='rsPost'/>
+          </b:loop>
+        </b:if>
+      </b:includable>
+
+      <b:includable id='rsList'>
+        <div class='rs-list'>
+          <b:if cond='data:view.isHomepage'>
+            <h2 class='rs-sec-title purple'>নতুন রেসিপি <a class='rs-more' expr:href='data:blog.homepageUrl + "search"'>সব দেখুন ›</a></h2>
+          <b:else/>
+            <div class='rs-chips' id='rs-chips'></div>
+            <b:if cond='data:view.isLabelSearch'>
+              <h1 class='rs-sec-title'><data:view.search.label/></h1>
+            <b:elseif cond='data:view.search.query'/>
+              <h1 class='rs-sec-title'>&#8220;<data:view.search.query/>&#8221; এর ফলাফল</h1>
+            <b:else/>
+              <h1 class='rs-sec-title'>সব রেসিপি</h1>
+            </b:if>
+          </b:if>
+          <b:if cond='data:posts.empty'>
+            <div class='rs-empty'>কোনো রেসিপি পাওয়া যায়নি। অন্য নামে খুঁজে দেখুন।</div>
+          <b:else/>
+            <div class='rs-grid'>
+              <b:loop values='data:posts' var='post'>
+                <b:include data='post' name='rsCard'/>
+              </b:loop>
+            </div>
+          </b:if>
+          <b:if cond='data:newerPageUrl or data:olderPageUrl'>
+            <div class='rs-pager'>
+              <b:if cond='data:newerPageUrl'><a expr:href='data:newerPageUrl'>‹ নতুনগুলো</a></b:if>
+              <b:if cond='data:olderPageUrl'><a expr:href='data:olderPageUrl'>আরও রেসিপি ›</a></b:if>
+            </div>
+          </b:if>
+        </div>
+      </b:includable>
+
+      <b:includable id='rsCard' var='post'>
+        <article class='rs-card'>
+          <a class='rs-card-img' expr:aria-label='data:post.title' expr:href='data:post.url'>
+            <b:if cond='data:post.featuredImage'>
+              <img expr:alt='data:post.title' expr:src='resizeImage(data:post.featuredImage, 640, "4:3")' loading='lazy'/>
+            </b:if>
+            <b:if cond='data:post.labels any (l =&gt; l.name == "প্রিমিয়াম")'>
+              <span class='rs-badge premium'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M4 8l4 4 4-6 4 6 4-4-2 10H6z'/></svg>প্রিমিয়াম</span>
+            <b:elseif cond='data:post.labels any (l =&gt; l.name == "টিপস" or l.name == "ব্লগ")'/>
+            <b:else/>
+              <span class='rs-badge free'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M5 19c0-8 5-13 14-14-1 9-6 14-14 14z'/><path d='M5 19l7-7'/></svg>ফ্রি</span>
+            </b:if>
+            <b:with value='data:post.labels first (l =&gt; l.name != "প্রিমিয়াম")' var='cat'>
+              <b:if cond='data:cat'><span class='rs-cat-tag'><data:cat.name/></span></b:if>
+            </b:with>
+          </a>
+          <div class='rs-card-body'>
+            <h3><a expr:href='data:post.url'><data:post.title/></a></h3>
+            <p class='rs-card-snip'><data:post.snippets.short/></p>
+          </div>
+        </article>
+      </b:includable>
+
+      <b:includable id='rsPost' var='post'>
+        <article class='rs-post' expr:data-post-id='data:post.id'>
+          <b:if cond='data:view.isPost'>
+            <div class='rs-crumb-row'>
+              <nav aria-label='breadcrumb' class='rs-crumb'>
+                <a expr:href='data:blog.homepageUrl' style='display:inline-flex;align-items:center;gap:6px'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M4 11l8-7 8 7v9h-5v-6H9v6H4z'/></svg>হোম</a>
+                <span class='sep'>›</span>
+                <a expr:href='data:blog.homepageUrl + "search"'>রেসিপি</a>
+                <b:with value='data:post.labels first (l =&gt; l.name != "প্রিমিয়াম")' var='cat'>
+                  <b:if cond='data:cat'><span class='sep'>›</span><a class='rs-crumb-cat' expr:href='data:cat.url'><data:cat.name/></a></b:if>
+                </b:with>
+              </nav>
+              <a class='rs-pill-btn rs-back' expr:href='data:blog.homepageUrl + "search"' style='display:none'>‹ সব রেসিপি</a>
+              <button class='rs-pill-btn rs-share' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><circle cx='18' cy='5.5' r='2.5'/><circle cx='6' cy='12' r='2.5'/><circle cx='18' cy='18.5' r='2.5'/><path d='M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1'/></svg><span> শেয়ার করুন</span></button>
+            </div>
+          </b:if>
+          <div expr:class='data:view.isPost ? "rs-post-grid" : "rs-post-grid no-aside"'>
+            <b:if cond='data:view.isPost'><aside class='rs-aside'></aside></b:if>
+            <div class='rs-post-main'>
+              <header class='rs-post-head'><h1 class='rs-title'><data:post.title/></h1></header>
+              <div class='rs-body' expr:id='"post-body-" + data:post.id'>
+                <b:if cond='data:view.isPage'><div class='rs-page-body'><data:post.body/></div><b:else/><data:post.body/></b:if>
+              </div>
+              <b:if cond='data:view.isPost'>
+                <div class='rs-appband'>
+                  <span class='rs-appicon'><img alt='' src='{{LOGO}}'/></span>
+                  <span><b>রান্না শিখুন অ্যাপ</b><small>আরও রেসিপি আর প্রিমিয়াম রেসিপি পেতে অ্যাপটি নিন।</small></span>
+                  <a class='rs-play' data-rs-play='1' href='#' rel='noopener'><svg viewBox='0 0 24 26'><path d='M1.5 1.2 13.6 13 1.5 24.8c-.3-.2-.5-.6-.5-1.1V2.3c0-.5.2-.9.5-1.1z' fill='#00D7FE'/><path d='m17.6 9-4 4 4 4 4.6-2.6c1.3-.8 1.3-2 0-2.8z' fill='#FFCE00'/><path d='M1.5 1.2 13.6 13l4-4L3.2.6C2.5.2 1.9.3 1.5 1.2z' fill='#00F076'/><path d='M1.5 24.8 13.6 13l4 4-14.4 8.4c-.7.4-1.3.3-1.7-.6z' fill='#F83A4E'/></svg><span>GET IT ON<b>Google Play</b></span></a>
+                </div>
+                <section class='rs-related' hidden='hidden'>
+                  <h2 class='rs-sec-title'>এই ক্যাটাগরির আরও রেসিপি</h2>
+                  <div class='rs-grid'></div>
+                </section>
+                <b:if cond='data:post.allowComments'>
+                  <div class='rs-comments' id='comments'>
+                    <b:include data='post' name='commentPicker'/>
+                  </div>
+                </b:if>
+              </b:if>
+            </div>
+          </div>
+        </article>
+      </b:includable>
+    </b:widget>
+  </b:section>
+</main>
+
+<!-- ===== Ad slots: paste AdSense code into these gadgets (Layout page). The theme script puts each one in its place. ===== -->
+<div class='rs-ad-park' hidden='hidden'>
+  <b:section class='rs-ad' id='ad-top' maxwidgets='1' name='বিজ্ঞাপন: হেডারের নিচে' showaddelement='true'>
+    <b:widget id='HTML1' locked='false' title='বিজ্ঞাপন: হেডারের নিচে' type='HTML' version='2' visible='true'>
+      <b:widget-settings><b:widget-setting name='content'/></b:widget-settings>
+      <b:includable id='main'><template data-rs-ad='top'><data:content/></template></b:includable>
+    </b:widget>
+  </b:section>
+  <b:section class='rs-ad' id='ad-feed' maxwidgets='1' name='বিজ্ঞাপন: রেসিপি তালিকার মাঝে' showaddelement='true'>
+    <b:widget id='HTML2' locked='false' title='বিজ্ঞাপন: রেসিপি তালিকার মাঝে' type='HTML' version='2' visible='true'>
+      <b:widget-settings><b:widget-setting name='content'/></b:widget-settings>
+      <b:includable id='main'><template data-rs-ad='feed'><data:content/></template></b:includable>
+    </b:widget>
+  </b:section>
+  <b:section class='rs-ad' id='ad-inpost' maxwidgets='1' name='বিজ্ঞাপন: উপকরণের পরে' showaddelement='true'>
+    <b:widget id='HTML3' locked='false' title='বিজ্ঞাপন: উপকরণের পরে' type='HTML' version='2' visible='true'>
+      <b:widget-settings><b:widget-setting name='content'/></b:widget-settings>
+      <b:includable id='main'><template data-rs-ad='inpost'><data:content/></template></b:includable>
+    </b:widget>
+  </b:section>
+  <b:section class='rs-ad' id='ad-side' maxwidgets='1' name='বিজ্ঞাপন: পিসির সাইডবার' showaddelement='true'>
+    <b:widget id='HTML4' locked='false' title='বিজ্ঞাপন: পিসির সাইডবার' type='HTML' version='2' visible='true'>
+      <b:widget-settings><b:widget-setting name='content'/></b:widget-settings>
+      <b:includable id='main'><template data-rs-ad='side'><data:content/></template></b:includable>
+    </b:widget>
+  </b:section>
+  <b:section class='rs-ad' id='ad-bottom' maxwidgets='1' name='বিজ্ঞাপন: লেখার শেষে' showaddelement='true'>
+    <b:widget id='HTML5' locked='false' title='বিজ্ঞাপন: লেখার শেষে' type='HTML' version='2' visible='true'>
+      <b:widget-settings><b:widget-setting name='content'/></b:widget-settings>
+      <b:includable id='main'><template data-rs-ad='bottom'><data:content/></template></b:includable>
+    </b:widget>
+  </b:section>
+</div>
+
+<!-- ===== Footer ===== -->
+<footer class='rs-footer'>
+  <div class='rs-wrap rs-footer-in'>
+    <div>
+      <a class='rs-brand' expr:href='data:blog.homepageUrl'><img alt='' src='{{LOGO}}'/><span><data:blog.title/></span></a>
+      <p>ঘরে বসে সহজে রান্না শিখুন। ধাপে ধাপে ছবি দিয়ে সাজানো বাংলা রেসিপি।</p>
+    </div>
+    <div>
+      <h5>রেসিপি</h5>
+      <ul>
+        <li><a expr:href='data:blog.homepageUrl + "search"'>সব রেসিপি</a></li>
+        <li><a expr:href='data:blog.homepageUrl + "search/label/প্রিমিয়াম"'>প্রিমিয়াম রেসিপি</a></li>
+        <li><a expr:href='data:blog.homepageUrl + "search/label/টিপস"'>রান্নার টিপস</a></li>
+        <li><a data-rs-play='1' href='#' rel='noopener'>অ্যাপ ডাউনলোড</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5>তথ্য</h5>
+      <ul>
+        <li><a expr:href='data:blog.homepageUrl + "p/about.html"'>আমাদের সম্পর্কে</a></li>
+        <li><a expr:href='data:blog.homepageUrl + "p/contact.html"'>যোগাযোগ</a></li>
+        <li><a expr:href='data:blog.homepageUrl + "p/privacy-policy.html"'>গোপনীয়তা নীতি</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class='rs-copy'>© <data:blog.title/>। সর্বস্বত্ব সংরক্ষিত।</div>
+</footer>
+
+<!-- ===== Mobile bottom menu ===== -->
+<nav class='rs-bnav' aria-label='নিচের মেনু'>
+  <a data-nav='home' expr:href='data:blog.homepageUrl'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M4 11l8-7 8 7v9h-5v-6H9v6H4z'/></svg>হোম</a>
+  <a data-nav='recipes' expr:href='data:blog.homepageUrl + "search"'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M3.5 5.5C6 4.5 9 4.5 12 6.5c3-2 6-2 8.5-1v13c-2.5-1-5.5-1-8.5 1-3-2-6-2-8.5-1z'/><path d='M12 6.5v13'/></svg>রেসিপি</a>
+  <button data-rs='drawer' type='button'><svg class='rs-svg' viewBox='0 0 24 24'><rect height='6.5' rx='1.5' width='6.5' x='4' y='4'/><rect height='6.5' rx='1.5' width='6.5' x='13.5' y='4'/><rect height='6.5' rx='1.5' width='6.5' x='4' y='13.5'/><rect height='6.5' rx='1.5' width='6.5' x='13.5' y='13.5'/></svg>ক্যাটাগরি</button>
+  <a class='gold' data-nav='premium' expr:href='data:blog.homepageUrl + "search/label/প্রিমিয়াম"'><svg class='rs-svg' viewBox='0 0 24 24'><path d='M4 8l4 4 4-6 4 6 4-4-2 10H6z'/></svg>প্রিমিয়াম</a>
+  <a data-rs-play='1' href='#' rel='noopener'><svg class='rs-svg' viewBox='0 0 24 24'><rect height='19' rx='2.5' width='10' x='7' y='2.5'/><path d='M11 18.5h2'/></svg>অ্যাপ</a>
+</nav>
+
+<script>//<![CDATA[
+{{JS}}
+//]]></script>
+</body>
+</html>

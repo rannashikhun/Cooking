@@ -1,0 +1,8 @@
+{
+  "title": "আলুর খাস্তা কচুরি",
+  "labels": [
+    "নাস্তা ও স্ন্যাক্স",
+    "প্রিমিয়াম"
+  ],
+  "content": "<div class=\"rs-recipe\" data-rs-type=\"recipe\" data-rs-format=\"1\" data-rs-id=\"alur-kochuri\" data-premium=\"true\">\n  <img class=\"rs-cover\" src=\"https://rannashikhun.github.io/Cooking/imports/alur-kochuri/00-cover.jpg\" alt=\"আলুর খাস্তা কচুরি\" />\n  <p class=\"rs-summary\">মাত্র ১টি আলু আর ১ কাপ ময়দায় মচমচে আলুর কচুরি। বিকেলের নাস্তা বা বাচ্চাদের টিফিনে দারুণ।</p>\n  <ul class=\"rs-meta\">\n    <li data-key=\"cookTime\"><b>রান্নার সময়:</b> <span class=\"rs-v\">৪০ মিনিট</span></li>\n    <li data-key=\"servings\"><b>পরিবেশন:</b> <span class=\"rs-v\">৩-৪ জন</span></li>\n    <li data-key=\"difficulty\"><b>কাঠিন্য:</b> <span class=\"rs-v\">সহজ</span></li>\n    <li data-key=\"cuisine\"><b>ধরন:</b> <span class=\"rs-v\">বাংলা</span></li>\n    <li data-key=\"dietType\"><b>খাবার:</b> <span class=\"rs-v\">ভেজ</span></li>\n  </ul>\n  <div class=\"rs-premium-box\">\n    <p class=\"rs-premium-text\">এটি একটি প্রিমিয়াম রেসিপি। পুরো উপকরণ আর ধাপগুলো রান্না শিখুন অ্যাপে দেখুন।</p>\n    <a class=\"rs-app-btn\" href=\"https://play.google.com/store/apps/details?id=com.rannashikhun.app&amp;referrer=utm_source%3Dblogger%26utm_content%3Dalur-kochuri\">পুরো রেসিপি অ্যাপে দেখুন</a>\n  </div>\n</div>"
+}
