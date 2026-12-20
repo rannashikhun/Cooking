@@ -16,7 +16,11 @@ import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth';
 import { Btn, C, Card, Muted, T } from './ui/kit';
 
-const state = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('glogin') || '' : '';
+// Only the Windows app's browser page has a query string; Android has no window.location.
+const state =
+  typeof window !== 'undefined' && window.location && typeof window.location.search === 'string'
+    ? new URLSearchParams(window.location.search).get('glogin') || ''
+    : '';
 
 export default function GoogleLoginPage() {
   useFonts({ HindSiliguri_400Regular, HindSiliguri_600SemiBold, HindSiliguri_700Bold });
