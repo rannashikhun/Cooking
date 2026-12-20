@@ -24,10 +24,12 @@ function withLoader<A extends unknown[]>(fn: (...args: A) => void) {
   };
 }
 
+// Look the method up at call time: expo-router's router only works once the
+// first render has finished, so a copy taken when this file loads always throws.
 const wrapped = {
-  push: withLoader(base.push.bind(base)),
-  navigate: withLoader(base.navigate.bind(base)),
-  replace: withLoader(base.replace.bind(base)),
+  push: withLoader((...a: Parameters<typeof base.push>) => base.push(...a)),
+  navigate: withLoader((...a: Parameters<typeof base.navigate>) => base.navigate(...a)),
+  replace: withLoader((...a: Parameters<typeof base.replace>) => base.replace(...a)),
 };
 
 export const router: typeof base = new Proxy(base, {
