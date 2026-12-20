@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { emptyCatalog, loadCatalog, saveCatalog, type CatalogCache } from '../lib/catalogCache';
+import { backupCatalog, backupVersion, type BackupCatalog } from '../lib/backup';
 import { backoff, errorKind, onReconnect } from '../lib/connection';
 import { publicDb as db } from '../lib/firebase';
 import { DEFAULT_SITE_EXTRAS, extrasFromDoc, type SiteExtras } from '../lib/siteExtras';
@@ -53,6 +54,7 @@ const DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
 const FULL_EVERY_MS = 24 * 60 * 60 * 1000;
 const RESYNC_AFTER_MS = 10 * 60 * 1000;
 const BUSY_RETRY_MS = 10 * 60 * 1000;
+const BACKUP_CHECK_MS = 10 * 60 * 1000;
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -77,6 +79,44 @@ function mergeRows(list: Row[] | undefined, changed: Row[]): Row[] {
   return [...map.values()];
 }
 
+/**
+ * Takes in the GitHub copy. A list is replaced when the copy read it whole more
+ * recently than this phone did; otherwise only its newer recipes are added.
+ */
+function mergeBackup(c: CatalogCache, b: BackupCatalog): CatalogCache {
+  const next: CatalogCache = {
+    ...c,
+    lists: { ...c.lists },
+    fullAt: { ...c.fullAt },
+    newest: { ...c.newest },
+    docs: { ...c.docs },
+    backupAt: b.exportedAt,
+  };
+  for (const name of BIG) {
+    const rows = b.lists[name] as Row[] | undefined;
+    if (!rows) continue;
+    const bFull = b.fullAt?.[name] || 0;
+    const bNewest = b.newest?.[name] || newestOf(rows);
+    if (!c.lists[name] || !c.lists[name].length || bFull > (c.fullAt[name] || 0)) {
+      next.lists[name] = rows;
+      next.fullAt[name] = bFull;
+      next.newest[name] = bNewest;
+    } else if (bNewest > (c.newest[name] || 0)) {
+      const since = c.newest[name] || 0;
+      next.lists[name] = mergeRows(c.lists[name] as Row[], rows.filter((r) => millis(r.updatedAt) > since));
+      next.newest[name] = bNewest;
+    }
+  }
+  for (const name of SMALL) {
+    const rows = b.lists[name];
+    if (rows && rows.length) next.lists[name] = rows;
+  }
+  for (const path of DOCS) {
+    if (b.docs[path] !== undefined) next.docs[path] = b.docs[path];
+  }
+  return next;
+}
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [cat, setCat] = useState<CatalogCache | null>(null);
   const catRef = useRef<CatalogCache>(emptyCatalog());
@@ -96,17 +136,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     saveCatalog(next);
   }, []);
 
+  const backupCheckedAt = useRef(0);
+  const takeBackup = useCallback(async () => {
+    if (Date.now() - backupCheckedAt.current < BACKUP_CHECK_MS) return;
+    backupCheckedAt.current = Date.now();
+    const at = await backupVersion();
+    if (!at || at <= (catRef.current.backupAt || 0)) return;
+    const b = await backupCatalog();
+    if (!b) return;
+    commit(mergeBackup(catRef.current, b));
+    if ((catRef.current.lists.recipes || []).length) setLoaded(true);
+  }, [commit]);
+
   // 1) Show what the phone already has, at once.
   useEffect(() => {
     let alive = true;
-    loadCatalog().then((c) => {
+    loadCatalog().then(async (c) => {
       if (!alive) return;
       if (c) {
         catRef.current = c;
         setCat(c);
         if ((c.lists.recipes || []).length) setLoaded(true);
       }
-      setReady(true);
+      // Take in the GitHub copy first when it is newer, so the server only
+      // has to send what changed after it.
+      await takeBackup();
+      if (alive) setReady(true);
     });
     return () => {
       alive = false;
@@ -134,7 +189,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!alive) return;
       const k = errorKind(e);
       setKind(k === 'busy' ? 'busy' : 'offline');
-      setLoaded(true);
+      // While the server can't answer, keep the list fresh from the GitHub copy.
+      takeBackup().finally(() => {
+        if (alive) setLoaded(true);
+      });
       if (retryTimer) return;
       const wait = k === 'busy' ? BUSY_RETRY_MS : backoff(failures.current);
       failures.current += 1;
@@ -244,7 +302,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (retryTimer) clearTimeout(retryTimer);
       unsubs.forEach((u) => u());
     };
-  }, [ready, round, commit]);
+  }, [ready, round, commit, takeBackup]);
 
   const reload = useCallback(() => {
     // A pull to refresh also reads everything whole if the last whole read is over an hour old,

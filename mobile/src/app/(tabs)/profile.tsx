@@ -231,14 +231,14 @@ export default function Profile() {
               {paid ? (
                 <QuotaBar label="প্রিমিয়াম" used={premiumUsed} total={premiumQuota} light={card.light} />
               ) : showAdLimit ? (
-                <QuotaBar label="আজকের প্রিমিয়াম (বিজ্ঞাপন দেখে)" used={adToday} total={adLimit} light={card.light} />
+                <QuotaBar label="আজকের প্রিমিয়াম" used={adToday} total={adLimit} light={card.light} />
               ) : null}
             </View>
             {showAdLimit ? (
               <T size={11.5} color={card.sub}>
                 {adToday >= adLimit
                   ? 'আজকের প্রিমিয়াম রেসিপি দেখা শেষ। কাল আবার দেখতে পারবেন।'
-                  : `আজ আরও ${toBengaliDigits(adLimit - adToday)}টি প্রিমিয়াম রেসিপি বিজ্ঞাপন দেখে খুলতে পারবেন।`}
+                  : `আজ আরও ${toBengaliDigits(adLimit - adToday)}টি প্রিমিয়াম রেসিপি দেখতে পারবেন।`}
               </T>
             ) : null}
             {showPlans && !paid ? (
