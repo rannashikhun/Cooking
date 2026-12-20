@@ -1,5 +1,6 @@
 import { getSubscriptionExpiresMillis, isPaidPlanActive } from './service';
 import type { UserProfile } from './types';
+import { getAdUnlocksPerDay } from './limits';
 
 /**
  * Membership in the app is sold only through Google Play Billing.
@@ -26,8 +27,6 @@ export const PLAY_TRIAL_DAYS = 7;
 /** Yearly price = this many months (two months free). */
 export const YEARLY_MONTHS_PRICE = 10;
 
-/** Premium recipes a free (logged-in) member can open by watching an ad, per day (Asia/Dhaka). */
-export const AD_UNLOCKS_PER_DAY = 3;
 /** A full-screen ad after every this-many recipe opens (never inside the step viewer). */
 export const INTERSTITIAL_EVERY = 3;
 
@@ -67,7 +66,7 @@ export function dhakaDay(now = Date.now()): string {
 
 export function adUnlocksLeftToday(a: { day: string; dayCount: number }): number {
   const used = a.day === dhakaDay() ? a.dayCount : 0;
-  return Math.max(0, AD_UNLOCKS_PER_DAY - used);
+  return Math.max(0, getAdUnlocksPerDay() - used);
 }
 
 export function membershipExpiresMs(user: UserProfile | null): number | null {

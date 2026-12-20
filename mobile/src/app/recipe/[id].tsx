@@ -13,11 +13,11 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { useUi } from '../../context/UiContext';
-import { GUEST_FREE_LIMIT, useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks/useRecipeAccess';
+import { useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks/useRecipeAccess';
 import { removeOfflineRecipe, saveOfflineRecipe } from '../../lib/offlineRecipes';
 import { useShowAds } from '../../hooks/useShowAds';
 import { noteRecipeOpenForAds, showRewardedForRecipe } from '../../lib/ads';
-import { AD_UNLOCKS_PER_DAY, adUnlocksLeftToday, offlineLimit } from '../../lib/membership';
+import { adUnlocksLeftToday, offlineLimit } from '../../lib/membership';
 import { SITE_URL } from '../../lib/config';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
@@ -571,7 +571,7 @@ function LockCard({
   const buy = theme.purchasesEnabled;
   const [adBusy, setAdBusy] = useState<'' | 'ad' | 'wait'>('');
   // Free members may open a premium recipe by watching an ad, a few times a day.
-  const adOffer = theme.adsEnabled && (reason === 'premium' || reason === 'plan_expired' || reason === 'quota_paid');
+  const adOffer = theme.adsEnabled && theme.adUnlocksPerDay > 0 && (reason === 'premium' || reason === 'plan_expired' || reason === 'quota_paid');
   const adLeft = adUnlocksLeftToday(adUnlocks);
   const adOpened = adUnlocks.recipeIds.includes(recipeId);
   useEffect(() => {
@@ -625,7 +625,7 @@ function LockCard({
         : 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আগে দেখা রেসিপিগুলো খোলাই থাকবে।',
     },
     guest_limit: {
-      title: `অতিথি হিসেবে ${toBengaliDigits(GUEST_FREE_LIMIT)}টি রেসিপি দেখা শেষ`,
+      title: `অতিথি হিসেবে ${toBengaliDigits(theme.guestFreeLimit)}টি রেসিপি দেখা শেষ`,
       body: 'লগইন করুন বা নতুন একাউন্ট খুলুন, তাহলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।',
     },
   };
@@ -658,10 +658,10 @@ function LockCard({
             </View>
             <T size={11.5} color="#6B6256">
               {!user
-                ? 'লগইন করলে দিনে ৩টি প্রিমিয়াম রেসিপি এভাবে খোলা যায়'
+                ? `লগইন করলে দিনে ${toBengaliDigits(theme.adUnlocksPerDay)}টি প্রিমিয়াম রেসিপি এভাবে খোলা যায়`
                 : adLeft > 0
-                  ? `আজ আরও ${toBengaliDigits(adLeft)}টি খোলা যাবে (দিনে ${toBengaliDigits(AD_UNLOCKS_PER_DAY)}টি)`
-                  : 'আজকের ৩টি খোলা হয়ে গেছে, কাল আবার পারবেন'}
+                  ? `আজ আরও ${toBengaliDigits(adLeft)}টি খোলা যাবে (দিনে ${toBengaliDigits(theme.adUnlocksPerDay)}টি)`
+                  : `আজকের ${toBengaliDigits(theme.adUnlocksPerDay)}টি খোলা হয়ে গেছে, কাল আবার পারবেন`}
             </T>
           </Pressable>
         ) : null}

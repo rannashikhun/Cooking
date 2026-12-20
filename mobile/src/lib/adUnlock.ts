@@ -1,6 +1,7 @@
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
-import { AD_UNLOCKS_PER_DAY, dhakaDay } from './membership';
+import { getAdUnlocksPerDay } from './limits';
+import { dhakaDay } from './membership';
 
 /** Day number in Bangladesh time, the same count the Firestore rules use. */
 export function dhakaDayNum(now = Date.now()): number {
@@ -9,7 +10,8 @@ export function dhakaDayNum(now = Date.now()): number {
 
 /**
  * After a rewarded ad is watched to the end, the app writes adUnlocks/{uid}
- * itself. The rules allow at most AD_UNLOCKS_PER_DAY new recipes per day,
+ * itself. The rules allow at most appConfig/main.adUnlocksPerDay (default 3)
+ * new recipes per day,
  * so nobody can open more than the ads allow.
  */
 export async function recordAdUnlock(uid: string, recipeId: string): Promise<boolean> {
@@ -22,7 +24,7 @@ export async function recordAdUnlock(uid: string, recipeId: string): Promise<boo
       const ids = Array.isArray(d.recipeIds) ? d.recipeIds : [];
       if (ids.includes(recipeId)) return;
       const count = d.dayNum === today ? (d.dayCount ?? 0) + 1 : 1;
-      if (count > AD_UNLOCKS_PER_DAY) throw new Error('limit');
+      if (count > getAdUnlocksPerDay()) throw new Error('limit');
       tx.set(ref, { recipeIds: [...ids, recipeId], day: dhakaDay(), dayNum: today, dayCount: count, updatedAt: serverTimestamp() });
     });
     return true;

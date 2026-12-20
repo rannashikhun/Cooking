@@ -2,6 +2,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { useAppTheme } from '../context/ThemeContext';
 import { db, publicDb } from '../lib/firebase';
 import {
   FREE_RECIPE_LIMIT,
@@ -23,8 +24,6 @@ import type { Recipe, RecipeContent } from '../lib/types';
 
 export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | 'guest_limit' | null;
 
-/** A guest (not logged in) can read this many free recipes; after logging in every free recipe is open. */
-export const GUEST_FREE_LIMIT = 10;
 
 export interface AccessCounts {
   kind: 'guest' | 'free' | 'paid' | 'admin';
@@ -46,6 +45,8 @@ export interface AccessCounts {
 export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void, purchasesEnabled = false) {
   const { user, updateUser, adUnlocks } = useAuth();
   const { plans, recipes } = useData();
+  // Set by the admin in appConfig/main (guestFreeLimit); after logging in every free recipe is open.
+  const guestLimit = useAppTheme().theme.guestFreeLimit;
   const [content, setContent] = useState<RecipeContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [lockReason, setLockReason] = useState<LockReason>(null);
@@ -154,8 +155,8 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       // Free recipe
       const currentFreeIds = getUserFreeUnlockedIds(user, recipes);
       const already = currentFreeIds.includes(recipe.id);
-      // A guest can read GUEST_FREE_LIMIT free recipes; the next new one asks them to log in.
-      if (!user && !already && currentFreeIds.length >= GUEST_FREE_LIMIT) {
+      // A guest can read guestLimit free recipes; the next new one asks them to log in.
+      if (!user && !already && currentFreeIds.length >= guestLimit) {
         lock('guest_limit');
         return;
       }
@@ -169,7 +170,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
             updateUser({ freeUnlockedRecipeIds: updated });
           }
         } else {
-          saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, GUEST_FREE_LIMIT);
+          saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, Math.max(guestLimit, 25));
           setGuestTick((t) => t + 1);
         }
       }
@@ -187,7 +188,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       unsubContent?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id)]);
+  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id), guestLimit]);
 
   const freeIds = getUserFreeUnlockedIds(user, recipes);
   const premiumIds = getUserPremiumUnlockedIds(user, recipes);
@@ -197,7 +198,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
   const counts: AccessCounts = {
     kind: isAdmin ? 'admin' : !user ? 'guest' : paid ? 'paid' : 'free',
     freeUsed,
-    freeLimit: user ? 0 : GUEST_FREE_LIMIT,
+    freeLimit: user ? 0 : guestLimit,
     premiumUsed: premiumIds.length,
     premiumQuota,
     premiumLeft: paid ? Math.max(0, premiumQuota - premiumIds.length) : 0,

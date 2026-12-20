@@ -8,9 +8,9 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { showRewardedForRecipe } from '../lib/ads';
 import { toBengaliDigits } from '../lib/format';
-import { AD_UNLOCKS_PER_DAY, adUnlocksLeftToday } from '../lib/membership';
+import { adUnlocksLeftToday } from '../lib/membership';
+import { getGuestFreeLimit } from '../lib/limits';
 import { setPremiumGate } from '../lib/premiumGate';
-import { GUEST_FREE_LIMIT } from '../hooks/useRecipeAccess';
 import { GUEST_READS_KEY, getLocalRecipeReads, getUserPremiumQuota, getUserPremiumUnlockedIds, isPaidPlanActive } from '../lib/service';
 import type { Recipe } from '../lib/types';
 import { Pic, T } from './ui';
@@ -32,7 +32,8 @@ export function PremiumGateHost() {
   const [open, setOpen] = useState<{ recipe: Recipe; why: Why } | null>(null);
   const [busy, setBusy] = useState<'' | 'ad' | 'wait'>('');
 
-  const adsOn = Boolean(theme.adsEnabled);
+  // adUnlocksPerDay 0 in appConfig turns the watch-an-ad unlock off.
+  const adsOn = Boolean(theme.adsEnabled) && theme.adUnlocksPerDay > 0;
   const buyOn = Boolean(theme.purchasesEnabled);
   const adLeft = adUnlocksLeftToday(adUnlocks);
 
@@ -41,11 +42,11 @@ export function PremiumGateHost() {
       const recipe = typeof r === 'string' ? recipes.find((x) => x.id === r) : r;
       if (!recipe) return false;
       if (!recipe.isPremium) {
-        // A guest who has read GUEST_FREE_LIMIT free recipes is asked to log in
+        // A guest who has read appConfig's guestFreeLimit free recipes is asked to log in
         // when they open a new one; logged-in members read every free recipe.
         if (user) return false;
         const reads = getLocalRecipeReads(GUEST_READS_KEY);
-        if (reads.includes(recipe.id) || reads.length < GUEST_FREE_LIMIT) return false;
+        if (reads.includes(recipe.id) || reads.length < getGuestFreeLimit()) return false;
         setBusy('');
         setOpen({ recipe, why: 'guest_free' });
         return true;
@@ -153,7 +154,7 @@ export function PremiumGateHost() {
             <T bold size={18} color="#2B2118" lines={2}>{recipe.title}</T>
             <T size={13.5} color="#6B5E50">
               {guestFree
-                ? `অতিথি হিসেবে ${toBengaliDigits(GUEST_FREE_LIMIT)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।`
+                ? `অতিথি হিসেবে ${toBengaliDigits(theme.guestFreeLimit)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।`
                 : why === 'expired'
                 ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্ল্যানের মেয়াদ শেষ হয়েছে।'
                 : why === 'quota'
@@ -187,7 +188,7 @@ export function PremiumGateHost() {
                       <T bold color="#FFF">{why === 'guest' ? 'লগইন করে বিজ্ঞাপন দেখে খুলুন' : 'একটা অ্যাড দেখে খুলুন'}</T>
                       <T size={11.5} color="#FFFFFFD0">
                         {why === 'guest'
-                          ? `লগইন করলে দিনে ${toBengaliDigits(AD_UNLOCKS_PER_DAY)}টি প্রিমিয়াম রেসিপি এভাবে খোলা যায়`
+                          ? `লগইন করলে দিনে ${toBengaliDigits(theme.adUnlocksPerDay)}টি প্রিমিয়াম রেসিপি এভাবে খোলা যায়`
                           : 'ছোট একটা বিজ্ঞাপন শেষ হলেই রেসিপিটি খুলে যাবে'}
                       </T>
                     </View>
@@ -204,7 +205,7 @@ export function PremiumGateHost() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F3EEE6', borderRadius: 12, padding: 10 }}>
                     <MaterialCommunityIcons name="clock-outline" size={18} color="#7A6B5B" />
                     <T size={12.5} color="#5A4D40" style={{ flex: 1 }}>
-                      {`আজকের ${toBengaliDigits(AD_UNLOCKS_PER_DAY)}টি খোলা হয়ে গেছে। কাল আবার অ্যাড দেখে খুলতে পারবেন।`}
+                      {`আজকের ${toBengaliDigits(theme.adUnlocksPerDay)}টি খোলা হয়ে গেছে। কাল আবার অ্যাড দেখে খুলতে পারবেন।`}
                     </T>
                   </View>
                 ) : null}

@@ -48,6 +48,8 @@ export interface AppThemeConfig {
   adsEnabled: boolean;
   showMembershipTab: boolean;
   showCategoryBar: boolean;
+  guestFreeLimit: number;
+  adUnlocksPerDay: number;
 }
 
 const EXTRA_COLORS = { gold: '#D4A017', muted: '#6B7280' };
@@ -121,6 +123,8 @@ function fromConfig(config: AppConfig, siteColors: Partial<ThemeColors>, site: S
     adsEnabled: config.adsEnabled,
     showMembershipTab: config.showMembershipTab,
     showCategoryBar: config.showCategoryBar,
+    guestFreeLimit: config.guestFreeLimit,
+    adUnlocksPerDay: config.adUnlocksPerDay,
   };
 }
 

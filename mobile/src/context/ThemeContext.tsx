@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC } from '../lib/appConfig';
 import { DEFAULT_APP_THEME, buildAppTheme, siteColorsFromDoc, sizeScale, type AppThemeConfig } from '../lib/appTheme';
 import { db } from '../lib/firebase';
+import { setLimits } from '../lib/limits';
 import { ensureFontLoaded, fontFamilies } from '../lib/fonts';
 import { localStore } from '../lib/localStore';
 import { useData } from './DataContext';
@@ -76,10 +77,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (siteColorDoc) setSiteColors(siteColorsFromDoc(siteColorDoc) as Record<string, string>);
   }, [siteColorDoc]);
 
-  const theme = useMemo<AppThemeConfig>(
-    () => (config === undefined && !siteSettings ? DEFAULT_APP_THEME : buildAppTheme(config ?? null, siteColors, siteSettings)),
-    [config, siteColors, siteSettings]
-  );
+  const theme = useMemo<AppThemeConfig>(() => {
+    const t = config === undefined && !siteSettings ? DEFAULT_APP_THEME : buildAppTheme(config ?? null, siteColors, siteSettings);
+    // Code outside React (ad unlock, counters) reads the admin's limits from here.
+    setLimits(t);
+    return t;
+  }, [config, siteColors, siteSettings]);
 
   useEffect(() => {
     if (config === undefined) return;

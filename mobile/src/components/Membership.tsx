@@ -10,7 +10,6 @@ import { useToast } from '../context/ToastContext';
 import { billingSupported, loadPlayOffers, openPlaySubscriptions, restorePlayPurchases, startPlayPurchase } from '../lib/billing';
 import { formatBengaliDate, toBengaliDigits as bn } from '../lib/format';
 import {
-  AD_UNLOCKS_PER_DAY,
   OFFLINE_LIMITS,
   PLAY_PRODUCT_IDS,
   STANDARD_MONTHLY_PREMIUM,
@@ -226,10 +225,10 @@ export function MembershipScreen({ withHeaderSpace }: { withHeaderSpace?: boolea
         note="একাউন্ট খুললেই চালু"
         features={[
           'সব ফ্রি রেসিপি দেখা যাবে',
-          `বিজ্ঞাপন দেখে দিনে ${bn(AD_UNLOCKS_PER_DAY)}টি প্রিমিয়াম রেসিপি খোলা যাবে`,
+          theme.adUnlocksPerDay > 0 ? `বিজ্ঞাপন দেখে দিনে ${bn(theme.adUnlocksPerDay)}টি প্রিমিয়াম রেসিপি খোলা যাবে` : '',
           `অফলাইনে ${bn(OFFLINE_LIMITS.free)}টি রেসিপি রাখা যাবে`,
           'অ্যাপে বিজ্ঞাপন দেখাবে',
-        ]}
+        ].filter(Boolean)}
         current={tier === 'free'}
         button={user ? (tier === 'free' ? 'আপনার একাউন্টে চালু আছে' : 'সবার জন্য বিনামূল্যে') : 'লগইন / একাউন্ট খুলুন'}
         onPress={user ? undefined : () => router.push({ pathname: '/login', params: { next: '/plans' } })}

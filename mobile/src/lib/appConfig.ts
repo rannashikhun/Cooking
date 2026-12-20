@@ -89,6 +89,10 @@ export interface AppConfig {
   showMembershipTab: boolean;
   /** Show the small personalised category strip above the bottom bar. */
   showCategoryBar: boolean;
+  /** Free recipes a guest (not logged in) can read before being asked to log in. */
+  guestFreeLimit: number;
+  /** Premium recipes a free member can open by watching an ad, per day (Asia/Dhaka). */
+  adUnlocksPerDay: number;
 }
 
 export const RECIPE_FONT_KEYS = [
@@ -152,6 +156,8 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   recipeFontSize: '',
   showMembershipTab: true,
   showCategoryBar: true,
+  guestFreeLimit: 10,
+  adUnlocksPerDay: 3,
 };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -252,5 +258,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     recipeFontSize: (RECIPE_FONT_SIZE_KEYS as readonly string[]).includes(r.recipeFontSize) ? r.recipeFontSize : '',
     showMembershipTab: bool(r.showMembershipTab, true),
     showCategoryBar: bool(r.showCategoryBar, true),
+    guestFreeLimit: int(r.guestFreeLimit, 0, 100, d.guestFreeLimit),
+    adUnlocksPerDay: int(r.adUnlocksPerDay, 0, 20, d.adUnlocksPerDay),
   };
 }
