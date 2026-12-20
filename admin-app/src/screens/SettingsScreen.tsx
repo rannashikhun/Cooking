@@ -3,14 +3,14 @@ import { Platform, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
-import { DEFAULT_CONNECTION, isDefaultConnection, validateConnection, type SchemaVersion } from '../lib/connection';
+import { DEFAULT_CONNECTION, OLD_CONNECTION, isDefaultConnection, validateConnection, type Connection, type SchemaVersion } from '../lib/connection';
 import { desktopBridge } from '../lib/desktop';
 import { Btn, C, Card, Chips, Field, H2, Muted, Note, Page, Row, T, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const SCHEMAS: { key: SchemaVersion; label: string }[] = [
-  { key: 'v1', label: 'এখনকার ডাটাবেস (v1)' },
-  { key: 'v2', label: 'নতুন প্রজেক্টের নকশা (v2)' },
+  { key: 'v1', label: 'এখনকার নকশা (v1)' },
+  { key: 'v2', label: 'Blaze প্ল্যানের পরের নকশা (v2)' },
 ];
 
 export function SettingsScreen(_: SectionProps) {
@@ -21,7 +21,7 @@ export function SettingsScreen(_: SectionProps) {
   const [label, setLabel] = useState('');
   const [dbId, setDbId] = useState('(default)');
   const [clientId, setClientId] = useState('');
-  const [schema, setSchema] = useState<SchemaVersion>('v2');
+  const [schema, setSchema] = useState<SchemaVersion>('v1');
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(Constants.expoConfig?.version || '');
 
@@ -75,11 +75,16 @@ export function SettingsScreen(_: SectionProps) {
     }
   };
 
-  const reset = async () => {
-    const ok = await ui.confirm({ title: 'আগের প্রজেক্টে ফিরে যাবেন?', message: DEFAULT_CONNECTION.label, ok: 'ফিরে যান' });
+  const switchTo = async (target: Connection | null) => {
+    const c = target || DEFAULT_CONNECTION;
+    const ok = await ui.confirm({
+      title: `${c.label}-এ যাবেন?`,
+      message: 'এরপর সেই প্রজেক্টের অ্যাডমিন অ্যাকাউন্ট দিয়ে আবার লগইন করতে হতে পারে।',
+      ok: 'যান',
+    });
     if (!ok) return;
-    await setConn(null);
-    ui.toast('আগের প্রজেক্টে ফিরে গেছে');
+    await setConn(target);
+    ui.toast(`${c.label}-এ যুক্ত হয়েছে`);
   };
 
   return (
@@ -100,15 +105,22 @@ export function SettingsScreen(_: SectionProps) {
         </Row>
         <Muted size={12}>প্রজেক্ট: {conn.firebase.projectId}</Muted>
         <Muted size={12}>ডাটাবেস: {conn.databaseId}</Muted>
-        <Muted size={12}>নকশা: {conn.schema === 'v2' ? 'নতুন (v2)' : 'এখনকার (v1)'}</Muted>
-        {!isDefaultConnection(conn) ? <Btn label="আগের প্রজেক্টে ফিরুন" kind="ghost" small onPress={reset} style={{ alignSelf: 'flex-start', marginTop: 8 }} /> : null}
+        <Muted size={12}>নকশা: {conn.schema === 'v2' ? 'Blaze-এর পরের (v2)' : 'এখনকার (v1)'}</Muted>
+        {isDefaultConnection(conn) ? (
+          <>
+            <Muted size={12} style={{ marginTop: 8 }}>ওয়েবসাইট এখনো পুরনো প্রজেক্টে লেখে। সেখানকার তথ্য দেখতে চাইলে নিচের বাটনে চাপুন।</Muted>
+            <Btn label="ওয়েবসাইটের পুরনো প্রজেক্টে যান" kind="ghost" small onPress={() => switchTo(OLD_CONNECTION)} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+          </>
+        ) : (
+          <Btn label="অ্যাপের প্রজেক্টে ফিরুন" kind="ghost" small onPress={() => switchTo(null)} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+        )}
       </Card>
 
       <Card style={{ marginTop: 12 }}>
         <H2>নতুন Firebase প্রজেক্টে যুক্ত করুন</H2>
         <Note
           tone="info"
-          text="Firebase কনসোল → Project settings → Your apps → Web app থেকে firebaseConfig অংশটা কপি করে নিচে পেস্ট করুন। নতুন প্রজেক্ট তৈরি হলে এখান থেকেই অ্যাডমিন অ্যাপ সেদিকে চলে যাবে, নতুন অ্যাপ বানাতে হবে না।"
+          text="অন্য কোনো Firebase প্রজেক্টে যেতে হলে Firebase কনসোল → Project settings → Your apps → Web app থেকে firebaseConfig অংশটা কপি করে নিচে পেস্ট করুন। নতুন অ্যাপ বানাতে হবে না।"
         />
         <Field label="Firebase সেটিংস" value={paste} onChange={setPaste} multiline placeholder={'{ "apiKey": "...", "projectId": "...", "appId": "..." }'} />
         <Field label="নাম (ইচ্ছা হলে)" value={label} onChange={setLabel} placeholder="যেমন: নতুন প্রজেক্ট" />

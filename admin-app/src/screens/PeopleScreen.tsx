@@ -13,7 +13,7 @@ import {
   type UserDetail,
   type UserRow,
 } from '../lib/data/peopleData';
-import { TIER_LABEL, bnDate, daysLeft, errText, toBn, toMillis } from '../lib/format';
+import { TIER_LABEL, bnDate, daysLeft, errText, PLAY_NOT_AVAILABLE, toBn, toMillis } from '../lib/format';
 import { Badge, Btn, C, Card, Chips, Divider, Field, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
@@ -59,7 +59,7 @@ export function PeopleScreen(_: SectionProps) {
       setItems(r.items);
       setCursor(r.cursor);
     } catch (e) {
-      setError(errText(e));
+      setError(filter === 'play' && String((e as { code?: string })?.code || '').includes('permission-denied') ? PLAY_NOT_AVAILABLE : errText(e));
       setItems([]);
     } finally {
       setLoading(false);
@@ -287,7 +287,7 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
           <Card style={{ marginTop: 12 }}>
             <H2>গুগল প্লে মেম্বারশিপ</H2>
             {d.playError ? (
-              <Muted>এই তথ্য পড়ার অনুমতি নেই বা পাওয়া যায়নি।</Muted>
+              <Muted>{PLAY_NOT_AVAILABLE}</Muted>
             ) : !play ? (
               <Muted>গুগল প্লে থেকে কোনো মেম্বারশিপ কেনেননি।</Muted>
             ) : (

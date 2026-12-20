@@ -1,16 +1,18 @@
 /**
  * Which Firebase project the admin app talks to.
  *
- * The defaults below are the project the site and the app use today. When the
- * new Firebase project is ready, either change DEFAULT_CONNECTION here, or open
- * সেটিংস → Firebase সংযোগ in the app and paste the new project's web settings
- * (saved on this computer/phone only). Nothing else in the app has to change.
+ * DEFAULT_CONNECTION is the app's own project ranna-shikhun-app (made
+ * 2026-12-20; the Android app uses it). OLD_CONNECTION is the AI Studio project
+ * the website still writes to. Another project can be pasted in সেটিংস →
+ * Firebase সংযোগ (saved on this computer/phone only); nothing else changes.
  *
  * schema:
- *   'v1' = today's database (appConfig/main, users with plan fields,
+ *   'v1' = the old layout (appConfig/main, users with plan fields,
  *          appMemberships, adUnlocks, subscriptionPlans, admins/moderators).
- *   'v2' = the new project's plan (mobile/docs/NEW_FIREBASE_SCHEMA.md on the
- *          mobile-app branch: config/app, entitlements, usage, plans, roles, stats).
+ *          Both projects use it today (phase 1, free Spark plan).
+ *   'v2' = phase 2 of the new project, once Blaze is on
+ *          (mobile/docs/NEW_FIREBASE_SCHEMA.md on the mobile-app branch:
+ *          config/app, entitlements, usage, plans, roles, stats).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -37,7 +39,25 @@ export interface Connection {
 }
 
 export const DEFAULT_CONNECTION: Connection = {
-  label: 'বর্তমান প্রজেক্ট (AI Studio)',
+  label: 'অ্যাপের প্রজেক্ট (ranna-shikhun-app)',
+  firebase: {
+    apiKey: 'AIzaSyB3iHrOF_5K7v-Wj440M7oAYhN5ZnEEAjI',
+    authDomain: 'ranna-shikhun-app.firebaseapp.com',
+    projectId: 'ranna-shikhun-app',
+    storageBucket: 'ranna-shikhun-app.firebasestorage.app',
+    messagingSenderId: '236481050131',
+    appId: '1:236481050131:web:746ceb2ab90f86ca7431e6',
+  },
+  databaseId: '(default)',
+  // Phase 1 of the new project (free Spark plan) keeps the old layout.
+  schema: 'v1',
+  // The old project's web client; the new project trusts it (same as the app).
+  googleWebClientId: '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com',
+};
+
+/** The old AI Studio project the website still uses; one tap away in সেটিংস. */
+export const OLD_CONNECTION: Connection = {
+  label: 'ওয়েবসাইটের পুরনো প্রজেক্ট (AI Studio)',
   firebase: {
     apiKey: 'AIzaSyATcZ4IFtvw5qV8W8FUv-NR5ZrlcrpdKSA',
     authDomain: 'gen-lang-client-0377471276.firebaseapp.com',

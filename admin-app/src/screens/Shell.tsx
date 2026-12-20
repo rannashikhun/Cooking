@@ -87,7 +87,7 @@ export function Shell() {
           {user?.email}
         </T>
         <T size={11} color="#9FBFA4" numberOfLines={1}>
-          {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? 'বর্তমান ডাটাবেস' : conn.label}
+          {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? 'অ্যাপের প্রজেক্ট' : conn.label}
         </T>
       </View>
     </View>

@@ -66,3 +66,7 @@ export function errText(e: unknown): string {
 
 /** Characters of a stored string → "123 KB". */
 export const kbText = (chars: number) => `${toBn(Math.max(1, Math.round(chars / 1024)))} KB`;
+
+/** Shown where Google Play membership data can't be read: on the free (Spark) plan there are no server functions to check Play purchases. */
+export const PLAY_NOT_AVAILABLE =
+  'ফ্রি (Spark) প্ল্যানে সার্ভার ফাংশন নেই, তাই গুগল প্লে থেকে কেনা মেম্বারশিপ যাচাই হয় না এবং এখানে দেখা যায় না।';
