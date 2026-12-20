@@ -261,7 +261,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
 
-  const lastServerSyncRef = useRef<number>(0);
+  const lastServerSyncRef = useRef<number>(Date.now());
   const lastVersionCheckRef = useRef<number>(0);
   const hasPendingAppUpdateRef = useRef<boolean>(false);
   const routeLoadingTimerRef = useRef<number | null>(null);
@@ -381,7 +381,10 @@ export default function App() {
 
   const syncCatalogFromServer = useCallback(async (force = false): Promise<void> => {
     const now = Date.now();
-    if (!force && now - lastServerSyncRef.current < 4000) return;
+    // The live listeners below already keep everything up to date. A whole re-read of the
+    // catalog costs one database read per recipe, so it runs at most every 30 minutes
+    // (the database has a daily read limit shared with the Android app).
+    if (!force && now - lastServerSyncRef.current < 30 * 60 * 1000) return;
     lastServerSyncRef.current = now;
     try {
       const fresh = await fetchLiveCatalogFromServer();
@@ -470,14 +473,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
     window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
 
-    // Background live sync from server + version check on navigation
+    // Version check on navigation (the catalog stays live through the listeners)
     Promise.allSettled([
       checkDeployedBuildUpdate(false).then((hasNewBuild) => {
         if (hasNewBuild && window.location.pathname === targetPath) {
           window.location.assign(targetPath);
         }
       }),
-      syncCatalogFromServer(false),
     ]).finally(() => {
       finishProgress();
     });
@@ -520,11 +522,11 @@ export default function App() {
       if (window.matchMedia('(max-width: 767px)').matches) {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
-      syncCatalogFromServer(false).finally(() => finishProgress());
+      finishProgress();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [startRouteProgress, syncCatalogFromServer]);
+  }, [startRouteProgress]);
 
   useEffect(() => {
     if (route.page === 'recipe-detail') {
@@ -704,7 +706,10 @@ export default function App() {
         }
         setCatalogHydrated(true);
       },
-      (error) => console.error('Recipes snapshot error:', error)
+      (error) => {
+        console.error('Recipes snapshot error:', error);
+        setCatalogHydrated(true);
+      }
     );
 
     const unsubCategories = onSnapshot(
@@ -775,10 +780,8 @@ export default function App() {
       (error) => console.error('SiteSettings snapshot error:', error)
     );
 
-    // Initial server check so live updates are guaranteed right away
-    syncCatalogFromServer(true).finally(() => {
-      setCatalogHydrated(true);
-    });
+    // No extra whole-catalog read on load: the listeners above read it once (and with the
+    // browser cache only changed documents after a reload).
 
     const handleVisibilityOrOnline = () => {
       if (document.visibilityState === 'visible') {
@@ -792,7 +795,7 @@ export default function App() {
     };
 
     const handleOnline = () => {
-      syncCatalogFromServer(true);
+      syncCatalogFromServer(false);
       checkDeployedBuildUpdate(true);
     };
 
