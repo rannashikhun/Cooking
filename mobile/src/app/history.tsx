@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router } from '../lib/nav';
 import React from 'react';
 import { FlatList } from 'react-native';
 import { RecipeCard } from '../components/RecipeCard';

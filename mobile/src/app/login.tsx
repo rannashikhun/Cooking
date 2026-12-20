@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { router } from '../lib/nav';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,

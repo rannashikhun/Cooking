@@ -1,5 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { router } from '../../lib/nav';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,7 +59,7 @@ export default function RecipeDetail() {
   const toast = useToast();
   const { width } = useWindowDimensions();
   const recipe = recipes.find((r) => r.id === id);
-  const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
+  const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds, retry } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
   const { hidden, onScroll } = useHideOnScroll();
   const bottomInset = useSafeAreaInsets().bottom;
   const [openedBefore, setOpenedBefore] = useState<boolean | null>(null);
@@ -198,11 +199,9 @@ export default function RecipeDetail() {
           {!isAdmin ? <QuotaBox premium={recipe.isPremium} counts={counts} openedBefore={Boolean(openedBefore)} locked={Boolean(lockReason)} loading={loading} showPlans={showPlans} openPlans={openPlans} /> : null}
 
           {loading ? (
-            <View style={{ paddingVertical: 30 }}>
-              <T center size={13} color={D.label}>ডায়েরীর পাতা লোড হচ্ছে...</T>
-            </View>
+            <Loader label="ডায়েরীর পাতা লোড হচ্ছে..." size={104} />
           ) : lockReason ? (
-            <LockCard reason={lockReason} freeUsed={freeUsed} showPlans={showPlans} openPlans={openPlans} recipeId={recipe.id} />
+            <LockCard reason={lockReason} freeUsed={freeUsed} showPlans={showPlans} openPlans={openPlans} recipeId={recipe.id} onRetry={retry} />
           ) : content ? (
             <View style={{ gap: 28 }}>
               {/* Ingredients */}
@@ -558,12 +557,14 @@ function LockCard({
   showPlans,
   openPlans,
   recipeId,
+  onRetry,
 }: {
   reason: NonNullable<LockReason>;
   freeUsed: number;
   showPlans: boolean;
   openPlans: () => void;
   recipeId: string;
+  onRetry: () => void;
 }) {
   const { user, adUnlocks } = useAuth();
   const { colors, theme } = useAppTheme();
@@ -624,6 +625,10 @@ function LockCard({
         ? 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে প্ল্যান আপগ্রেড করুন। আগে দেখা রেসিপিগুলো খোলাই থাকবে।'
         : 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আগে দেখা রেসিপিগুলো খোলাই থাকবে।',
     },
+    load_error: {
+      title: 'রেসিপিটি আনা যায়নি',
+      body: 'এই মুহূর্তে সার্ভার থেকে রেসিপিটি আনা যাচ্ছে না। একটু পরে নিজে থেকেই আবার চেষ্টা হবে, অথবা নিচের বোতামে চাপুন।',
+    },
     guest_limit: {
       title: `অতিথি হিসেবে ${toBengaliDigits(theme.guestFreeLimit)}টি রেসিপি দেখা শেষ`,
       body: 'লগইন করুন বা নতুন একাউন্ট খুলুন, তাহলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।',
@@ -633,12 +638,18 @@ function LockCard({
   return (
     <View style={{ borderRadius: 16, borderWidth: 1, borderColor: '#E5B83B80', backgroundColor: '#FFFDF6', padding: 22, alignItems: 'center', gap: 10 }}>
       <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E5B83B33', alignItems: 'center', justifyContent: 'center' }}>
-        <MaterialCommunityIcons name={reason === 'guest_limit' ? 'account-lock-outline' : reason === 'quota_basic' ? 'lock-outline' : 'crown'} size={26} color="#9A6E04" />
+        <MaterialCommunityIcons name={reason === 'load_error' ? 'wifi-refresh' : reason === 'guest_limit' ? 'account-lock-outline' : reason === 'quota_basic' ? 'lock-outline' : 'crown'} size={26} color="#9A6E04" />
       </View>
       <T bold size={18} center color={D.ink}>{t.title}</T>
       <T size={13.5} center color="#5A5044">{t.body}</T>
       <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
-        {!user ? (
+        {reason === 'load_error' ? (
+          <Pressable onPress={onRetry} style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="refresh" size={18} color="#FFF" />
+            <T bold color="#FFF">আবার চেষ্টা করুন</T>
+          </Pressable>
+        ) : null}
+        {!user && reason !== 'load_error' ? (
           <Pressable onPress={() => router.push({ pathname: '/login', params: { next: `/recipe/${recipeId}` } })} style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <Ionicons name="log-in-outline" size={18} color="#FFF" />
             <T bold color="#FFF">লগইন / একাউন্ট খুলুন</T>
@@ -665,7 +676,7 @@ function LockCard({
             </T>
           </Pressable>
         ) : null}
-        {showPlans && reason !== 'guest_limit' ? (
+        {showPlans && reason !== 'guest_limit' && reason !== 'load_error' ? (
           <Pressable onPress={openPlans} style={{ backgroundColor: '#F4C430', borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <MaterialCommunityIcons name="crown-outline" size={18} color="#1A1A1A" />
             <T bold color="#1A1A1A">{reason === 'premium' ? 'মেম্বারশিপ প্ল্যান দেখুন' : reason === 'plan_expired' ? 'প্ল্যান রিনিউ করুন' : 'প্ল্যান আপগ্রেড করুন'}</T>

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router } from './nav';
 import type { Recipe } from './types';
 
 /**

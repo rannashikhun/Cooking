@@ -1,3 +1,4 @@
+import { CookingMotion } from './AnimatedSplash';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React from 'react';
@@ -180,12 +181,12 @@ export function Input(props: TextInputProps & { label?: string; icon?: keyof typ
   );
 }
 
-export function Loader({ label }: { label?: string }) {
-  const { colors } = useAppTheme();
+/** The app's loader: the tossing pan from the loading screen. */
+export function Loader({ label, size = 110 }: { label?: string; size?: number }) {
   return (
-    <View style={{ padding: 40, alignItems: 'center', gap: 12 }}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      {label ? <T muted>{label}</T> : null}
+    <View style={{ paddingVertical: 34, paddingHorizontal: 20, alignItems: 'center', gap: 10 }}>
+      <CookingMotion width={size} />
+      {label ? <T muted size={13}>{label}</T> : null}
     </View>
   );
 }

@@ -2,7 +2,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC } from '../lib/appConfig';
 import { DEFAULT_APP_THEME, buildAppTheme, siteColorsFromDoc, sizeScale, type AppThemeConfig } from '../lib/appTheme';
-import { db } from '../lib/firebase';
+import { onReconnect } from '../lib/connection';
+import { publicDb as db } from '../lib/firebase';
 import { setLimits } from '../lib/limits';
 import { ensureFontLoaded, fontFamilies } from '../lib/fonts';
 import { localStore } from '../lib/localStore';
@@ -55,6 +56,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [siteColors, setSiteColors] = useState<Record<string, string>>(cached?.siteColors || {});
   const [fontReady, setFontReady] = useState<Record<string, boolean>>({ 'hind-siliguri': true });
 
+  // Read again when the internet or the app comes back (a failed listener does not retry by itself).
+  const [round, setRound] = useState(0);
+  useEffect(() => onReconnect(() => setRound((r) => r + 1)), []);
+
   useEffect(() => {
     const u1 = onSnapshot(
       doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC),
@@ -71,7 +76,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       u1();
       u2();
     };
-  }, []);
+  }, [round]);
 
   useEffect(() => {
     if (siteColorDoc) setSiteColors(siteColorsFromDoc(siteColorDoc) as Record<string, string>);

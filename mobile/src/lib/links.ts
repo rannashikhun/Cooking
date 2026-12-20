@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router } from './nav';
 import { Linking } from 'react-native';
 import type { AppLinkType } from './appConfig';
 import { openRecipe } from './premiumGate';

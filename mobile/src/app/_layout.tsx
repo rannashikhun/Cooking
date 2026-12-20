@@ -10,14 +10,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdPreviewHost } from '../components/AdPreviewHost';
 import { PremiumGateHost } from '../components/PremiumGate';
 import { AnimatedSplash } from '../components/AnimatedSplash';
+import { RouteLoader } from '../components/RouteLoader';
 import { MonetizationBridge } from '../components/Monetization';
 import { OfflineFavoritesSync, OfflineGate } from '../components/Offline';
 import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { DataProvider, useData } from '../context/DataContext';
 import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
-import { ToastProvider } from '../context/ToastContext';
+import { ToastProvider, useToast } from '../context/ToastContext';
 import { UiProvider } from '../context/UiContext';
 import { GOOGLE_WEB_CLIENT_ID } from '../lib/config';
 import { ensureFontLoaded, FONT_FACES } from '../lib/fonts';
@@ -53,6 +54,8 @@ export default function RootLayout() {
             <ToastProvider>
               <UiProvider>
                 <AppStack />
+                <RouteLoader />
+                <SessionNotice />
                 <SideMenu />
                 <OfflineFavoritesSync />
                 <OfflineGate />
@@ -64,6 +67,18 @@ export default function RootLayout() {
       </DataProvider>
     </SafeAreaProvider>
   );
+}
+
+/** Tells the person once when the app had to sign them out because their saved sign-in stopped working. */
+function SessionNotice() {
+  const { sessionEnded, clearSessionEnded } = useAuth();
+  const toast = useToast();
+  useEffect(() => {
+    if (!sessionEnded) return;
+    toast('আপনার লগইনের মেয়াদ শেষ হয়েছে। আবার লগইন করুন।');
+    clearSessionEnded();
+  }, [sessionEnded, toast, clearSessionEnded]);
+  return null;
 }
 
 /** The website's loading screen, shown while the first recipes arrive (at least ~3 s so the pan tosses a few times, at most ~6 s). */

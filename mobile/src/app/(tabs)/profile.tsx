@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router } from '../../lib/nav';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
@@ -15,19 +15,53 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { PRIVACY_URL } from '../../lib/config';
 import { formatBengaliDate, toBengaliDigits } from '../../lib/format';
 import {
-  FREE_RECIPE_LIMIT,
   formatUserContact,
+  getLocalRecipeReads,
   getSubscriptionExpiresMillis,
-  getUserFreeUnlockedIds,
   getUserPremiumQuota,
   getUserPremiumUnlockedIds,
   isPaidPlanActive,
 } from '../../lib/service';
+import { dhakaDay } from '../../lib/membership';
+import type { Recipe, UserProfile } from '../../lib/types';
 
 const PLAN_NAMES: Record<string, string> = { basic: 'বেসিক', standard: 'স্ট্যান্ডার্ড', pro: 'প্রো' };
 
+/** Member card colours by package: free green, Standard blue, Pro gold, ended grey. */
+const CARD_COLORS = {
+  free: { from: '#256B43', to: '#4CAF7A', badge: '#E3F5E8' },
+  standard: { from: '#1F5F99', to: '#3B8FD1', badge: '#E1EEFA' },
+  pro: { from: '#A9780A', to: '#E2B73B', badge: '#FFF6DA' },
+  expired: { from: '#5E6670', to: '#9AA3AD', badge: '#EEF0F2' },
+};
+
+/**
+ * How many free and premium recipes this person has opened: everything the
+ * account records (opened free recipes, unlocked premium ones, ad unlocks, the
+ * last 50 views) plus every recipe opened on this phone. Each recipe counts once.
+ */
+function viewedCounts(user: UserProfile, recipes: Recipe[], adIds: string[]): { free: number; premium: number } {
+  const ids = new Set<string>([
+    ...(user.freeUnlockedRecipeIds || []),
+    ...(user.premiumUnlockedRecipeIds || []),
+    ...adIds,
+    ...(user.viewedHistory || []).map((h) => h.recipeId),
+    ...getLocalRecipeReads(`rs_all_reads_${user.uid}`),
+  ]);
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  let free = 0;
+  let premium = 0;
+  for (const id of ids) {
+    const r = byId.get(id);
+    if (!r) continue;
+    if (r.isPremium) premium += 1;
+    else free += 1;
+  }
+  return { free, premium };
+}
+
 export default function Profile() {
-  const { user, signOut, unreadMessages } = useAuth();
+  const { user, signOut, unreadMessages, adUnlocks } = useAuth();
   const { recipes, plans } = useData();
   const { colors, theme } = useAppTheme();
   const [deleting, setDeleting] = useState(false);
@@ -88,8 +122,12 @@ export default function Profile() {
   const paid = isPaidPlanActive(user);
   const expMs = getSubscriptionExpiresMillis(user.subscriptionExpiresAt);
   const isAdmin = user.role === 'admin';
-  const freeUsed = Math.min(getUserFreeUnlockedIds(user, recipes).length, FREE_RECIPE_LIMIT);
   const premiumUsed = getUserPremiumUnlockedIds(user, recipes).length;
+  const viewed = viewedCounts(user, recipes, adUnlocks.recipeIds);
+  // Premium recipes a free member opened today by watching an ad, against the daily limit.
+  const adToday = adUnlocks.day === dhakaDay() ? adUnlocks.dayCount : 0;
+  const adLimit = theme.adUnlocksPerDay;
+  const showAdLimit = !paid && theme.adsEnabled && adLimit > 0;
   const premiumQuota = getUserPremiumQuota(user, plans, recipes);
   const planName = PLAN_NAMES[user.subscriptionPlan] || user.subscriptionPlan;
   const expired = user.subscriptionStatus === 'expired' && user.subscriptionPlan !== 'basic';
@@ -111,9 +149,14 @@ export default function Profile() {
     </View>
   );
 
-  const card = paid
-    ? { from: '#A9780A', to: '#E2B73B', text: '#FFF', sub: 'rgba(255,255,255,0.88)', light: true }
-    : { from: '#FFFDF8', to: '#F6EFDF', text: '#2C1108', sub: '#7A6F60', light: false };
+  const tone = paid
+    ? user.subscriptionPlan === 'pro'
+      ? CARD_COLORS.pro
+      : CARD_COLORS.standard
+    : expired
+      ? CARD_COLORS.expired
+      : CARD_COLORS.free;
+  const card = { ...tone, text: '#FFF', sub: 'rgba(255,255,255,0.88)', light: true };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -148,21 +191,21 @@ export default function Profile() {
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Stat n={(user.favoriteRecipeIds || []).length} label="প্রিয় রেসিপি" />
-            <Stat n={(user.viewedHistory || []).length} label="দেখা রেসিপি" />
-            <Stat n={premiumUsed} label="প্রিমিয়াম খোলা" />
+            <Stat n={viewed.free} label="ফ্রি রেসিপি দেখা" />
+            <Stat n={viewed.premium} label="প্রিমিয়াম দেখা" />
           </View>
         </View>
 
         {/* Member card */}
         {!isAdmin ? (
-          <View style={{ borderRadius: 22, overflow: 'hidden', padding: 18, gap: 14, borderWidth: paid ? 0 : 1, borderColor: '#EDE3CC' }}>
+          <View style={{ borderRadius: 22, overflow: 'hidden', padding: 18, gap: 14 }}>
             <Gradient from={card.from} to={card.to} />
-            <View style={{ position: 'absolute', right: -20, bottom: -30, opacity: paid ? 0.18 : 0.08 }}>
-              <CrownBadge size={130} color={paid ? '#FFF' : '#C69214'} />
+            <View style={{ position: 'absolute', right: -20, bottom: -30, opacity: 0.16 }}>
+              <CrownBadge size={130} color="#FFF" />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: paid ? 'rgba(255,255,255,0.2)' : '#FBF1D8', alignItems: 'center', justifyContent: 'center' }}>
-                <CrownBadge size={22} color={paid ? '#FFF' : '#C69214'} />
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                {paid ? <CrownBadge size={22} color="#FFF" /> : <Ionicons name="leaf" size={21} color="#FFF" />}
               </View>
               <View style={{ flex: 1 }}>
                 <T size={11.5} color={card.sub} style={{ letterSpacing: 0.4 }}>
@@ -184,11 +227,22 @@ export default function Profile() {
               ) : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 14 }}>
-              <QuotaBar label="ফ্রি রেসিপি" used={freeUsed} total={0} text="সব খোলা" light={card.light} />
-              <QuotaBar label="প্রিমিয়াম" used={premiumUsed} total={premiumQuota} light={card.light} />
+              <QuotaBar label="ফ্রি রেসিপি" used={viewed.free} total={0} text="সব খোলা" light={card.light} />
+              {paid ? (
+                <QuotaBar label="প্রিমিয়াম" used={premiumUsed} total={premiumQuota} light={card.light} />
+              ) : showAdLimit ? (
+                <QuotaBar label="আজকের প্রিমিয়াম (বিজ্ঞাপন দেখে)" used={adToday} total={adLimit} light={card.light} />
+              ) : null}
             </View>
+            {showAdLimit ? (
+              <T size={11.5} color={card.sub}>
+                {adToday >= adLimit
+                  ? 'আজকের প্রিমিয়াম রেসিপি দেখা শেষ। কাল আবার দেখতে পারবেন।'
+                  : `আজ আরও ${toBengaliDigits(adLimit - adToday)}টি প্রিমিয়াম রেসিপি বিজ্ঞাপন দেখে খুলতে পারবেন।`}
+              </T>
+            ) : null}
             {showPlans && !paid ? (
-              <Pressable onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#C69214', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 }}>
+              <Pressable onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 }}>
                 <CrownBadge size={15} color="#FFF" />
                 <T bold size={13} color="#FFF">
                   {expired ? 'প্ল্যান রিনিউ করুন' : 'প্রিমিয়াম প্ল্যান দেখুন'}

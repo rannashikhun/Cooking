@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router } from '../lib/nav';
 import React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { Button, Card, Empty, T } from '../components/ui';

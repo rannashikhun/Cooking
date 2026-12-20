@@ -36,9 +36,17 @@ function makeAuth(): Auth {
 
 export const auth: Auth = makeAuth();
 
+/**
+ * On the phone Firestore talks over long polling. The default streaming link can
+ * get stuck in React Native, so the app showed "no internet" while the internet
+ * worked; long polling is the way Firebase recommends for React Native.
+ */
+const FIRESTORE_SETTINGS =
+  Platform.OS === 'web' ? { experimentalAutoDetectLongPolling: true } : { experimentalForceLongPolling: true };
+
 export const db: Firestore = initializeFirestore(
   app,
-  { experimentalAutoDetectLongPolling: true },
+  FIRESTORE_SETTINGS,
   FIRESTORE_DATABASE_ID
 );
 
@@ -51,6 +59,6 @@ export const db: Firestore = initializeFirestore(
 const publicApp = getApps().find((a) => a.name === 'public-read') ?? initializeApp(firebaseConfig, 'public-read');
 export const publicDb: Firestore = initializeFirestore(
   publicApp,
-  { experimentalAutoDetectLongPolling: true },
+  FIRESTORE_SETTINGS,
   FIRESTORE_DATABASE_ID
 );

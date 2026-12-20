@@ -1,5 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router } from '../../lib/nav';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
@@ -22,7 +22,7 @@ const DISMISSED_KEY = 'dismissed-notices';
 
 export default function Home() {
   const { theme, colors, radius } = useAppTheme();
-  const { recipes, categories, tips, blogPosts, loaded, error } = useData();
+  const { recipes, categories, tips, blogPosts, loaded, error, errorKind, reload } = useData();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
@@ -137,7 +137,7 @@ export default function Home() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setTimeout(() => setRefreshing(false), 800); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload(); setTimeout(() => setRefreshing(false), 1200); }} />}
       >
         <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
           <SearchBox value={q} onChangeText={setQ} placeholder="কোন রেসিপি খুঁজছেন?" />
@@ -157,7 +157,24 @@ export default function Home() {
         ) : !loaded ? (
           <Loader label="রেসিপি আসছে..." />
         ) : error && recipes.length === 0 ? (
-          <Empty icon="cloud-offline-outline" title="ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না" text="সংযোগ চালু করে আবার চেষ্টা করুন।" />
+          <Empty
+            icon={errorKind === 'busy' ? 'time-outline' : 'cloud-offline-outline'}
+            title={errorKind === 'busy' ? 'রেসিপি আনতে একটু দেরি হচ্ছে' : 'রেসিপি আনা যাচ্ছে না'}
+            text={
+              errorKind === 'busy'
+                ? 'সার্ভার এই মুহূর্তে ব্যস্ত। কিছুক্ষণ পর নিজে থেকেই আবার চেষ্টা হবে।'
+                : 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'
+            }
+            action={
+              <Pressable
+                onPress={reload}
+                style={{ marginTop: 6, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Ionicons name="refresh" size={17} color="#FFF" />
+                <T bold color="#FFF">আবার চেষ্টা করুন</T>
+              </Pressable>
+            }
+          />
         ) : (
           <>
             <RenewNotice style={{ marginHorizontal: 16, marginTop: 14 }} />

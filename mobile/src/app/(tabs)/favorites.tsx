@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router } from '../../lib/nav';
 import React from 'react';
 import { FlatList, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';

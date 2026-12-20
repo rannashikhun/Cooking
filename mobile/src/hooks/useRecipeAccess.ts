@@ -1,9 +1,9 @@
-import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
-import { db, publicDb } from '../lib/firebase';
+import { isPermissionError, onReconnect } from '../lib/connection';
+import { loadContent, saveContent } from '../lib/contentCache';
 import {
   FREE_RECIPE_LIMIT,
   GUEST_READS_KEY,
@@ -22,7 +22,8 @@ import {
 import { toBengaliDigits as toBn } from '../lib/format';
 import type { Recipe, RecipeContent } from '../lib/types';
 
-export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | 'guest_limit' | null;
+/** load_error: the recipe could not be fetched (connection), not a limit. */
+export type LockReason = 'premium' | 'plan_expired' | 'quota_basic' | 'quota_paid' | 'guest_limit' | 'load_error' | null;
 
 
 export interface AccessCounts {
@@ -51,13 +52,14 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
   const [loading, setLoading] = useState(true);
   const [lockReason, setLockReason] = useState<LockReason>(null);
   const [guestTick, setGuestTick] = useState(0);
+  // Bumped by the retry button, or when the internet comes back after a failed load.
+  const [retryTick, setRetryTick] = useState(0);
 
   const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
     if (!recipe) return;
     let active = true;
-    let unsubContent: (() => void) | null = null;
     setLoading(true);
 
     const show = (c: RecipeContent | null) => {
@@ -72,31 +74,38 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       setLockReason(reason);
       setLoading(false);
     };
-    const live = (fallback: LockReason) => {
-      unsubContent = onSnapshot(
-        doc(recipe.isPremium ? db : publicDb, 'recipes', recipe.id, 'content', 'detail'),
-        (snap) => {
-          if (!active) return;
-          if (snap.exists()) show(snap.data() as RecipeContent);
-        },
-        () => lock(fallback)
-      );
-    };
     const history = () => {
       if (user) {
+        // Every recipe this person opens on this phone, for the profile's counts
+        // (the account itself keeps only the last 50).
+        saveLocalRecipeRead(recipe.id, `rs_all_reads_${user.uid}`, 3000);
         recordRecipeViewHistory(user.uid, user.viewedHistory || [], recipe.id).then((hist) => {
           if (active) updateUser({ viewedHistory: hist });
         });
       }
     };
 
+    // Reads the recipe from the server, keeps a copy on the phone, and falls back to that
+    // copy when the server can't answer (no internet, or the database's daily limit is used up).
+    const fetchContent = async (premium: boolean) => {
+      try {
+        const res = await fetchRecipeContent(recipe.id, premium, true);
+        if (res.content) saveContent(recipe.id, res.content);
+        return res;
+      } catch (e) {
+        if (isPermissionError(e)) throw e;
+        const kept = await loadContent(recipe.id);
+        if (kept) return { content: kept, locked: false };
+        throw e;
+      }
+    };
+
     const run = async () => {
       if (isAdmin) {
-        const res = await fetchRecipeContent(recipe.id, recipe.isPremium, true);
+        const res = await fetchContent(recipe.isPremium);
         if (res.locked) return lock('premium');
         show(res.content);
         history();
-        live('premium');
         return;
       }
 
@@ -107,20 +116,18 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         const totalQuota = getUserPremiumQuota(user, plans, recipes);
 
         if (currentPremiumIds.includes(recipe.id)) {
-          const res = await fetchRecipeContent(recipe.id, true, true);
+          const res = await fetchContent(true);
           if (res.locked) return lock('premium');
           show(res.content);
           history();
-          live('premium');
           return;
         }
         // Opened earlier by watching an ad (the server checked the reward).
         if (user && adUnlocks.recipeIds.includes(recipe.id)) {
-          const res = await fetchRecipeContent(recipe.id, true, true);
+          const res = await fetchContent(true);
           if (res.locked) return lock('premium');
           show(res.content);
           history();
-          live('premium');
           return;
         }
         if (!paidActive || !user) {
@@ -144,11 +151,10 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         if (updated.length >= totalQuota) {
           notifyProLimitReached(user.uid, totalQuota, purchasesEnabled).catch(() => {});
         }
-        const res = await fetchRecipeContent(recipe.id, true, true);
+        const res = await fetchContent(true);
         if (res.locked) return lock('quota_paid');
         show(res.content);
         history();
-        live('quota_paid');
         return;
       }
 
@@ -165,30 +171,43 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       if (!already) {
         if (user) {
           if (currentFreeIds.length < FREE_RECIPE_LIMIT) {
-            const updated = await recordFreeRecipeUnlock(user.uid, currentFreeIds, recipe.id, paidActive);
-            if (!active) return;
-            updateUser({ freeUnlockedRecipeIds: updated });
+            // Only for the website's own count; if saving fails the recipe still opens.
+            recordFreeRecipeUnlock(user.uid, currentFreeIds, recipe.id, paidActive)
+              .then((updated) => {
+                if (active) updateUser({ freeUnlockedRecipeIds: updated });
+              })
+              .catch(() => {});
           }
         } else {
           saveLocalRecipeRead(recipe.id, GUEST_READS_KEY, Math.max(guestLimit, 25));
           setGuestTick((t) => t + 1);
         }
       }
-      const res = await fetchRecipeContent(recipe.id, false, true);
-      if (res.locked) return lock('quota_basic');
+      const res = await fetchContent(false);
+      // Free recipes are open to everyone, so a refusal here is a connection problem, not a limit.
+      if (res.locked) return lock('load_error');
       show(res.content);
       history();
-      live('quota_basic');
     };
 
-    run().catch(() => lock(recipe.isPremium && !isPaidPlanActive(user) ? 'premium' : 'quota_basic'));
+    run().catch((e) => {
+      if (isPermissionError(e) && recipe.isPremium) return lock(isPaidPlanActive(user) ? 'quota_paid' : 'premium');
+      lock('load_error');
+    });
 
     return () => {
       active = false;
-      unsubContent?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id), guestLimit]);
+  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id), guestLimit, retryTick]);
+
+  // After a failed load, try again by itself when the internet or the app comes back.
+  useEffect(() => {
+    if (lockReason !== 'load_error') return;
+    return onReconnect(() => setRetryTick((t) => t + 1));
+  }, [lockReason]);
+
+  const retry = () => setRetryTick((t) => t + 1);
 
   const freeIds = getUserFreeUnlockedIds(user, recipes);
   const premiumIds = getUserPremiumUnlockedIds(user, recipes);
@@ -204,5 +223,5 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
     premiumLeft: paid ? Math.max(0, premiumQuota - premiumIds.length) : 0,
     alreadyOpen: false,
   };
-  return { content, loading, lockReason, freeUsed, guestTick, counts, freeIds, premiumIds, adUnlockedIds: adUnlocks.recipeIds };
+  return { content, loading, lockReason, freeUsed, guestTick, counts, freeIds, premiumIds, adUnlockedIds: adUnlocks.recipeIds, retry };
 }

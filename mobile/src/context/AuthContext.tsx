@@ -1,7 +1,8 @@
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
-import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppTheme } from './ThemeContext';
+import { backoff, isPermissionError, onReconnect } from '../lib/connection';
 import { auth, db } from '../lib/firebase';
 import { localStore } from '../lib/localStore';
 import {
@@ -29,6 +30,8 @@ interface AuthState {
   playMembership: PlayMembership | null;
   updateUser: (patch: Partial<UserProfile>) => void;
   signOut: () => Promise<void>;
+  sessionEnded: boolean;
+  clearSessionEnded: () => void;
 }
 
 export interface AdUnlocks {
@@ -47,6 +50,9 @@ export interface PlayMembership {
   expiresAtMs: number;
   productId: string;
 }
+
+/** Sign-in errors that mean the saved sign-in is no longer valid (not just a bad connection). */
+const DEAD_SESSION_CODES = new Set(['auth/user-token-expired', 'auth/invalid-user-token', 'auth/user-disabled', 'auth/user-not-found']);
 
 const EMPTY_AD_UNLOCKS: AdUnlocks = { recipeIds: [], day: '', dayCount: 0 };
 
@@ -139,6 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [lastThread, setLastThread] = useState<LastThread | null>(null);
   const [adUnlocks, setAdUnlocks] = useState<AdUnlocks>(EMPTY_AD_UNLOCKS);
   const [playMembership, setPlayMembership] = useState<PlayMembership | null>(null);
+  /** True after the app signed the person out because their saved sign-in stopped working. */
+  const [sessionEnded, setSessionEnded] = useState(false);
   // The desktop software's buying switch, read when writing the plan-expiry notice.
   const { theme } = useAppTheme();
   const buyRef = useRef(theme.purchasesEnabled);
@@ -159,26 +167,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userDocUnsub = notifUnsub = threadUnsub = adUnsub = playUnsub = null;
     };
 
-    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
-      stopAll();
-      setFirebaseUser(fbUser);
-      if (!fbUser) {
-        setUser(null);
-        setNotifications([]);
-        setUnreadMessages(0);
-        setLastThread(null);
-        setAdUnlocks(EMPTY_AD_UNLOCKS);
-        setPlayMembership(null);
-        setReady(true);
-        return;
+    let current: User | null = null;
+    let healthy = false;
+    let failures = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearRetry = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+    };
+    const scheduleRetry = (fbUser: User) => {
+      healthy = false;
+      if (retryTimer || current !== fbUser) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (current !== fbUser) return;
+        stopAll();
+        attach(fbUser, readCachedProfile(fbUser.uid));
+      }, backoff(failures));
+      failures += 1;
+    };
+    /** A sign-in that Firebase no longer accepts would keep every read failing: sign out instead. */
+    const checkSession = async (fbUser: User) => {
+      try {
+        await fbUser.getIdToken(true);
+      } catch (e) {
+        const code = (e as { code?: string } | null)?.code || '';
+        if (DEAD_SESSION_CODES.has(code) && current === fbUser) {
+          setSessionEnded(true);
+          await fbSignOut(auth).catch(() => {});
+        }
       }
-      const cached = readCachedProfile(fbUser.uid);
-      if (cached) {
-        setUser(cached);
-        setReady(true);
-      }
+    };
+    let generation = 0;
+    const attach = async (fbUser: User, cached: UserProfile | null) => {
+      const mine = ++generation;
       try {
         const profile = await syncUserProfile(fbUser);
+        // A newer attempt (or a sign-out) started while this one waited.
+        if (mine !== generation || current !== fbUser) return;
         setUser(profile);
         checkAndNotifyPlanExpiry(profile, buyRef.current).catch(() => {});
         mergeGuestFreeReads(profile)
@@ -188,7 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .catch(() => {});
 
         notifUnsub = onSnapshot(
-          query(collection(db, 'users', fbUser.uid, 'notifications'), orderBy('createdAt', 'desc')),
+          query(collection(db, 'users', fbUser.uid, 'notifications'), orderBy('createdAt', 'desc'), limit(40)),
           (snap) =>
             setNotifications(
               snap.docs
@@ -233,6 +259,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userDocUnsub = onSnapshot(
           doc(db, 'users', fbUser.uid),
           (snap) => {
+            if (!snap.metadata.fromCache) {
+              healthy = true;
+              failures = 0;
+            }
             if (snap.exists()) {
               const data = snap.data() as UserProfile;
               const verifiedAdmin =
@@ -279,18 +309,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               syncUserProfile(fbUser).then(setUser).catch(() => {});
             }
           },
-          () => {}
+          (e) => {
+            // A dropped connection or a stale sign-in: subscribe again a little later.
+            if (!isPermissionError(e)) scheduleRetry(fbUser);
+          }
         );
       } catch {
-        // Firestore could not be reached: stay signed in with what we know.
+        if (mine !== generation || current !== fbUser) return;
+        // Firestore could not be reached: stay signed in with what we know, and try again soon.
         setUser((prev) => (prev && prev.uid === fbUser.uid ? prev : cached || fallbackProfile(fbUser)));
+        scheduleRetry(fbUser);
+        checkSession(fbUser);
       } finally {
         setReady(true);
       }
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      stopAll();
+      clearRetry();
+      generation += 1;
+      current = fbUser;
+      failures = 0;
+      healthy = false;
+      setFirebaseUser(fbUser);
+      if (!fbUser) {
+        setUser(null);
+        setNotifications([]);
+        setUnreadMessages(0);
+        setLastThread(null);
+        setAdUnlocks(EMPTY_AD_UNLOCKS);
+        setPlayMembership(null);
+        setReady(true);
+        return;
+      }
+      const cached = readCachedProfile(fbUser.uid);
+      if (cached) {
+        setUser(cached);
+        setReady(true);
+      }
+      await attach(fbUser, cached);
     });
 
+    // When the internet or the app comes back, and the profile listener is not live, start it again.
+    const unsubReconnect = onReconnect(() => {
+      if (current && !healthy) {
+        clearRetry();
+        stopAll();
+        attach(current, readCachedProfile(current.uid));
+      }
+    });
     return () => {
       unsubAuth();
+      unsubReconnect();
+      clearRetry();
       stopAll();
     };
   }, []);
@@ -315,6 +387,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await fbSignOut(auth);
   }, []);
 
+  const clearSessionEnded = useCallback(() => setSessionEnded(false), []);
+
   const value = useMemo<AuthState>(
     () => ({
       ready,
@@ -328,8 +402,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastThread,
       updateUser,
       signOut,
+      sessionEnded,
+      clearSessionEnded,
     }),
-    [ready, firebaseUser, user, notifications, adUnlocks, playMembership, unreadMessages, lastThread, updateUser, signOut]
+    [ready, firebaseUser, user, notifications, adUnlocks, playMembership, unreadMessages, lastThread, updateUser, signOut, sessionEnded, clearSessionEnded]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

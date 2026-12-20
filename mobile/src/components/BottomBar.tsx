@@ -1,5 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router } from '../lib/nav';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
