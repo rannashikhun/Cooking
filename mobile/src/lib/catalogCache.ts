@@ -19,8 +19,6 @@ export interface CatalogCache {
   newest: Record<string, number>;
   lists: Record<string, Array<Record<string, unknown>>>;
   docs: Record<string, Record<string, unknown> | null>;
-  /** When the GitHub copy this phone last took in was made (ms). */
-  backupAt?: number;
 }
 
 const FILE_NAME = 'rs-catalog-v1.json';
@@ -30,7 +28,7 @@ export function emptyCatalog(): CatalogCache {
   return { version: 1, fullAt: {}, newest: {}, lists: {}, docs: {} };
 }
 
-export function reviveTimestamps(_key: string, value: unknown): unknown {
+function revive(_key: string, value: unknown): unknown {
   if (value && typeof value === 'object') {
     const v = value as { seconds?: unknown; nanoseconds?: unknown; type?: unknown };
     if (
@@ -51,7 +49,7 @@ export function reviveTimestamps(_key: string, value: unknown): unknown {
 function parse(text: string | null | undefined): CatalogCache | null {
   if (!text) return null;
   try {
-    const c = JSON.parse(text, reviveTimestamps) as CatalogCache;
+    const c = JSON.parse(text, revive) as CatalogCache;
     if (c && c.version === 1 && c.lists && c.docs) return c;
   } catch {
     // a broken copy is ignored and rebuilt from the server

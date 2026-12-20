@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { isPermissionError, onReconnect } from '../lib/connection';
-import { backupContent } from '../lib/backup';
 import { loadContent, saveContent } from '../lib/contentCache';
 import {
   FREE_RECIPE_LIMIT,
@@ -97,14 +96,6 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         if (isPermissionError(e)) throw e;
         const kept = await loadContent(recipe.id);
         if (kept) return { content: kept, locked: false };
-        // Free recipes are also kept in the GitHub copy (premium ones never are).
-        if (!premium) {
-          const copy = await backupContent(recipe.id);
-          if (copy) {
-            saveContent(recipe.id, copy);
-            return { content: copy, locked: false };
-          }
-        }
         throw e;
       }
     };
