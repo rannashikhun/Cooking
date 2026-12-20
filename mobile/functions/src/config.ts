@@ -3,8 +3,8 @@
  */
 export const REGION = 'asia-south1';
 export const PACKAGE_NAME = 'com.rannashikhun.app';
-/** Firestore database the site and app use (not the default one). */
-export const DATABASE_ID = 'ai-studio-4db24193-56bc-4d6e-aace-0daba88069a3';
+/** Firestore database of the ranna-shikhun-app project (the default one). */
+export const DATABASE_ID = '(default)';
 /** Pub/Sub topic that Google Play sends Real-time developer notifications to. */
 export const RTDN_TOPIC = 'play-billing';
 

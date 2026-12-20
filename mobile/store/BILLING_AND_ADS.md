@@ -42,7 +42,7 @@ Play Console → অ্যাপ → **Monetize with Play → Products → Subsc
 2. Apps → Add app → Android → অ্যাপ প্রকাশের আগে হলে "No" দিয়ে নাম লিখুন। App ID (`ca-app-pub-…~…`) পাবেন।
 3. Ad units বানান: **Banner** (Anchored adaptive), **Interstitial**, **Rewarded**।
 4. Rewarded ad unit এ **Server-side verification** চালু করে Callback URL দিন:
-   `https://asia-south1-gen-lang-client-0377471276.cloudfunctions.net/admobRewardCheck`
+   `https://asia-south1-ranna-shikhun-app.cloudfunctions.net/admobRewardCheck`
    (নিচের ৩ নম্বর ধাপে ফাংশন বসানোর পর)।
 5. Privacy & messaging → GDPR/US message বানিয়ে প্রকাশ করুন (অ্যাপ নিজে থেকে এই সম্মতির বার্তা দেখায়)।
 6. ID গুলো অ্যাপে বসাতে: `app.json` এর `react-native-google-mobile-ads` প্লাগইনে `androidAppId`, আর `src/lib/adConfig.ts` এ তিনটি unit ID ও `useTestAds: false`। আপনি ID দিলে এটা করে দেওয়া হবে। নিজের ফোনে আসল বিজ্ঞাপনে ক্লিক করবেন না (একাউন্ট বন্ধ হতে পারে)।
@@ -53,8 +53,8 @@ Play Console → অ্যাপ → **Monetize with Play → Products → Subsc
 
 1. Firebase প্রজেক্টকে **Blaze (pay as you go)** প্ল্যানে নিন। এই পরিমাণ ব্যবহারে সাধারণত ফ্রি সীমার মধ্যেই থাকে, তবে কার্ড লাগে।
 2. Google Cloud Console এ **Google Play Android Developer API** চালু করুন।
-3. Play Console → **Users and permissions → Invite new users**: ফাংশনের সার্ভিস একাউন্ট (`gen-lang-client-0377471276@appspot.gserviceaccount.com`, অথবা Cloud Console → IAM এ "Default compute service account") যোগ করে "View financial data" আর "Manage orders and subscriptions" অনুমতি দিন।
-4. Pub/Sub এ `play-billing` নামে topic বানান, তাতে `google-play-developer-notifications@system.gserviceaccount.com` কে "Pub/Sub Publisher" দিন। Play Console → Monetization setup → Real-time developer notifications এ topic দিন: `projects/gen-lang-client-0377471276/topics/play-billing`।
+3. Play Console → **Users and permissions → Invite new users**: ফাংশনের সার্ভিস একাউন্ট (`ranna-shikhun-app@appspot.gserviceaccount.com`, অথবা Cloud Console → IAM এ "Default compute service account") যোগ করে "View financial data" আর "Manage orders and subscriptions" অনুমতি দিন।
+4. Pub/Sub এ `play-billing` নামে topic বানান, তাতে `google-play-developer-notifications@system.gserviceaccount.com` কে "Pub/Sub Publisher" দিন। Play Console → Monetization setup → Real-time developer notifications এ topic দিন: `projects/ranna-shikhun-app/topics/play-billing`।
 5. ফাংশন বসানো (একবার): `cd mobile && npx firebase-tools deploy --only functions`।
 6. Firestore rules এ নতুন অংশ যোগ করে প্রকাশ: `mobile/firebase/RULES_FOR_ADS_AND_BILLING.md`।
 

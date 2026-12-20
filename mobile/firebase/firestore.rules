@@ -1,288 +1,931 @@
 rules_version = '2';
-
-// Firestore rules for the NEW Firebase project (ranna-shikhun-app, (default) database).
-// Data model: mobile/docs/NEW_FIREBASE_SCHEMA.md
-// Not for the old project (gen-lang-client-0377471276); that one keeps its own rules.
-//
-// Cloud Functions and the migration script use the Admin SDK, so these rules
-// don't limit them. "functions only" below means: no client may write it.
-
+// Firestore rules for the NEW project ranna-shikhun-app, (default) database, free (Spark) plan.
+// Same collections and fields as the old project, so the site's and app's tested rules carry over.
+// Added on top: the app's newer appConfig fields, and Google Play membership documents that only
+// server functions will write once the project is on Blaze. The full redesign for Blaze is
+// firestore.v2-blaze.rules (not published).
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ---------- helpers ----------
-    function signedIn() {
-      return request.auth != null;
+    // Google Play membership state for the app; written only by server functions (Blaze, later).
+    match /appMemberships/{userId} {
+      allow get: if request.auth != null && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
     }
-    function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
+    match /playPurchases/{key} {
+      allow read, write: if false;
     }
-    function ownerEmail() {
-      return signedIn() && request.auth.token.email_verified == true &&
-        request.auth.token.email == 'rannashikhun@gmail.com';
-    }
-    function roleDoc() {
-      return /databases/$(database)/documents/roles/$(request.auth.uid);
-    }
-    function role() {
-      return exists(roleDoc()) ? get(roleDoc()).data.get('role', '') : '';
-    }
-    function isAdmin() {
-      return ownerEmail() || (signedIn() && role() == 'admin');
-    }
-    function isStaff() {
-      return ownerEmail() || (signedIn() && role() in ['admin', 'moderator']);
-    }
-    // Bangladesh day number (UTC+6), the day an ad unlock belongs to.
-    function dayNum() {
-      return math.floor((request.time.toMillis() + 21600000) / 86400000);
-    }
-    function appConfig() {
-      return get(/databases/$(database)/documents/config/app).data;
-    }
-    function adLimit() {
-      return exists(/databases/$(database)/documents/config/app)
-        ? appConfig().get('adUnlocksPerDay', 3)
-        : 3;
-    }
-    function entitlement(uid) {
-      return get(/databases/$(database)/documents/entitlements/$(uid)).data;
-    }
-    function activeMember(uid) {
-      return exists(/databases/$(database)/documents/entitlements/$(uid)) &&
-        entitlement(uid).get('status', '') == 'active' &&
-        entitlement(uid).get('expiresAt', request.time) > request.time;
-    }
-    function shortString(v, max) {
-      return v is string && v.size() <= max;
-    }
-
-    // Everything not listed below is closed.
+  // ---- Android app ads (2026-12-20): a member opens a premium recipe by watching a rewarded ad. The app saves it, at most 3 new recipes a day.
+  function rsAdDayNum() { return math.floor((request.time.toMillis() + 21600000) / 86400000); }
+  function rsValidAdUnlock(d) { return d.keys().hasOnly(['recipeIds', 'day', 'dayNum', 'dayCount', 'updatedAt']) && d.recipeIds is list && d.day is string && d.day.size() <= 12 && d.dayNum == rsAdDayNum() && d.dayCount is int && d.dayCount >= 1 && d.dayCount <= rsAdLimit() && d.updatedAt == request.time; } function rsAdLimit() { return exists(/databases/$(database)/documents/appConfig/main) ? get(/databases/$(database)/documents/appConfig/main).data.get('adUnlocksPerDay', 3) : 3; }
+  match /adUnlocks/{userId} { allow get: if request.auth != null && request.auth.uid == userId; allow create: if request.auth != null && request.auth.uid == userId && rsValidAdUnlock(request.resource.data) && request.resource.data.recipeIds.size() == 1 && request.resource.data.dayCount == 1; allow update: if request.auth != null && request.auth.uid == userId && rsValidAdUnlock(request.resource.data) && request.resource.data.recipeIds.size() == resource.data.recipeIds.size() + 1 && request.resource.data.recipeIds.hasAll(resource.data.recipeIds) && request.resource.data.dayCount == (resource.data.get('dayNum', 0) == rsAdDayNum() ? resource.data.get('dayCount', 0) + 1 : 1); }
+  match /recipes/{recipeId}/content/detail { allow get: if request.auth != null && exists(/databases/$(database)/documents/adUnlocks/$(request.auth.uid)) && recipeId in get(/databases/$(database)/documents/adUnlocks/$(request.auth.uid)).data.recipeIds; }
+    // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
+// ---- Added for the desktop admin app (v1.1.0) ----------------------------
+    // Self-contained: it can be pasted on its own in the Firebase console, right
+    // under the line  match /databases/{database}/documents {
 
-    // ---------- settings ----------
-    match /config/{docId} {
-      allow get: if docId in ['app', 'site'] || isAdmin();
-      allow list: if isAdmin();
-      allow write: if isAdmin();
+    // 13. Admin expense notes ("আয় ও খরচ" in the desktop app). Admins only.
+    match /adminExpenses/{expenseId} {
+      function rsExpenseAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true && (
+          request.auth.token.email == 'rannashikhun@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+      }
+      function rsValidExpense(data) {
+        return data.keys().hasAll(['amount', 'date', 'note', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['amount', 'date', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+          data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+          data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+          data.note is string && data.note.size() >= 1 && data.note.size() <= 300 &&
+          (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() <= 128)) &&
+          data.createdAt is timestamp && data.updatedAt is timestamp;
+      }
+      allow list: if rsExpenseAdmin();
+      allow get: if rsExpenseAdmin();
+      allow create: if expenseId.matches('^[a-zA-Z0-9_-]{1,128}$') && rsExpenseAdmin() &&
+        rsValidExpense(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if rsExpenseAdmin() && rsValidExpense(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if rsExpenseAdmin();
     }
 
-    // ---------- content ----------
-    match /recipes/{recipeId} {
-      allow get: if resource.data.get('status', 'published') == 'published' || isStaff();
-      allow list: if isStaff() ||
-        resource.data.get('status', 'published') == 'published';
-      allow create, update: if isStaff();
-      allow delete: if isAdmin();
+    // 14. Android app look and settings (appConfig/main). Anyone can read it,
+    // only admins can change it. Fields: docs/ANDROID_APP_CONFIG.md
+    match /appConfig/{configId} {
+      function rsConfigAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true && (
+          request.auth.token.email == 'rannashikhun@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+      }
+      function rsValidAppConfig(data) {
+        return data.keys().hasAll(['appName', 'colors', 'homeSections', 'updatedAt']) &&
+          data.keys().hasOnly([
+            'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
+            'adsEnabled', 'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
+            'guestFreeLimit', 'adUnlocksPerDay',
+            'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
+            'updatedBy', 'updatedAt'
+          ]) &&
+          data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 40 &&
+          data.colors is map &&
+          data.homeSections is list && data.homeSections.size() <= 20 &&
+          (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 120)) &&
+          (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 150000)) &&
+          (!('banners' in data) || (data.banners is list && data.banners.size() <= 5)) &&
+          (!('notices' in data) || (data.notices is list && data.notices.size() <= 5)) &&
+          (!('purchasesEnabled' in data) || data.purchasesEnabled is bool) &&
+          (!('adsEnabled' in data) || data.adsEnabled is bool) &&
+          (!('recipeFont' in data) || (data.recipeFont is string && data.recipeFont.size() <= 40)) &&
+          (!('recipeFontSize' in data) || (data.recipeFontSize is string && data.recipeFontSize.size() <= 20)) &&
+          (!('showMembershipTab' in data) || data.showMembershipTab is bool) &&
+          (!('showCategoryBar' in data) || data.showCategoryBar is bool) &&
+          (!('guestFreeLimit' in data) || (data.guestFreeLimit is int && data.guestFreeLimit >= 0 && data.guestFreeLimit <= 100)) &&
+          (!('adUnlocksPerDay' in data) || (data.adUnlocksPerDay is int && data.adUnlocksPerDay >= 0 && data.adUnlocksPerDay <= 20)) &&
+          (!('maintenance' in data) || data.maintenance is map) &&
+          (!('appUpdate' in data) || data.appUpdate is map) &&
+          data.updatedAt is timestamp;
+      }
+      allow list: if false;
+      allow get: if configId.matches('^[a-zA-Z0-9_-]{1,64}$');
+      allow create, update: if configId.matches('^[a-zA-Z0-9_-]{1,64}$') && rsConfigAdmin() &&
+        rsValidAppConfig(request.resource.data) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    // ---- End of desktop admin app block ---------------------------------------
 
-      match /content/{docId} {
-        function recipe() {
-          return get(/databases/$(database)/documents/recipes/$(recipeId)).data;
-        }
-        function usage() {
-          return get(/databases/$(database)/documents/usage/$(request.auth.uid)).data;
-        }
-        function unlocked() {
-          return signedIn() &&
-            exists(/databases/$(database)/documents/usage/$(request.auth.uid)) &&
-            (recipeId in usage().get('premiumUnlockedRecipeIds', []) ||
-             recipeId in usage().get('adRecipeIds', []));
-        }
-        allow get: if isStaff() || (
-          recipe().get('status', 'published') == 'published' && (
-            recipe().get('isPremium', false) != true || unlocked()
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'rannashikhun@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBootstrappedModerator() {
+      return isSignedIn() && request.auth.token.email == 'p8801764484696@phone.rannashikhun.app';
+    }
+
+    function isModerator() {
+      return isBootstrappedModerator() || (
+        isSignedIn() && exists(/databases/$(database)/documents/moderators/$(request.auth.uid))
+      );
+    }
+
+    function hasActivePaidSubData(u) {
+      return u.subscriptionStatus == 'active' &&
+        u.subscriptionPlan in ['standard', 'pro'] &&
+        (!('subscriptionExpiresAt' in u) || u.subscriptionExpiresAt > request.time);
+    }
+
+    function effectivePremiumQuota(u) {
+      return ('premiumRecipeQuota' in u && u.premiumRecipeQuota is int && u.premiumRecipeQuota > 0)
+        ? u.premiumRecipeQuota
+        : (u.subscriptionPlan == 'pro' ? 25 : (u.subscriptionPlan == 'standard' ? 10 : 0));
+    }
+
+    function isPermanentlyUnlockedPremium(u, recipeId) {
+      return ('premiumUnlockedRecipeIds' in u && recipeId in u.premiumUnlockedRecipeIds) ||
+        ('unlockedRecipeIds' in u && recipeId in u.unlockedRecipeIds);
+    }
+
+    function freeRecipeAccessAllowed(u, recipeId) {
+      return ('freeUnlockedRecipeIds' in u && recipeId in u.freeUnlockedRecipeIds) ||
+        ('unlockedRecipeIds' in u && recipeId in u.unlockedRecipeIds) ||
+        !('freeUnlockedRecipeIds' in u) ||
+        u.freeUnlockedRecipeIds.size() < 10;
+    }
+
+    // Entity validation helpers
+    function isValidRecipe(data) {
+      return data.keys().hasAll([
+          'title', 'subtitle', 'imageUrl', 'cuisine', 'dietType', 'category',
+          'cookTime', 'difficulty', 'rating', 'ratingCount', 'isPremium',
+          'isFeatured', 'orderIndex', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'subtitle', 'imageUrl', 'cuisine', 'dietType', 'category',
+          'cookTime', 'prepTime', 'difficulty', 'servings', 'rating',
+          'ratingCount', 'isPremium', 'isFeatured', 'orderIndex',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.subtitle is string && data.subtitle.size() <= 260 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 350000 &&
+        data.cuisine is string && data.cuisine.size() <= 40 &&
+        data.dietType in ['ভেজ', 'নন-ভেজ'] &&
+        data.category is string && data.category.size() <= 40 &&
+        data.cookTime is string && data.cookTime.size() <= 40 &&
+        (!('prepTime' in data) || (data.prepTime is string && data.prepTime.size() <= 40)) &&
+        data.difficulty in ['সহজ', 'মাঝারি', 'কঠিন'] &&
+        (!('servings' in data) || (data.servings is string && data.servings.size() <= 30)) &&
+        (data.rating is number || data.rating is int) && data.rating >= 0 && data.rating <= 5 &&
+        data.ratingCount is int && data.ratingCount >= 0 &&
+        data.isPremium is bool &&
+        data.isFeatured is bool &&
+        data.orderIndex is int && data.orderIndex >= 0 &&
+        (!('createdByUid' in data) || isValidId(data.createdByUid)) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecipeContent(data) {
+      return data.keys().hasAll(['ingredients', 'steps', 'chefTip', 'updatedAt']) &&
+        data.keys().hasOnly(['ingredients', 'steps', 'stepImages', 'chefTip', 'videoDuration', 'updatedAt']) &&
+        data.ingredients is list && data.ingredients.size() <= 40 &&
+        (data.ingredients.size() == 0 || data.ingredients[0] is string) &&
+        data.steps is list && data.steps.size() <= 40 &&
+        (data.steps.size() == 0 || data.steps[0] is string) &&
+        (!('stepImages' in data) || (
+          data.stepImages is list && data.stepImages.size() <= 40 &&
+          (data.stepImages.size() == 0 || data.stepImages[0] is string)
+        )) &&
+        data.chefTip is string && data.chefTip.size() <= 1200 &&
+        (!('videoDuration' in data) || (data.videoDuration is string && data.videoDuration.size() <= 40)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecipeComment(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'text', 'createdAt']) &&
+        data.keys().hasOnly([
+          'authorUid', 'authorName', 'authorPhotoUrl', 'text',
+          'parentCommentId', 'replyToUid', 'replyToName', 'imageUrl', 'createdAt'
+        ]) &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 160000)) &&
+        data.text is string && data.text.size() <= 1000 && (data.text.size() >= 2 || 'imageUrl' in data) && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 300000 && data.imageUrl.split(',')[0] in ['data:image/jpeg;base64', 'data:image/png;base64', 'data:image/webp;base64'])) &&
+        (!('parentCommentId' in data) || isValidId(data.parentCommentId)) &&
+        (!('replyToUid' in data) || isValidId(data.replyToUid)) &&
+        (!('replyToName' in data) || (data.replyToName is string && data.replyToName.size() <= 100)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'orderIndex', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'iconKey', 'iconImageUrl', 'orderIndex', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        (!('iconKey' in data) || (data.iconKey is string && data.iconKey.size() <= 40)) &&
+        (!('iconImageUrl' in data) || (data.iconImageUrl is string && data.iconImageUrl.size() <= 160000)) &&
+        data.orderIndex is int && data.orderIndex >= 0 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll([
+          'name', 'tier', 'priceLabel', 'priceAmount', 'durationLabel',
+          'durationDays', 'features', 'accentColor', 'isActive', 'orderIndex', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'tier', 'priceLabel', 'priceAmount', 'durationLabel',
+          'durationDays', 'recipeLimit', 'subtitle', 'features', 'accentColor', 'isActive', 'orderIndex', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        data.tier in ['basic', 'standard', 'pro'] &&
+        data.priceLabel is string && data.priceLabel.size() <= 80 &&
+        data.priceAmount is int && data.priceAmount >= 0 &&
+        data.durationLabel is string && data.durationLabel.size() <= 80 &&
+        data.durationDays is int && data.durationDays >= 1 &&
+        (!('recipeLimit' in data) || (data.recipeLimit is int && data.recipeLimit >= 1 && data.recipeLimit <= 1000)) &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 140)) &&
+        data.features is list && data.features.size() <= 10 &&
+        (data.features.size() == 0 || data.features[0] is string) &&
+        data.accentColor in ['green', 'gold', 'red'] &&
+        data.isActive is bool &&
+        data.orderIndex is int && data.orderIndex >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'subscriptionPlan',
+          'subscriptionStatus', 'favoriteRecipeIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phoneNumber', 'photoURL', 'address', 'age', 'role', 'subscriptionPlan',
+          'subscriptionStatus', 'subscriptionExpiresAt', 'lastOrderId',
+          'favoriteRecipeIds', 'unlockedRecipeIds', 'freeUnlockedRecipeIds',
+          'premiumUnlockedRecipeIds', 'premiumRecipeQuota', 'viewedHistory',
+          'isOnline', 'lastActiveAt', 'lastLoginDevice', 'lastLoginLocation',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() <= 160 &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 40)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 160000)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 240)) &&
+        (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120)) &&
+        data.role in ['member', 'moderator', 'admin'] &&
+        data.subscriptionPlan in ['basic', 'standard', 'pro'] &&
+        data.subscriptionStatus in ['active', 'expired'] &&
+        (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt is timestamp) &&
+        (!('lastOrderId' in data) || isValidId(data.lastOrderId)) &&
+        data.favoriteRecipeIds is list && data.favoriteRecipeIds.size() <= 100 &&
+        (data.favoriteRecipeIds.size() == 0 || data.favoriteRecipeIds[0] is string) &&
+        (!('unlockedRecipeIds' in data) || (
+          data.unlockedRecipeIds is list && data.unlockedRecipeIds.size() <= 500 &&
+          (data.unlockedRecipeIds.size() == 0 || data.unlockedRecipeIds[0] is string)
+        )) &&
+        (!('freeUnlockedRecipeIds' in data) || (
+          data.freeUnlockedRecipeIds is list && data.freeUnlockedRecipeIds.size() <= 200 &&
+          (data.freeUnlockedRecipeIds.size() == 0 || data.freeUnlockedRecipeIds[0] is string)
+        )) &&
+        (!('premiumUnlockedRecipeIds' in data) || (
+          data.premiumUnlockedRecipeIds is list && data.premiumUnlockedRecipeIds.size() <= 500 &&
+          (data.premiumUnlockedRecipeIds.size() == 0 || data.premiumUnlockedRecipeIds[0] is string)
+        )) &&
+        (!('premiumRecipeQuota' in data) || (data.premiumRecipeQuota is int && data.premiumRecipeQuota >= 0 && data.premiumRecipeQuota <= 500)) &&
+        (!('viewedHistory' in data) || (
+          data.viewedHistory is list && data.viewedHistory.size() <= 50 &&
+          (data.viewedHistory.size() == 0 || (
+            data.viewedHistory[0] is map &&
+            data.viewedHistory[0].keys().hasAll(['recipeId', 'viewedAt']) &&
+            data.viewedHistory[0].keys().hasOnly(['recipeId', 'viewedAt']) &&
+            data.viewedHistory[0].recipeId is string &&
+            data.viewedHistory[0].recipeId.size() >= 1 &&
+            data.viewedHistory[0].recipeId.size() <= 128 &&
+            data.viewedHistory[0].viewedAt is int
+          ))
+        )) &&
+        (!('isOnline' in data) || data.isOnline is bool) &&
+        (!('lastActiveAt' in data) || data.lastActiveAt is timestamp) &&
+        (!('lastLoginDevice' in data) || (data.lastLoginDevice is string && data.lastLoginDevice.size() <= 160)) &&
+        (!('lastLoginLocation' in data) || (data.lastLoginLocation is string && data.lastLoginLocation.size() <= 160)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly([
+          'type', 'title', 'message', 'recipeId', 'orderId',
+          'senderUid', 'senderName', 'isRead', 'createdAt'
+        ]) &&
+        data.type in [
+          'comment_reply', 'payment_approved', 'payment_rejected', 'payment_pending',
+          'free_limit_reached', 'pro_limit_reached', 'plan_expiry_reminder', 'admin_message'
+        ] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        (!('recipeId' in data) || (data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128)) &&
+        (!('orderId' in data) || isValidId(data.orderId)) &&
+        (!('senderUid' in data) || isValidId(data.senderUid)) &&
+        (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 100)) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDirectThread(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'lastMessage', 'lastSenderRole',
+          'unreadByAdmin', 'unreadByUser', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'userContact', 'userPhotoURL',
+          'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        (!('userContact' in data) || (data.userContact is string && data.userContact.size() <= 160)) &&
+        (!('userPhotoURL' in data) || (data.userPhotoURL is string && data.userPhotoURL.size() <= 160000)) &&
+        data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+        data.lastSenderRole in ['admin', 'user'] &&
+        data.unreadByAdmin is int && data.unreadByAdmin >= 0 && data.unreadByAdmin <= 10000 &&
+        data.unreadByUser is int && data.unreadByUser >= 0 && data.unreadByUser <= 10000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.senderRole in ['admin', 'user'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscriptionOrder(data) {
+      return data.keys().hasAll([
+          'userId', 'userEmail', 'userName', 'planId', 'planName',
+          'planTier', 'durationDays', 'amount', 'paymentMethod', 'senderNumber',
+          'transactionId', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userEmail', 'userName', 'planId', 'planName',
+          'planTier', 'durationDays', 'recipeLimit', 'amount', 'paymentMethod', 'senderNumber',
+          'transactionId', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() <= 160 &&
+        data.userName is string && data.userName.size() <= 100 &&
+        data.planId is string && data.planId.size() <= 64 &&
+        data.planName is string && data.planName.size() <= 80 &&
+        data.planTier in ['basic', 'standard', 'pro'] &&
+        data.durationDays is int && data.durationDays >= 1 &&
+        (!('recipeLimit' in data) || (data.recipeLimit is int && data.recipeLimit >= 1 && data.recipeLimit <= 1000)) &&
+        data.amount is int && data.amount >= 0 &&
+        data.paymentMethod in ['বিকাশ', 'নগদ', 'রকেট', 'ব্যাংক', 'ফ্রি'] &&
+        data.senderNumber is string && data.senderNumber.size() <= 40 &&
+        data.transactionId is string && data.transactionId.size() <= 80 &&
+        (data.senderNumber.size() >= 6 || data.transactionId.size() >= 3) &&
+        data.status in ['pending', 'active', 'rejected', 'revoked'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTip(data) {
+      return data.keys().hasAll(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.summary is string && data.summary.size() <= 300 &&
+        data.content is string && data.content.size() <= 5000 &&
+        data.readTime is string && data.readTime.size() <= 30 &&
+        data.isPublished is bool &&
+        (!('createdByUid' in data) || isValidId(data.createdByUid)) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['title', 'excerpt', 'content', 'imageUrl', 'authorName', 'category', 'readTime', 'isPublished', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'excerpt', 'content', 'imageUrl', 'authorName', 'category', 'readTime', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.excerpt is string && data.excerpt.size() <= 320 &&
+        data.content is string && data.content.size() <= 8000 &&
+        data.imageUrl is string && data.imageUrl.size() <= 350000 &&
+        data.authorName is string && data.authorName.size() <= 80 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.readTime is string && data.readTime.size() <= 30 &&
+        data.isPublished is bool &&
+        (!('createdByUid' in data) || isValidId(data.createdByUid)) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isStrMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidSiteFonts(data) {
+      return [
+        data.get('recipeFontDesktop', 'bensen'),
+        data.get('recipeFontMobile', 'bensen'),
+        data.get('adminFontFamily', 'hind-siliguri'),
+        data.get('adminFontMobile', 'hind-siliguri'),
+        data.get('profileFontFamily', 'hind-siliguri'),
+        data.get('profileFontMobile', 'hind-siliguri'),
+        data.get('checkoutFontFamily', 'hind-siliguri'),
+        data.get('checkoutFontMobile', 'hind-siliguri'),
+        data.get('homeFontFamily', 'hind-siliguri'),
+        data.get('homeFontMobile', 'hind-siliguri'),
+        data.get('pricingFontFamily', 'hind-siliguri'),
+        data.get('pricingFontMobile', 'hind-siliguri'),
+        data.get('blogTipsFontFamily', 'hind-siliguri'),
+        data.get('blogTipsFontMobile', 'hind-siliguri'),
+        data.get('authFontFamily', 'hind-siliguri'),
+        data.get('authFontMobile', 'hind-siliguri')
+      ].hasOnly([
+        'bensen', 'atma', 'alkatra', 'galada', 'tiro-italic',
+        'noto-serif', 'tiro', 'hind-siliguri', 'anek-bangla',
+        'baloo-da-2', 'mina', 'noto-sans'
+      ]) && [
+        data.get('recipeFontSizeDesktop', '100'),
+        data.get('recipeFontSizeMobile', '100'),
+        data.get('adminFontSize', '100'),
+        data.get('adminFontSizeMobile', '100'),
+        data.get('profileFontSize', '100'),
+        data.get('profileFontSizeMobile', '100'),
+        data.get('checkoutFontSize', '100'),
+        data.get('checkoutFontSizeMobile', '100'),
+        data.get('homeFontSize', '100'),
+        data.get('homeFontSizeMobile', '100'),
+        data.get('pricingFontSize', '100'),
+        data.get('pricingFontSizeMobile', '100'),
+        data.get('blogTipsFontSize', '100'),
+        data.get('blogTipsFontSizeMobile', '100'),
+        data.get('authFontSize', '100'),
+        data.get('authFontSizeMobile', '100')
+      ].hasOnly(['100', '105', '110', '115', '120', 'sm', 'md', 'lg', 'xl']);
+    }
+
+    function isValidSiteSeoAndSocial(data) {
+      return isStrMax(data.get('seoTitle', ''), 160) &&
+        isStrMax(data.get('seoDescription', ''), 400) &&
+        isStrMax(data.get('seoKeywords', ''), 600) &&
+        isStrMax(data.get('seoAuthor', ''), 120) &&
+        isStrMax(data.get('canonicalBaseUrl', ''), 240) &&
+        data.get('seoRobotsPolicy', 'index, follow') in ['index, follow', 'noindex, nofollow'] &&
+        isStrMax(data.get('googleSiteVerification', ''), 180) &&
+        isStrMax(data.get('googleVerificationFile', ''), 160) &&
+        isStrMax(data.get('bingSiteVerification', ''), 180) &&
+        isStrMax(data.get('googleAnalyticsId', ''), 60) &&
+        isStrMax(data.get('robotsTxtExtra', ''), 1000) &&
+        isStrMax(data.get('socialShareImageUrl', ''), 750000) &&
+        isStrMax(data.get('socialShareTitle', ''), 160) &&
+        isStrMax(data.get('socialShareDescription', ''), 400) &&
+        isStrMax(data.get('socialShareImageAlt', ''), 200) &&
+        isStrMax(data.get('twitterHandle', ''), 80) &&
+        isStrMax(data.get('fbAppId', ''), 60) &&
+        data.get('showRecipeShareButton', true) is bool;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['siteName', 'tagline', 'showAnnouncement', 'contactEmail', 'contactPhone', 'contactAddress', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'siteName', 'tagline', 'announcementText', 'showAnnouncement',
+          'paymentBkashNumber', 'paymentNagadNumber', 'paymentInstructions',
+          'recipeFontDesktop', 'recipeFontMobile',
+          'recipeFontSizeDesktop', 'recipeFontSizeMobile',
+          'adminFontFamily', 'adminFontMobile', 'adminFontSize', 'adminFontSizeMobile',
+          'profileFontFamily', 'profileFontMobile', 'profileFontSize', 'profileFontSizeMobile',
+          'checkoutFontFamily', 'checkoutFontMobile', 'checkoutFontSize', 'checkoutFontSizeMobile',
+          'homeFontFamily', 'homeFontMobile', 'homeFontSize', 'homeFontSizeMobile',
+          'pricingFontFamily', 'pricingFontMobile', 'pricingFontSize', 'pricingFontSizeMobile',
+          'blogTipsFontFamily', 'blogTipsFontMobile', 'blogTipsFontSize', 'blogTipsFontSizeMobile',
+          'authFontFamily', 'authFontMobile', 'authFontSize', 'authFontSizeMobile',
+          'seoTitle', 'seoDescription', 'seoKeywords', 'seoAuthor',
+          'canonicalBaseUrl', 'seoRobotsPolicy',
+          'googleSiteVerification', 'googleVerificationFile',
+          'bingSiteVerification', 'googleAnalyticsId', 'robotsTxtExtra',
+          'socialShareImageUrl', 'socialShareTitle', 'socialShareDescription',
+          'socialShareImageAlt', 'twitterHandle', 'fbAppId', 'showRecipeShareButton',
+          'contactEmail', 'contactPhone', 'contactAddress', 'footerNote',
+          'adminPhotoUrl', 'adminDisplayName', 'updatedAt'
+        ]) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80 &&
+        isStrMax(data.tagline, 240) &&
+        isStrMax(data.get('announcementText', ''), 240) &&
+        data.showAnnouncement is bool &&
+        isStrMax(data.get('paymentBkashNumber', ''), 60) &&
+        isStrMax(data.get('paymentNagadNumber', ''), 60) &&
+        isStrMax(data.get('paymentInstructions', ''), 600) &&
+        isValidSiteFonts(data) &&
+        isValidSiteSeoAndSocial(data) &&
+        isStrMax(data.contactEmail, 140) &&
+        isStrMax(data.contactPhone, 60) &&
+        isStrMax(data.contactAddress, 240) &&
+        isStrMax(data.get('footerNote', ''), 320) &&
+        isStrMax(data.get('adminPhotoUrl', ''), 160000) &&
+        isStrMax(data.get('adminDisplayName', ''), 100) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 4 && data.email.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status in ['unread', 'read'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+        data.email is string && data.email.size() <= 160 &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRecycleBinItem(data) {
+      return data.keys().hasAll([
+          'itemType', 'originalId', 'title', 'payloadJson',
+          'deletedByUid', 'deletedByName', 'deletedAt', 'expiresAt'
+        ]) &&
+        data.keys().hasOnly([
+          'itemType', 'originalId', 'title', 'subtitle', 'category',
+          'payloadJson', 'deletedByUid', 'deletedByName', 'deletedAt', 'expiresAt'
+        ]) &&
+        data.itemType in ['recipe', 'tip', 'blog'] &&
+        isValidId(data.originalId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isStrMax(data.get('subtitle', ''), 320) &&
+        isStrMax(data.get('category', ''), 60) &&
+        data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 900000 &&
+        isValidId(data.deletedByUid) &&
+        data.deletedByName is string && data.deletedByName.size() <= 100 &&
+        data.deletedAt is timestamp &&
+        data.expiresAt is timestamp;
+    }
+
+    // 1. Recipes catalog & gated content subcollection
+    match /recipes/{recipeId} {
+      allow list: if true;
+      allow get: if isValidId(recipeId);
+      allow create: if isValidId(recipeId) && isValidRecipe(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isModerator() && incoming().get('createdByUid', '') == request.auth.uid)
+        );
+      allow update: if isValidId(recipeId) && isValidRecipe(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isModerator() &&
+            existing().get('createdByUid', '') == request.auth.uid &&
+            incoming().get('createdByUid', '') == existing().get('createdByUid', '')
           )
         );
-        allow list: if isStaff();
-        allow write: if isStaff();
+      allow delete: if isValidId(recipeId) && isAdmin();
+
+      match /content/detail {
+        allow get: if isValidId(recipeId) && (
+          isAdmin() ||
+          (isModerator() && get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('createdByUid', '') == request.auth.uid) ||
+          (
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.isPremium == false && (
+              !isSignedIn() ||
+              !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+              freeRecipeAccessAllowed(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, recipeId)
+            )
+          ) ||
+          (
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.isPremium == true &&
+            isSignedIn() &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+              isPermanentlyUnlockedPremium(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, recipeId) ||
+              (
+                hasActivePaidSubData(get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
+                (
+                  !('premiumUnlockedRecipeIds' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+                  get(/databases/$(database)/documents/users/$(request.auth.uid)).data.premiumUnlockedRecipeIds.size() < effectivePremiumQuota(get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+                )
+              )
+            )
+          )
+        );
+        allow create, update: if isValidId(recipeId) && isValidRecipeContent(incoming()) &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isModerator() && getAfter(/databases/$(database)/documents/recipes/$(recipeId)).data.get('createdByUid', '') == request.auth.uid)
+          );
+        allow delete: if isValidId(recipeId) && isAdmin();
       }
 
       match /comments/{commentId} {
-        allow read: if true;
-        allow create: if signedIn() &&
-          request.resource.data.keys().hasOnly(['uid', 'name', 'photoURL', 'text', 'imageUrl', 'rating', 'createdAt']) &&
-          request.resource.data.uid == request.auth.uid &&
-          shortString(request.resource.data.text, 2000) &&
-          (!('name' in request.resource.data) || shortString(request.resource.data.name, 100)) &&
-          (!('photoURL' in request.resource.data) || shortString(request.resource.data.photoURL, 1000)) &&
-          (!('imageUrl' in request.resource.data) || shortString(request.resource.data.imageUrl, 1000)) &&
-          (!('rating' in request.resource.data) ||
-            (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)) &&
-          request.resource.data.createdAt == request.time;
-        allow update: if isAdmin();
-        allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        allow list: if true;
+        allow get: if isValidId(commentId);
+        allow create: if isValidId(recipeId) && isValidId(commentId) && isSignedIn() &&
+          isValidRecipeComment(incoming()) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(commentId) && (
+          isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid)
+        );
       }
     }
 
-    match /categories/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /tips/{id} {
-      allow get, list: if resource.data.get('status', 'published') == 'published' || isStaff();
-      allow write: if isStaff();
-    }
-    match /blogPosts/{id} {
-      allow get, list: if resource.data.get('status', 'published') == 'published' || isStaff();
-      allow write: if isStaff();
-    }
-    // Summary documents, rebuilt by Cloud Functions.
-    match /catalog/{docId} {
-      allow read: if true;
-      allow write: if false;
+    // 1b. Dynamic Recipe Categories
+    match /categories/{categoryId} {
+      allow list: if true;
+      allow get: if isValidId(categoryId);
+      allow create: if isValidId(categoryId) && (isAdmin() || isModerator()) && isValidCategory(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && (isAdmin() || isModerator()) && isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(categoryId) && isAdmin();
     }
 
-    // ---------- membership and limits ----------
-    match /plans/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
+    // 2. Subscription Plans
+    match /subscriptionPlans/{planId} {
+      allow list: if true;
+      allow get: if isValidId(planId);
+      allow create, update: if isValidId(planId) && isAdmin() && isValidPlan(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(planId) && isAdmin();
     }
-    match /entitlements/{uid} {
-      allow get: if isOwner(uid) || isAdmin();
+
+    // 3. Users (PII strict owner/admin isolation)
+    match /users/{userId} {
       allow list: if isAdmin();
-      allow write: if false; // functions only
-    }
-    match /playPurchases/{key} {
-      allow read: if isAdmin();
-      allow write: if false; // functions only
-    }
-    match /legacyOrders/{id} {
-      allow get: if isAdmin() || (signedIn() && resource.data.get('uid', '') == request.auth.uid);
-      allow list: if isAdmin() || (signedIn() && resource.data.get('uid', '') == request.auth.uid);
-      allow write: if isAdmin();
-    }
-
-    // Per-person unlocks. The owner writes this; the rules check every change.
-    //  freeUnlockedRecipeIds    – free recipes read (only for counts; free text is open)
-    //  premiumUnlockedRecipeIds – premium recipes a member chose from their quota (kept for good)
-    //  adRecipeIds              – premium recipes opened by watching an ad (kept for good)
-    //  adDayNum, adDayCount     – today's ad unlocks, at most config/app.adUnlocksPerDay
-    match /usage/{uid} {
-      function validShape(d) {
-        return d.keys().hasOnly(['freeUnlockedRecipeIds', 'premiumUnlockedRecipeIds', 'adRecipeIds',
-                                 'adDayNum', 'adDayCount', 'updatedAt']) &&
-          d.get('freeUnlockedRecipeIds', []) is list &&
-          d.get('premiumUnlockedRecipeIds', []) is list &&
-          d.get('adRecipeIds', []) is list &&
-          d.get('adDayNum', 0) is int && d.get('adDayCount', 0) is int &&
-          d.get('freeUnlockedRecipeIds', []).size() <= 5000 &&
-          d.updatedAt == request.time;
-      }
-      function oldVal(field) {
-        return resource == null ? [] : resource.data.get(field, []);
-      }
-      function oldInt(field) {
-        return resource == null ? 0 : resource.data.get(field, 0);
-      }
-      function premiumOk(d) {
-        return d.get('premiumUnlockedRecipeIds', []).hasAll(oldVal('premiumUnlockedRecipeIds')) && (
-          d.get('premiumUnlockedRecipeIds', []).size() == oldVal('premiumUnlockedRecipeIds').size() || (
-            activeMember(uid) &&
-            d.get('premiumUnlockedRecipeIds', []).size() <= entitlement(uid).get('premiumQuota', 0)
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isSignedIn() && isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().subscriptionStatus == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().role == 'member' && incoming().subscriptionPlan == 'basic') ||
+          (incoming().role == 'moderator' && incoming().subscriptionPlan == 'basic' && isBootstrappedModerator()) ||
+          isBootstrappedAdmin()
+        );
+      allow update: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isBootstrappedModerator() &&
+            isOwner(userId) &&
+            incoming().role == 'moderator' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'phoneNumber', 'address', 'age', 'favoriteRecipeIds',
+              'freeUnlockedRecipeIds', 'premiumUnlockedRecipeIds',
+              'viewedHistory', 'isOnline', 'lastActiveAt', 'lastLoginDevice', 'lastLoginLocation',
+              'updatedAt'
+            ]) &&
+            incoming().subscriptionPlan == existing().subscriptionPlan &&
+            incoming().subscriptionStatus == existing().subscriptionStatus &&
+            (!('freeUnlockedRecipeIds' in incoming().diff(existing()).affectedKeys()) || (
+              (!('freeUnlockedRecipeIds' in existing()) || incoming().freeUnlockedRecipeIds.hasAll(existing().freeUnlockedRecipeIds)) &&
+              incoming().freeUnlockedRecipeIds.size() <= 10
+            )) &&
+            (!('premiumUnlockedRecipeIds' in incoming().diff(existing()).affectedKeys()) || (
+              hasActivePaidSubData(existing()) &&
+              (!('premiumUnlockedRecipeIds' in existing()) || incoming().premiumUnlockedRecipeIds.hasAll(existing().premiumUnlockedRecipeIds)) &&
+              incoming().premiumUnlockedRecipeIds.size() <= effectivePremiumQuota(existing())
+            ))
+          ) ||
+          (
+            // Free Basic plan instant self-activation via order batch
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().subscriptionPlan == 'basic' &&
+            incoming().subscriptionStatus == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['subscriptionPlan', 'subscriptionStatus', 'subscriptionExpiresAt', 'lastOrderId', 'updatedAt']) &&
+            'lastOrderId' in incoming() &&
+            existsAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)) &&
+            getAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)).data.userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)).data.planTier == 'basic' &&
+            getAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)).data.status == 'active'
           )
         );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /notifications/{notificationId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(notificationId) && isSignedIn() &&
+          isValidUserNotification(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().isRead == false && (
+            isAdmin() ||
+            (
+              incoming().type in ['payment_pending', 'free_limit_reached', 'pro_limit_reached', 'plan_expiry_reminder'] &&
+              isOwner(userId)
+            ) ||
+            (
+              incoming().type == 'comment_reply' &&
+              'senderUid' in incoming() &&
+              incoming().senderUid == request.auth.uid &&
+              'recipeId' in incoming() &&
+              isValidId(incoming().recipeId) &&
+              exists(/databases/$(database)/documents/recipes/$(incoming().recipeId))
+            )
+          );
+        allow update: if isValidId(notificationId) && isSignedIn() && isOwner(userId) &&
+          isValidUserNotification(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
       }
-      function adOk(d) {
-        return d.get('adRecipeIds', []).hasAll(oldVal('adRecipeIds')) && (
-          // no new ad unlock in this write
-          (d.get('adRecipeIds', []).size() == oldVal('adRecipeIds').size() &&
-           d.get('adDayNum', 0) == oldInt('adDayNum') &&
-           d.get('adDayCount', 0) == oldInt('adDayCount')) ||
-          // exactly one new ad unlock, counted against today's limit
-          (d.get('adRecipeIds', []).size() == oldVal('adRecipeIds').size() + 1 &&
-           d.get('adDayNum', 0) == dayNum() &&
-           d.get('adDayCount', 0) == (oldInt('adDayNum') == dayNum() ? oldInt('adDayCount') + 1 : 1) &&
-           d.get('adDayCount', 0) <= adLimit())
+    }
+
+    // 4. Subscription Orders (Manual TxID verification for paid plans)
+    match /subscriptionOrders/{orderId} {
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow create: if isValidId(orderId) && isSignedIn() &&
+        isValidSubscriptionOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time && (
+          (incoming().planTier == 'basic' && incoming().amount == 0 && incoming().status == 'active') ||
+          (incoming().planTier in ['standard', 'pro'] && incoming().amount > 0 && incoming().status == 'pending')
         );
+      allow update: if isValidId(orderId) && isAdmin() &&
+        isValidSubscriptionOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // 5. Cooking Tips
+    match /tips/{tipId} {
+      allow list: if true;
+      allow get: if isValidId(tipId);
+      allow create: if isValidId(tipId) && isValidTip(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isModerator() && incoming().get('createdByUid', '') == request.auth.uid)
+        );
+      allow update: if isValidId(tipId) && isValidTip(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isModerator() &&
+            existing().get('createdByUid', '') == request.auth.uid &&
+            incoming().get('createdByUid', '') == existing().get('createdByUid', '')
+          )
+        );
+      allow delete: if isValidId(tipId) && isAdmin();
+    }
+
+    // 6. Blog Posts
+    match /blogPosts/{postId} {
+      allow list: if true;
+      allow get: if isValidId(postId);
+      allow create: if isValidId(postId) && isValidBlogPost(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isModerator() && incoming().get('createdByUid', '') == request.auth.uid)
+        );
+      allow update: if isValidId(postId) && isValidBlogPost(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isModerator() &&
+            existing().get('createdByUid', '') == request.auth.uid &&
+            incoming().get('createdByUid', '') == existing().get('createdByUid', '')
+          )
+        );
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    // 7. Site Settings
+    match /siteSettings/{settingId} {
+      allow list: if false;
+      allow get: if isValidId(settingId);
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+        isValidSiteSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 8. Contact Messages
+    match /contactMessages/{messageId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(messageId) && isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().status == 'unread' && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId) && isAdmin() &&
+        isValidContactMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // 9. Admins Registry
+    match /admins/{userId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) &&
+        incoming().addedBy == request.auth.uid && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 10. Moderators Registry
+    match /moderators/{userId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) &&
+        incoming().addedBy == request.auth.uid && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 11. 30-Day Recycle Bin (Admin only)
+    match /recycleBin/{itemId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(itemId) && isAdmin();
+      allow create: if isValidId(itemId) && isAdmin() && isValidRecycleBinItem(incoming()) &&
+        incoming().deletedAt == request.time && incoming().expiresAt > request.time;
+      allow update: if false;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 12. Direct Two-Way Admin <-> User Messaging
+    match /directThreads/{userId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isSignedIn() &&
+        isValidDirectThread(incoming()) &&
+        incoming().userId == userId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().lastSenderRole == 'user' && incoming().unreadByUser == 0)
+        );
+      allow update: if isValidId(userId) && isSignedIn() &&
+        isValidDirectThread(incoming()) &&
+        incoming().userId == existing().userId && (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['unreadByUser']) &&
+                incoming().unreadByUser == 0
+              ) ||
+              (
+                incoming().lastSenderRole == 'user' &&
+                incoming().unreadByUser == 0 &&
+                incoming().updatedAt == request.time
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(messageId) && isSignedIn() &&
+          isValidDirectMessage(incoming()) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (isAdmin() && incoming().senderRole == 'admin') ||
+            (isOwner(userId) && incoming().senderRole == 'user')
+          );
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isAdmin();
       }
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow create, update: if (isOwner(uid) && validShape(request.resource.data) &&
-                                premiumOk(request.resource.data) && adOk(request.resource.data)) ||
-                               isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    // ---------- people ----------
-    match /users/{uid} {
-      function profileOnly(d) {
-        return d.keys().hasOnly(['displayName', 'email', 'phoneNumber', 'photoURL', 'address',
-                                 'favoriteRecipeIds', 'viewedHistory', 'lastActiveAt',
-                                 'lastLoginDevice', 'createdAt', 'updatedAt']) &&
-          (!('displayName' in d) || shortString(d.displayName, 100)) &&
-          (!('email' in d) || shortString(d.email, 200)) &&
-          (!('phoneNumber' in d) || shortString(d.phoneNumber, 30)) &&
-          (!('photoURL' in d) || shortString(d.photoURL, 1000)) &&
-          (!('address' in d) || shortString(d.address, 500)) &&
-          (!('favoriteRecipeIds' in d) || (d.favoriteRecipeIds is list && d.favoriteRecipeIds.size() <= 1000)) &&
-          (!('viewedHistory' in d) || (d.viewedHistory is list && d.viewedHistory.size() <= 50)) &&
-          (!('lastLoginDevice' in d) || shortString(d.lastLoginDevice, 200));
-      }
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow create: if isOwner(uid) && profileOnly(request.resource.data);
-      allow update: if (isOwner(uid) && profileOnly(request.resource.data) &&
-                        request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)) ||
-                       isAdmin();
-      allow delete: if isOwner(uid) || isAdmin();
-    }
-
-    match /roles/{uid} {
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow write: if isAdmin();
-    }
-
-    match /notifications/{uid}/items/{id} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isOwner(uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']));
-    }
-
-    match /threads/{uid} {
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow create, update: if isOwner(uid) || isAdmin();
-      allow delete: if isAdmin();
-
-      match /messages/{id} {
-        allow read: if isOwner(uid) || isAdmin();
-        allow create: if (isOwner(uid) || isAdmin()) &&
-          request.resource.data.get('senderUid', '') == request.auth.uid &&
-          shortString(request.resource.data.get('text', ''), 4000) &&
-          request.resource.data.createdAt == request.time;
-        allow update, delete: if isAdmin();
-      }
-    }
-
-    match /contactMessages/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'subject', 'message', 'uid', 'createdAt']) &&
-        shortString(request.resource.data.get('name', ''), 100) &&
-        shortString(request.resource.data.get('email', ''), 200) &&
-        shortString(request.resource.data.get('phone', ''), 30) &&
-        shortString(request.resource.data.get('subject', ''), 200) &&
-        shortString(request.resource.data.get('message', ''), 4000) &&
-        request.resource.data.createdAt == request.time;
-      allow read, update, delete: if isAdmin();
-    }
-
-    // ---------- admin only ----------
-    match /stats/{id} {
-      allow read: if isAdmin();
-      allow write: if false; // functions only
-    }
-    match /adminExpenses/{id} {
-      allow read, write: if isAdmin();
-    }
-    match /recycleBin/{id} {
-      allow read, write: if isAdmin();
-    }
-    match /audit/{id} {
-      allow read: if isAdmin();
-      allow create: if isStaff();
     }
   }
 }

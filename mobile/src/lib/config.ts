@@ -1,19 +1,25 @@
 /**
- * Firebase settings. These are the same public web settings the site uses
- * (firebase-applet-config.json in the repo root). They are not secret.
+ * Firebase settings for the app's own project, ranna-shikhun-app (made on
+ * 2026-12-20 to replace the AI Studio project, which kept hitting the daily
+ * free read limit). These are public web settings, not secrets.
  */
 export const firebaseConfig = {
-  projectId: 'gen-lang-client-0377471276',
-  appId: '1:521802958923:web:004343d57cf06a9302e5ce',
-  apiKey: 'AIzaSyATcZ4IFtvw5qV8W8FUv-NR5ZrlcrpdKSA',
-  authDomain: 'gen-lang-client-0377471276.firebaseapp.com',
-  storageBucket: 'gen-lang-client-0377471276.firebasestorage.app',
-  messagingSenderId: '521802958923',
+  projectId: 'ranna-shikhun-app',
+  appId: '1:236481050131:web:746ceb2ab90f86ca7431e6',
+  apiKey: 'AIzaSyB3iHrOF_5K7v-Wj440M7oAYhN5ZnEEAjI',
+  authDomain: 'ranna-shikhun-app.firebaseapp.com',
+  storageBucket: 'ranna-shikhun-app.firebasestorage.app',
+  messagingSenderId: '236481050131',
 };
 
-export const FIRESTORE_DATABASE_ID = 'ai-studio-4db24193-56bc-4d6e-aace-0daba88069a3';
+/** The project's default Firestore database (asia-south1). */
+export const FIRESTORE_DATABASE_ID = '(default)';
 
-/** Web client id used for Google sign-in (the same one the site uses). */
+/**
+ * Web client id used for Google sign-in. Still the old project's client (the
+ * site uses it too); the new project trusts it. Switch to the new project's
+ * own client once the old project is retired.
+ */
 export const GOOGLE_WEB_CLIENT_ID =
   '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com';
 

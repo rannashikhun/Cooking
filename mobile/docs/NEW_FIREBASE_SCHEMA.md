@@ -1,6 +1,38 @@
-# New Firebase project — data plan (v2)
+# New Firebase project `ranna-shikhun-app`
 
-Status: **in progress**, 2026-12-20. Project `ranna-shikhun-app` exists; rules: `mobile/firebase/firestore.rules`. The live website and the old Windows software still use the old
+## Phase 1 (now, free Spark plan) — what is live
+
+Status 2026-12-20. Google could not take the owner's card for the Blaze plan, so the
+project runs on the free **Spark** plan for now. That means no Cloud Functions and no
+Storage bucket yet, so phase 1 keeps the **old layout**:
+
+- Same collection and field names as the old project (`users`, `recipes` +
+  `recipes/{id}/content/detail` + `recipes/{id}/comments`, `categories`, `tips`,
+  `blogPosts`, `subscriptionPlans`, `subscriptionOrders`, `appConfig/main`,
+  `siteSettings/*`, `adUnlocks`, `directThreads` + `messages`, `recycleBin`,
+  `users/{uid}/notifications`). Admin rights come from the `role` field in `users/{uid}`.
+- Pictures stay inside the documents (base64 / site paths), as before.
+- Firestore: the `(default)` database, region `asia-south1`.
+- Rules: `mobile/firebase/firestore.rules` = the old project's live rules plus
+  `appMemberships` (owner read only), `playPurchases` (closed) and the app's
+  `appConfig/main` fields (`adsEnabled`, `recipeFont`, `recipeFontSize`,
+  `showMembershipTab`, `showCategoryBar`, `guestFreeLimit` 0-100,
+  `adUnlocksPerDay` 0-20). Published 2026-12-20.
+- Data: all 29 sign-in accounts (same uid and password) and all 122 documents were
+  copied from the old project on 2026-12-20. The website and the old software still
+  write to the old project, so copy again just before the final switch.
+- The Android app (`mobile/src/lib/config.ts`) points here. Google sign-in still uses
+  the old project's web client id, which this project trusts.
+- The new app admin software should read and write this same phase-1 layout.
+
+The v2 plan below (catalog documents, stats, functions-only writes, Storage pictures,
+rules in `mobile/firebase/firestore.v2-blaze.rules`) starts once Blaze is on.
+
+---
+
+# Phase 2 (with Blaze) — data plan (v2)
+
+Status: **in progress**, 2026-12-20. Project `ranna-shikhun-app` exists; rules for v2: `mobile/firebase/firestore.v2-blaze.rules`. The live website and the old Windows software still use the old
 project (`gen-lang-client-0377471276`, named database `ai-studio-4db24193-…`). That old
 database is an AI Studio "free tier database": it stops at the daily free read quota and
 cannot go past it even with billing. Nothing moves off it without the owner's yes.
