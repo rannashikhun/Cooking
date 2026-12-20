@@ -35,6 +35,9 @@ data code in `desktop/renderer/appConfig.ts`).
 | `recipeFontSize` | string | `""` | Recipe text size: `100`, `105`, `110`, `115` or `120` (percent). Empty: use the site's mobile recipe size. |
 | `showMembershipTab` | bool | `true` | `false`: hide the "মেম্বারশিপ" tab in the bottom menu (and the plan links that lead to it). |
 | `showCategoryBar` | bool | `true` | `false`: hide the small category strip above the bottom menu (sorted by what the person reads most). |
+| `adsEnabled` | bool | `true` | `false`: no Google ads at all in the app (banners, full-screen ads, watch-an-ad unlock). |
+| `guestFreeLimit` | number (0–100) | `10` | Free recipes a guest (not logged in) can read on the phone. Opening one more asks them to log in. Logged-in members read every free recipe. |
+| `adUnlocksPerDay` | number (0–20) | `3` | Premium recipes a free member can open by watching a rewarded ad, per day (Bangladesh time). `0` turns the watch-an-ad unlock off. The Firestore rules for `adUnlocks` must allow the same number (see `mobile/firebase/RULES_FOR_ADS_AND_BILLING.md`). |
 | `homeSections` | list of map | see below | Home screen parts, **in display order**. |
 | `homeSections[].key` | string | | One of `banners`, `featured`, `categories`, `latest`, `premium`, `tips`, `blog`. Ignore keys the app does not know. |
 | `homeSections[].title` | string (≤60) | | Heading shown above the part. |
@@ -89,6 +92,8 @@ details such as contact info and payment numbers stay in `siteSettings/main`.
   "recipeFontSize": "100",
   "showMembershipTab": true,
   "showCategoryBar": true,
+  "guestFreeLimit": 10,
+  "adUnlocksPerDay": 3,
   "homeSections": [
     { "key": "banners", "title": "ব্যানার স্লাইড", "show": true, "count": 0 },
     { "key": "featured", "title": "বাছাই করা রেসিপি", "show": true, "count": 5 }
