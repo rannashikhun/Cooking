@@ -1,6 +1,6 @@
 # New Firebase project — data plan (v2)
 
-Status: **plan**, 2026-12-20. The live website and the old Windows software still use the old
+Status: **in progress**, 2026-12-20. Project `ranna-shikhun-app` exists; rules: `mobile/firebase/firestore.rules`. The live website and the old Windows software still use the old
 project (`gen-lang-client-0377471276`, named database `ai-studio-4db24193-…`). That old
 database is an AI Studio "free tier database": it stops at the daily free read quota and
 cannot go past it even with billing. Nothing moves off it without the owner's yes.
@@ -67,7 +67,7 @@ across without guessing.
 |---|---|---|---|
 | `plans/{id}` | everyone | admin | Old `subscriptionPlans` + `playProductId`, `playBasePlans` (`monthly`/`yearly`), `trialOfferId` |
 | `entitlements/{uid}` | owner, admin | **functions only** | `tier`, `status`, `expiresAt`, `source` (`play`/`site`/`admin`), `productId`, `basePlanId`, `autoRenewing`, `premiumQuota`, `trialUsed`. Replaces the plan fields on the user document, so a person can't give themselves a plan |
-| `usage/{uid}` | owner, admin | owner (rule-checked) | `freeUnlockedRecipeIds`, `premiumUnlockedRecipeIds`, `ad: {dayNum, count, recipeIds}` (max `config/app.adUnlocksPerDay` a day) |
+| `usage/{uid}` | owner, admin | owner (rule-checked) | `freeUnlockedRecipeIds`, `premiumUnlockedRecipeIds` (only while a member, up to `entitlements.premiumQuota`), `adRecipeIds`, `adDayNum`, `adDayCount` (one new recipe per write, max `config/app.adUnlocksPerDay` a day), `updatedAt`. Unlocked recipes stay unlocked. |
 | `playPurchases/{tokenHash}` | admin | functions only | Play purchase record (orderId, uid, product, state) |
 | `legacyOrders/{id}` | owner, admin | admin | Old website manual orders, copied for history and income totals |
 
