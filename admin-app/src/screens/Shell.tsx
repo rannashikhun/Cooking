@@ -1,0 +1,129 @@
+import { useState, type ComponentType } from 'react';
+import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
+import { useConnection } from '../context/ConnectionContext';
+import { isDefaultConnection } from '../lib/connection';
+import { C, IconBtn, Muted, T, useWide, type IconName } from '../ui/kit';
+import { DashboardScreen } from './DashboardScreen';
+import { CustomizeScreen } from './CustomizeScreen';
+import { RecipesScreen } from './RecipesScreen';
+import { CategoriesScreen } from './CategoriesScreen';
+import { PeopleScreen } from './PeopleScreen';
+import { PlansScreen } from './PlansScreen';
+import { FinanceScreen } from './FinanceScreen';
+import { SettingsScreen } from './SettingsScreen';
+
+export type SectionKey = 'dashboard' | 'customize' | 'recipes' | 'categories' | 'people' | 'plans' | 'finance' | 'settings';
+
+export interface SectionProps {
+  go: (k: SectionKey) => void;
+}
+
+const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; Comp: ComponentType<SectionProps> }[] = [
+  { key: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'grid', adminOnly: true, Comp: DashboardScreen },
+  { key: 'customize', label: 'অ্যাপ কাস্টমাইজ', icon: 'sliders', adminOnly: true, Comp: CustomizeScreen },
+  { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, Comp: RecipesScreen },
+  { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
+  { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
+  { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
+  { key: 'finance', label: 'আয় ও খরচ', icon: 'dollar-sign', adminOnly: true, Comp: FinanceScreen },
+  { key: 'settings', label: 'সেটিংস', icon: 'settings', adminOnly: false, Comp: SettingsScreen },
+];
+
+export function Shell() {
+  const { role, user } = useAuth();
+  const { conn } = useConnection();
+  const wide = useWide();
+  const allowed = SECTIONS.filter((x) => role === 'admin' || !x.adminOnly);
+  const [current, setCurrent] = useState<SectionKey>(allowed[0].key);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const sec = allowed.find((x) => x.key === current) ?? allowed[0];
+  const go = (k: SectionKey) => {
+    setCurrent(k);
+    setMenuOpen(false);
+  };
+
+  const nav = (
+    <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 14 }}>
+        <Image source={require('../../assets/logo-icon.png')} style={{ width: 46, height: 30 }} resizeMode="contain" />
+        <View style={{ flex: 1 }}>
+          <T size={16} weight="bold" color="#fff">
+            রান্না শিখুন
+          </T>
+          <T size={12} color="#C8DCCB">
+            অ্যাপ অ্যাডমিন
+          </T>
+        </View>
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, gap: 2 }}>
+        {allowed.map((x) => {
+          const on = x.key === sec.key;
+          return (
+            <Pressable
+              key={x.key}
+              onPress={() => go(x.key)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 11,
+                borderRadius: 11,
+                backgroundColor: on ? 'rgba(255,255,255,0.14)' : pressed ? 'rgba(255,255,255,0.07)' : 'transparent',
+              })}
+            >
+              <Feather name={x.icon} size={18} color={on ? '#fff' : '#C8DCCB'} />
+              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'}>
+                {x.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' }}>
+        <T size={12} color="#C8DCCB" numberOfLines={1}>
+          {user?.email}
+        </T>
+        <T size={11} color="#9FBFA4" numberOfLines={1}>
+          {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? 'বর্তমান ডাটাবেস' : conn.label}
+        </T>
+      </View>
+    </View>
+  );
+
+  const Comp = sec.Comp;
+  if (wide) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
+        <View style={{ width: 248, backgroundColor: C.primaryDark }}>{nav}</View>
+        <View style={{ flex: 1 }}>
+          <Comp key={sec.key} go={go} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: C.primaryDark }}>
+        <IconBtn icon="menu" color="#fff" onPress={() => setMenuOpen(true)} label="মেনু" />
+        <Feather name={sec.icon} size={17} color="#C8DCCB" />
+        <T size={16} weight="bold" color="#fff" style={{ flex: 1 }}>
+          {sec.label}
+        </T>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Comp key={sec.key} go={go} />
+      </View>
+      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <View style={{ width: 270, backgroundColor: C.primaryDark }}>{nav}</View>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setMenuOpen(false)}>
+            <Muted> </Muted>
+          </Pressable>
+        </View>
+      </Modal>
+    </View>
+  );
+}
