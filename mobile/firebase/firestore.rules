@@ -70,7 +70,7 @@ service cloud.firestore {
           data.keys().hasOnly([
             'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
             'adsEnabled', 'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
-            'guestFreeLimit', 'adUnlocksPerDay',
+            'guestFreeLimit', 'adUnlocksPerDay', 'showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'ads',
             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
             'updatedBy', 'updatedAt'
           ]) &&
@@ -89,6 +89,10 @@ service cloud.firestore {
           (!('showCategoryBar' in data) || data.showCategoryBar is bool) &&
           (!('guestFreeLimit' in data) || (data.guestFreeLimit is int && data.guestFreeLimit >= 0 && data.guestFreeLimit <= 100)) &&
           (!('adUnlocksPerDay' in data) || (data.adUnlocksPerDay is int && data.adUnlocksPerDay >= 0 && data.adUnlocksPerDay <= 20)) &&
+          (!('showPremiumTab' in data) || data.showPremiumTab is bool) &&
+          (!('bloggerUrl' in data) || (data.bloggerUrl is string && data.bloggerUrl.size() <= 200 && data.bloggerUrl.matches('^https://.*'))) &&
+          (!('catalogRefreshDays' in data) || (data.catalogRefreshDays is int && data.catalogRefreshDays >= 1 && data.catalogRefreshDays <= 30)) &&
+          (!('ads' in data) || (data.ads is map && data.ads.keys().hasOnly(['useTestAds', 'bannerId', 'interstitialId', 'rewardedId', 'nativeId', 'nativeEvery', 'interstitialEvery']))) &&
           (!('maintenance' in data) || data.maintenance is map) &&
           (!('appUpdate' in data) || data.appUpdate is map) &&
           data.updatedAt is timestamp;

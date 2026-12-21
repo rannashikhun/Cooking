@@ -22,14 +22,14 @@ export default function Notifications() {
         <Empty
           icon="notifications-outline"
           title="নোটিফিকেশন দেখতে লগইন করুন"
-          text="কমেন্টের উত্তর আর মেম্বারশিপের খবর এখানে আসবে।"
+          text="কমেন্টের উত্তর আর একাউন্টের খবর এখানে আসবে।"
           action={<Button title="লগইন করুন" onPress={() => router.push({ pathname: '/login', params: { next: '/notifications' } })} style={{ marginTop: 8 }} />}
         />
       </View>
     );
   }
 
-  const open = (n: UserNotification) => openNotification(user.uid, n, theme.purchasesEnabled);
+  const open = (n: UserNotification) => openNotification(user.uid, n);
 
   const readAll = () => {
     const ids = notifications.filter((n) => !n.isRead).map((n) => n.id);

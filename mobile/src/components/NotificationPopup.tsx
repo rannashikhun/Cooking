@@ -18,12 +18,10 @@ export const NOTIFICATION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> 
 };
 
 /** Where a notification leads when tapped. Shared by the popup and the full page. */
-export function openNotification(uid: string, n: UserNotification, purchasesEnabled: boolean) {
+export function openNotification(uid: string, n: UserNotification) {
   if (!n.isRead) markNotificationRead(uid, n.id).catch(() => {});
   if (n.recipeId) router.push(`/recipe/${n.recipeId}`);
-  else if (!purchasesEnabled) return;
-  else if (n.type === 'free_limit_reached' || n.type === 'pro_limit_reached' || n.type === 'plan_expiry_reminder')
-    router.push('/plans');
+  else if (n.type === 'free_limit_reached' || n.type === 'pro_limit_reached') router.push('/premium');
 }
 
 /** The small drop-down under the bell: newest message from the admin, latest notifications, and a link to all. */
@@ -113,7 +111,7 @@ export function NotificationPopup({ open, onClose }: { open: boolean; onClose: (
           {list.map((n) => (
             <Pressable
               key={n.id}
-              onPress={() => go(() => openNotification(user.uid, n, theme.purchasesEnabled))}
+              onPress={() => go(() => openNotification(user.uid, n))}
               style={({ pressed }) => ({ flexDirection: 'row', gap: 10, padding: 10, borderRadius: 14, backgroundColor: pressed ? '#F5F3EF' : n.isRead ? '#FFF' : '#FFF8EE' })}
             >
               <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: n.isRead ? '#F3F4F6' : colors.primary + '16', alignItems: 'center', justifyContent: 'center' }}>

@@ -44,9 +44,11 @@ export interface AppThemeConfig {
   notices: AppNotice[];
   maintenance: AppConfig['maintenance'];
   appUpdate: AppConfig['appUpdate'];
-  purchasesEnabled: boolean;
   adsEnabled: boolean;
-  showMembershipTab: boolean;
+  showPremiumTab: boolean;
+  bloggerUrl: string;
+  catalogRefreshDays: number;
+  ads: AppConfig['ads'];
   showCategoryBar: boolean;
   guestFreeLimit: number;
   adUnlocksPerDay: number;
@@ -119,9 +121,11 @@ function fromConfig(config: AppConfig, siteColors: Partial<ThemeColors>, site: S
     notices: config.notices,
     maintenance: config.maintenance,
     appUpdate: config.appUpdate,
-    purchasesEnabled: config.purchasesEnabled,
     adsEnabled: config.adsEnabled,
-    showMembershipTab: config.showMembershipTab,
+    showPremiumTab: config.showPremiumTab,
+    bloggerUrl: config.bloggerUrl,
+    catalogRefreshDays: config.catalogRefreshDays,
+    ads: config.ads,
     showCategoryBar: config.showCategoryBar,
     guestFreeLimit: config.guestFreeLimit,
     adUnlocksPerDay: config.adUnlocksPerDay,

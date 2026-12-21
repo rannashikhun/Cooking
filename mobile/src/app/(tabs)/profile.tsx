@@ -22,10 +22,10 @@ import {
   getUserPremiumUnlockedIds,
   isPaidPlanActive,
 } from '../../lib/service';
-import { dhakaDay } from '../../lib/membership';
+import { dhakaDay } from '../../lib/access';
 import type { Recipe, UserProfile } from '../../lib/types';
 
-const PLAN_NAMES: Record<string, string> = { basic: 'বেসিক', standard: 'স্ট্যান্ডার্ড', pro: 'প্রো' };
+const PLAN_NAMES: Record<string, string> = { basic: 'ফ্রি', standard: 'স্ট্যান্ডার্ড', pro: 'প্রো' };
 
 /** Member card colours by package: free green, Standard blue, Pro gold, ended grey. */
 const CARD_COLORS = {
@@ -62,10 +62,9 @@ function viewedCounts(user: UserProfile, recipes: Recipe[], adIds: string[]): { 
 
 export default function Profile() {
   const { user, signOut, unreadMessages, adUnlocks } = useAuth();
-  const { recipes, plans } = useData();
+  const { recipes } = useData();
   const { colors, theme } = useAppTheme();
   const [deleting, setDeleting] = useState(false);
-  const showPlans = theme.purchasesEnabled;
 
   const moreGroup = (
     <MenuGroup title="আরও">
@@ -96,9 +95,7 @@ export default function Profile() {
               স্বাগতম!
             </T>
             <T center size={13.5} color="rgba(255,255,255,0.88)" style={{ lineHeight: 22 }}>
-              {showPlans
-                ? 'লগইন করলে প্রিয় রেসিপি, প্ল্যান আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।'
-                : 'লগইন করলে প্রিয় রেসিপি আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।'}
+              লগইন করলে প্রিয় রেসিপি আর নোটিফিকেশন সব জায়গায় একসাথে থাকবে।
             </T>
             <Pressable onPress={() => router.push({ pathname: '/login', params: { next: '/profile' } })} style={{ marginTop: 6, backgroundColor: '#FFF', paddingHorizontal: 26, paddingVertical: 11, borderRadius: 999, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <Ionicons name="log-in-outline" size={18} color={colors.primary} />
@@ -107,11 +104,9 @@ export default function Profile() {
               </T>
             </Pressable>
           </View>
-          {showPlans ? (
-            <MenuGroup>
-              <MenuRow icon="diamond-outline" label="মেম্বারশিপ প্ল্যান" hint="প্রিমিয়াম রেসিপি খুলুন" onPress={() => router.push('/plans')} tint="#C69214" last />
-            </MenuGroup>
-          ) : null}
+          <MenuGroup>
+            <MenuRow icon="diamond-outline" label="প্রিমিয়াম রেসিপি" hint="সব প্রিমিয়াম রেসিপি" onPress={() => router.navigate('/premium')} tint="#C69214" last />
+          </MenuGroup>
           {moreGroup}
           {version}
         </ScrollView>
@@ -128,7 +123,7 @@ export default function Profile() {
   const adToday = adUnlocks.day === dhakaDay() ? adUnlocks.dayCount : 0;
   const adLimit = theme.adUnlocksPerDay;
   const showAdLimit = !paid && theme.adsEnabled && adLimit > 0;
-  const premiumQuota = getUserPremiumQuota(user, plans, recipes);
+  const premiumQuota = getUserPremiumQuota(user, recipes);
   const planName = PLAN_NAMES[user.subscriptionPlan] || user.subscriptionPlan;
   const expired = user.subscriptionStatus === 'expired' && user.subscriptionPlan !== 'basic';
 
@@ -181,7 +176,7 @@ export default function Profile() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999 }}>
                 {paid || isAdmin ? <CrownBadge size={13} /> : <Ionicons name="leaf" size={12} color="#CDE7C9" />}
                 <T size={11.5} bold color="#FFF">
-                  {isAdmin ? 'এডমিন' : paid ? `${planName} সদস্য` : 'বেসিক সদস্য'}
+                  {isAdmin ? 'এডমিন' : paid ? `${planName} প্রিমিয়াম সদস্য` : 'ফ্রি সদস্য'}
                 </T>
               </View>
             </View>
@@ -212,7 +207,7 @@ export default function Profile() {
                   সদস্য কার্ড
                 </T>
                 <T bold size={17} color={card.text}>
-                  {paid ? `${planName} প্ল্যান` : expired ? `${planName} প্ল্যানের মেয়াদ শেষ` : 'বেসিক (ফ্রি) প্ল্যান'}
+                  {paid ? `${planName} প্রিমিয়াম` : expired ? 'প্রিমিয়াম অ্যাক্সেসের মেয়াদ শেষ' : 'ফ্রি অ্যাকাউন্ট'}
                 </T>
               </View>
               {paid && expMs ? (
@@ -241,11 +236,11 @@ export default function Profile() {
                   : `আজ আরও ${toBengaliDigits(adLimit - adToday)}টি প্রিমিয়াম রেসিপি দেখতে পারবেন।`}
               </T>
             ) : null}
-            {showPlans && !paid ? (
-              <Pressable onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 }}>
+            {!paid ? (
+              <Pressable onPress={() => router.navigate('/premium')} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 }}>
                 <CrownBadge size={15} color="#FFF" />
                 <T bold size={13} color="#FFF">
-                  {expired ? 'প্ল্যান রিনিউ করুন' : 'প্রিমিয়াম প্ল্যান দেখুন'}
+                  প্রিমিয়াম রেসিপি দেখুন
                 </T>
               </Pressable>
             ) : null}

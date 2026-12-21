@@ -18,6 +18,7 @@ import { matchesFilter, searchRecipes } from '../../lib/interest';
 import { recordCategoryInterestClick } from '../../lib/service';
 import type { Recipe } from '../../lib/types';
 import { AdBanner } from '../../components/AdBanner';
+import { AdInList } from '../../components/AdInList';
 
 const PAGE_SIZE = 10;
 
@@ -136,7 +137,12 @@ export default function RecipesScreen() {
           ref={listRef}
           data={shown}
           keyExtractor={(r) => r.id}
-          renderItem={({ item }) => <RecipeCard recipe={item} layout="feature" />}
+          renderItem={({ item, index }) => (
+            <>
+              <RecipeCard recipe={item} layout="feature" />
+              <AdInList index={index} />
+            </>
+          )}
           contentContainerStyle={{ paddingTop: 6, paddingBottom: 56 + Math.max(insets.bottom, 6) + 24 }}
           onScroll={onScroll}
           scrollEventThrottle={32}

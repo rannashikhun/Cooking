@@ -15,7 +15,7 @@ import { T } from './ui';
 const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
   { name: 'index', label: 'হোম', icon: 'home' },
   { name: 'recipes', label: 'রেসিপি', icon: 'book' },
-  { name: 'membership', label: 'মেম্বারশিপ', icon: 'crown', family: 'mci' },
+  { name: 'premium', label: 'প্রিমিয়াম', icon: 'crown', family: 'mci' },
   { name: 'favorites', label: 'প্রিয়', icon: 'heart' },
   { name: 'profile', label: 'প্রোফাইল', icon: 'person' },
 ];
@@ -30,7 +30,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
   const { colors, theme } = useAppTheme();
   const { tabBarHidden } = useUi();
   const active = state.routes[state.index]?.name;
-  const tabs = TABS.filter((t) => t.name !== 'membership' || (theme.showMembershipTab && theme.purchasesEnabled));
+  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
   // On the recipes page the menu floats and hides on scroll; the small
   // category chips take its place only while it is hidden.
   const floating = active === 'recipes';
@@ -65,7 +65,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
           const route = state.routes.find((r) => r.name === t.name);
           if (!route) return null;
           const focused = active === t.name;
-          const isGold = t.name === 'membership';
+          const isGold = t.name === 'premium';
           const color = focused ? colors.primary : isGold ? '#C69214' : '#8A8F98';
           const onPress = () => {
             const ev = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -275,7 +275,7 @@ export function FloatingBottomNav({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     Animated.timing(y, { toValue: hidden ? h : 0, duration: 220, useNativeDriver: true }).start();
   }, [hidden, h, y]);
-  const tabs = TABS.filter((t) => t.name !== 'membership' || (theme.showMembershipTab && theme.purchasesEnabled));
+  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
   const go = (name: string) => {
     const path = name === 'index' ? '/' : `/${name}`;
     router.navigate(path as any);
@@ -301,7 +301,7 @@ export function FloatingBottomNav({ hidden }: { hidden: boolean }) {
     >
       <View style={{ flexDirection: 'row', height: 56 }}>
         {tabs.map((t) => {
-          const isGold = t.name === 'membership';
+          const isGold = t.name === 'premium';
           const color = isGold ? '#C69214' : '#8A8F98';
           return (
             <Pressable key={t.name} onPress={() => go(t.name)} accessibilityRole="tab" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>

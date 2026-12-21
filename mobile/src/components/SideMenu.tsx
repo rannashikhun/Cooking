@@ -57,10 +57,7 @@ export function SideMenu() {
 
   const items: Item[] = [
     { icon: 'bulb-outline', label: 'রান্নার টিপস', subtitle: 'ছোট ছোট কাজের কৌশল', go: () => router.push('/tips'), path: '/tips' },
-    // Plans show only while buying is switched on in the desktop software.
-    ...(theme.purchasesEnabled && theme.showMembershipTab
-      ? [{ icon: 'diamond-outline' as const, label: 'সদস্যপদ', subtitle: 'প্ল্যান ও সাবস্ক্রিপশন', go: () => router.navigate('/membership'), path: '/membership' }]
-      : []),
+    { icon: 'diamond-outline', label: 'প্রিমিয়াম রেসিপি', subtitle: 'সব প্রিমিয়াম রেসিপি এক জায়গায়', go: () => router.navigate('/premium'), path: '/premium' },
     { icon: 'book-outline', label: 'ব্লগ', subtitle: 'রান্নার গল্প ও টিপস', go: () => router.push('/blog'), path: '/blog' },
     { icon: 'mail-outline', label: 'যোগাযোগ', subtitle: 'সরাসরি বার্তা ও সহায়তা', go: () => router.push('/about'), path: '/about' },
   ];

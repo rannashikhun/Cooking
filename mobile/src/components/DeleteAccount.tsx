@@ -82,7 +82,7 @@ export function DeleteAccountModal({ visible, onClose }: { visible: boolean; onC
             </T>
           </View>
           <View style={{ backgroundColor: '#FBF8F2', borderRadius: 14, padding: 12, gap: 6 }}>
-            {['প্রোফাইল, ছবি ও ঠিকানা', 'প্রিয় তালিকা ও দেখা রেসিপির হিসাব', 'আপনার কমেন্ট ও নোটিফিকেশন', 'চালু প্ল্যান আর আনলক করা রেসিপি'].map((t) => (
+            {['প্রোফাইল, ছবি ও ঠিকানা', 'প্রিয় তালিকা ও দেখা রেসিপির হিসাব', 'আপনার কমেন্ট ও নোটিফিকেশন', 'প্রিমিয়াম অ্যাক্সেস আর আনলক করা রেসিপি'].map((t) => (
               <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="close-circle" size={16} color="#C0392B" />
                 <T size={13.5}>{t}</T>

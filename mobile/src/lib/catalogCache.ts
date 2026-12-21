@@ -3,7 +3,7 @@ import { Timestamp } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 /**
- * The recipes, categories, plans, tips, blog posts and site settings, kept on
+ * The recipes, categories, tips, blog posts and site settings, kept on
  * the phone. The app shows them at once on start, and keeps showing them when
  * the server can't answer (no internet, or the database's daily limit is used
  * up), so the screen is never empty because of a server problem.

@@ -18,8 +18,9 @@ import { useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks
 import { removeOfflineRecipe, saveOfflineRecipe } from '../../lib/offlineRecipes';
 import { useShowAds } from '../../hooks/useShowAds';
 import { noteRecipeOpenForAds, showRewardedForRecipe } from '../../lib/ads';
-import { adUnlocksLeftToday, offlineLimit } from '../../lib/membership';
+import { adUnlocksLeftToday, offlineLimit } from '../../lib/access';
 import { SITE_URL } from '../../lib/config';
+import { AdBanner } from '../../components/AdBanner';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
 
@@ -51,7 +52,7 @@ const D = {
 
 export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { recipes, plans, loaded, categories } = useData();
+  const { recipes, loaded, categories } = useData();
   const { user, updateUser } = useAuth();
   const showAds = useShowAds();
   const { colors, theme, recipeScale } = useAppTheme();
@@ -59,7 +60,7 @@ export default function RecipeDetail() {
   const toast = useToast();
   const { width } = useWindowDimensions();
   const recipe = recipes.find((r) => r.id === id);
-  const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds, retry } = useRecipeAccess(recipe, toast, theme.purchasesEnabled);
+  const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds, retry } = useRecipeAccess(recipe, toast);
   const { hidden, onScroll } = useHideOnScroll();
   const bottomInset = useSafeAreaInsets().bottom;
   const [openedBefore, setOpenedBefore] = useState<boolean | null>(null);
@@ -129,7 +130,7 @@ export default function RecipeDetail() {
   };
 
   const share = () =>
-    Share.share({ message: `${recipe.title} — রান্না শিখুন\n${SITE_URL}recipe/${recipe.id}` }).catch(() => {});
+    Share.share({ message: `${recipe.title} — রান্না শিখুন\n${recipe.webUrl || `${SITE_URL}recipe/${recipe.id}`}` }).catch(() => {});
 
   const stepImages = content?.stepImages || [];
   const gallery = (content?.steps || [])
@@ -137,9 +138,6 @@ export default function RecipeDetail() {
     .filter((i) => Boolean(stepImages[i] && String(stepImages[i]).trim()));
 
   const isAdmin = user?.role === 'admin';
-  // Every plan / quota link follows the desktop software's buying switch.
-  const showPlans = theme.purchasesEnabled;
-  const openPlans = () => router.push(theme.showMembershipTab ? '/membership' : '/plans');
   const cat = categories.find((c) => c.name === recipe.category);
   const pageW = width - 32;
 
@@ -196,12 +194,12 @@ export default function RecipeDetail() {
           </View>
 
           {/* Quota line */}
-          {!isAdmin ? <QuotaBox premium={recipe.isPremium} counts={counts} openedBefore={Boolean(openedBefore)} locked={Boolean(lockReason)} loading={loading} showPlans={showPlans} openPlans={openPlans} /> : null}
+          {!isAdmin ? <QuotaBox premium={recipe.isPremium} counts={counts} openedBefore={Boolean(openedBefore)} locked={Boolean(lockReason)} loading={loading} /> : null}
 
           {loading ? (
             <Loader label="ডায়েরীর পাতা লোড হচ্ছে..." size={104} />
           ) : lockReason ? (
-            <LockCard reason={lockReason} freeUsed={freeUsed} showPlans={showPlans} openPlans={openPlans} recipeId={recipe.id} onRetry={retry} />
+            <LockCard reason={lockReason} freeUsed={freeUsed} recipeId={recipe.id} onRetry={retry} />
           ) : content ? (
             <View style={{ gap: 28 }}>
               {/* Ingredients */}
@@ -288,6 +286,8 @@ export default function RecipeDetail() {
           )}
         </View>
 
+        {content ? <AdBanner style={{ marginTop: 18 }} /> : null}
+
         <Comments recipeId={recipe.id} recipeTitle={recipe.title} />
 
         {related.length ? (
@@ -335,16 +335,12 @@ function QuotaBox({
   openedBefore,
   locked,
   loading,
-  showPlans,
-  openPlans,
 }: {
   premium: boolean;
   counts: AccessCounts;
   openedBefore: boolean;
   locked: boolean;
   loading: boolean;
-  showPlans: boolean;
-  openPlans: () => void;
 }) {
   const { colors } = useAppTheme();
   const bn = toBengaliDigits;
@@ -392,11 +388,6 @@ function QuotaBox({
         <View style={{ width: `${Math.round(pct * 100)}%`, height: 6, borderRadius: 3, backgroundColor: barColor }} />
       </View>
       <T size={11.5} color="#6D6254">{note}{status ? ` · ${status}` : ''}</T>
-      {showPlans && counts.kind !== 'guest' && (full || counts.kind === 'paid') ? (
-        <T bold size={12} color={colors.accent} onPress={openPlans}>
-          {counts.kind === 'paid' ? 'কোটা বাড়ান / আপগ্রেড করুন →' : 'আপগ্রেড করে আরও রেসিপি দেখুন →'}
-        </T>
-      ) : null}
     </View>
   );
 }
@@ -554,22 +545,17 @@ function ArrowBtn({ side, onPress }: { side: 'left' | 'right'; onPress: () => vo
 function LockCard({
   reason,
   freeUsed,
-  showPlans,
-  openPlans,
   recipeId,
   onRetry,
 }: {
   reason: NonNullable<LockReason>;
   freeUsed: number;
-  showPlans: boolean;
-  openPlans: () => void;
   recipeId: string;
   onRetry: () => void;
 }) {
   const { user, adUnlocks } = useAuth();
   const { colors, theme } = useAppTheme();
   const toast = useToast();
-  const buy = theme.purchasesEnabled;
   const [adBusy, setAdBusy] = useState<'' | 'ad' | 'wait'>('');
   // Free members may open a premium recipe by watching an ad, a few times a day.
   const adOffer = theme.adsEnabled && theme.adUnlocksPerDay > 0 && (reason === 'premium' || reason === 'plan_expired' || reason === 'quota_paid');
@@ -599,31 +585,21 @@ function LockCard({
   const text: Record<NonNullable<LockReason>, { title: string; body: string }> = {
     premium: {
       title: 'এটি একটি প্রিমিয়াম রেসিপি',
-      body: !buy
-        ? user
-          ? 'এই রেসিপিটি প্রিমিয়াম সদস্যদের জন্য। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
-          : 'প্রিমিয়াম সদস্য হলে লগইন করে রেসিপিটি দেখুন।'
-        : user
-        ? 'স্ট্যান্ডার্ড বা প্রো মেম্বারশিপে প্রিমিয়াম রেসিপি খোলে, সাথে অ্যাপে কোনো বিজ্ঞাপন থাকে না। একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
+      body: user
+        ? 'একবার খুললে রেসিপিটি সবসময় আপনার কাছে খোলা থাকবে।'
         : 'প্রিমিয়াম রেসিপি দেখতে লগইন করুন।',
     },
     plan_expired: {
-      title: 'আপনার প্ল্যানের মেয়াদ শেষ',
-      body: buy
-        ? 'নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান রিনিউ করুন। আগে খোলা রেসিপিগুলো খোলাই থাকবে।'
-        : 'আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
+      title: 'প্রিমিয়াম অ্যাক্সেসের মেয়াদ শেষ',
+      body: 'আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
     },
     quota_paid: {
-      title: 'প্ল্যানের রেসিপি লিমিট শেষ',
-      body: buy
-        ? 'আপনার প্ল্যানের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আরও দেখতে নতুন প্যাক নিন।'
-        : 'আপনার প্ল্যানের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
+      title: 'প্রিমিয়াম রেসিপির লিমিট শেষ',
+      body: 'আপনার অ্যাকাউন্টের সব প্রিমিয়াম রেসিপি খোলা হয়ে গেছে। আগে খোলা রেসিপিগুলো খোলাই থাকবে।',
     },
     quota_basic: {
       title: `১০টি ফ্রি রেসিপি দেখা শেষ (${toBengaliDigits(Math.min(freeUsed, FREE_RECIPE_LIMIT))}/১০)`,
-      body: buy
-        ? 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আরও রেসিপি শিখতে প্ল্যান আপগ্রেড করুন। আগে দেখা রেসিপিগুলো খোলাই থাকবে।'
-        : 'ফ্রি প্ল্যানে সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আগে দেখা রেসিপিগুলো খোলাই থাকবে।',
+      body: 'সর্বোচ্চ ১০টি রেসিপি দেখা যায়। আগে দেখা রেসিপিগুলো খোলাই থাকবে।',
     },
     load_error: {
       title: 'রেসিপিটি আনা যায়নি',
@@ -674,12 +650,6 @@ function LockCard({
                   ? `আজ আরও ${toBengaliDigits(adLeft)}টি খোলা যাবে (দিনে ${toBengaliDigits(theme.adUnlocksPerDay)}টি)`
                   : `আজকের ${toBengaliDigits(theme.adUnlocksPerDay)}টি খোলা হয়ে গেছে, কাল আবার পারবেন`}
             </T>
-          </Pressable>
-        ) : null}
-        {showPlans && reason !== 'guest_limit' && reason !== 'load_error' ? (
-          <Pressable onPress={openPlans} style={{ backgroundColor: '#F4C430', borderRadius: 12, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-            <MaterialCommunityIcons name="crown-outline" size={18} color="#1A1A1A" />
-            <T bold color="#1A1A1A">{reason === 'premium' ? 'মেম্বারশিপ প্ল্যান দেখুন' : reason === 'plan_expired' ? 'প্ল্যান রিনিউ করুন' : 'প্ল্যান আপগ্রেড করুন'}</T>
           </Pressable>
         ) : null}
       </View>

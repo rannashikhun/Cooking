@@ -1,8 +1,8 @@
 import {
   collection,
   doc,
+  getDocFromServer,
   getDocsFromServer,
-  onSnapshot,
   query,
   Timestamp,
   where,
@@ -10,21 +10,16 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC, normalizeAppConfig } from '../lib/appConfig';
+import { dietOf, fetchBloggerRecipes, levelOf, titleKey, type BloggerRecipe } from '../lib/blogger';
 import { emptyCatalog, loadCatalog, saveCatalog, type CatalogCache } from '../lib/catalogCache';
 import { backoff, errorKind, onReconnect } from '../lib/connection';
 import { publicDb as db } from '../lib/firebase';
 import { DEFAULT_SITE_EXTRAS, extrasFromDoc, type SiteExtras } from '../lib/siteExtras';
 import { sortByNewestCreatedAt, sortByOrderIndexAsc, sortRecipesNewestFirst } from '../lib/service';
-import type {
-  BlogPost,
-  CookingTip,
-  Recipe,
-  RecipeCategory,
-  SiteSettings,
-  SubscriptionPlan,
-} from '../lib/types';
+import type { BlogPost, CookingTip, Recipe, RecipeCategory, SiteSettings } from '../lib/types';
 
-/** Why the server could not answer: no internet, or the database is busy (its daily limit is used up). */
+/** Why the recipes could not be read: no internet, or the server is busy. */
 export type DataErrorKind = 'offline' | 'busy' | null;
 
 interface DataState {
@@ -33,48 +28,119 @@ interface DataState {
   errorKind: DataErrorKind;
   recipes: Recipe[];
   categories: RecipeCategory[];
-  plans: SubscriptionPlan[];
   tips: CookingTip[];
   blogPosts: BlogPost[];
   siteSettings: SiteSettings | null;
   siteExtras: SiteExtras;
-  /** Read again what changed on the server (pull to refresh, the retry button). */
+  /** appConfig/main as stored (null when missing, undefined before the first read). */
+  appConfigRaw: Record<string, unknown> | null | undefined;
+  /** siteSettings/siteTheme (website colours), null when missing. */
+  siteThemeDoc: Record<string, unknown> | null | undefined;
+  /** Read again (pull to refresh, the retry button). */
   reload: () => void;
 }
 
 const DataContext = createContext<DataState | null>(null);
 
-/** Large collections: read once, then only the documents changed since. Read whole at most once a day. */
-const BIG = ['recipes', 'tips', 'blogPosts'] as const;
-/** Small collections and documents: kept live with listeners (a handful of reads). */
-const SMALL = ['categories', 'subscriptionPlans'] as const;
-const DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
-
-const FULL_EVERY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Where everything comes from, so the app runs on Firebase's free plan with
+ * many daily users (the free plan allows 50,000 document reads a day in all):
+ * - Free recipes and the premium list: the Blogger site's public feed (no Firebase cost),
+ *   read again at most every BLOGGER_EVERY_MS.
+ * - appConfig/main and the website colours: 2 reads, at most once every CONFIG_EVERY_MS.
+ * - Categories, tips, blog posts, site settings and premium recipes not yet on the blog:
+ *   read whole at most once every `catalogRefreshDays` days (set in appConfig, default 7).
+ * - The text of a premium recipe: one read when someone who may open it opens it.
+ * Everything is kept on the phone, so the app opens and works from that copy.
+ */
+const BLOGGER_EVERY_MS = 30 * 60 * 1000;
+const CONFIG_EVERY_MS = 12 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const RESYNC_AFTER_MS = 10 * 60 * 1000;
-const BUSY_RETRY_MS = 10 * 60 * 1000;
+const BUSY_RETRY_MS = 30 * 60 * 1000;
+
+const CATALOG_COLLECTIONS = ['categories', 'tips', 'blogPosts'] as const;
+const CATALOG_DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
+const CONFIG_DOCS = [`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`, 'siteSettings/siteTheme'] as const;
 
 type Row = Record<string, unknown> & { id: string };
-
-function millis(ts: unknown): number {
-  const t = ts as { toMillis?: () => number; seconds?: number } | null | undefined;
-  if (t && typeof t.toMillis === 'function') return t.toMillis();
-  if (t && typeof t.seconds === 'number') return t.seconds * 1000;
-  return 0;
-}
 
 function rowOf(d: QueryDocumentSnapshot<DocumentData>): Row {
   return { ...(d.data() as Record<string, unknown>), id: d.id };
 }
 
-function newestOf(rows: Row[], start = 0): number {
-  return rows.reduce((m, r) => Math.max(m, millis(r.updatedAt)), start);
+function bloggerToRecipe(b: BloggerRecipe): Recipe {
+  const m = b.meta || {};
+  return {
+    id: b.id,
+    title: b.title,
+    subtitle: b.summary,
+    imageUrl: b.cover,
+    cuisine: m.cuisine || 'বাংলা',
+    dietType: dietOf(m.dietType),
+    category: b.category,
+    cookTime: m.cookTime || '',
+    prepTime: m.prepTime,
+    difficulty: levelOf(m.difficulty),
+    servings: m.servings,
+    rating: 0,
+    ratingCount: 0,
+    isPremium: b.isPremium,
+    isFeatured: false,
+    orderIndex: 0,
+    createdAt: Timestamp.fromMillis(b.published || b.updated || 0),
+    updatedAt: Timestamp.fromMillis(b.updated || b.published || 0),
+    source: 'blogger',
+    content: b.isPremium ? null : b.content,
+    webUrl: b.url,
+  };
 }
 
-function mergeRows(list: Row[] | undefined, changed: Row[]): Row[] {
-  const map = new Map<string, Row>((list || []).map((r) => [r.id, r]));
-  for (const r of changed) map.set(r.id, r);
-  return [...map.values()];
+/**
+ * Free recipes come from the blog. Premium recipes: the blog's teaser gives the card
+ * (its picture is a link, not a picture stored in the database); the text is the
+ * Firestore recipe with the same id, or else the same name. Premium recipes that are
+ * only in Firestore so far still show.
+ */
+function mergeRecipes(blog: BloggerRecipe[], fsPremium: Row[]): Recipe[] {
+  const fs = (fsPremium as unknown as Recipe[]).filter((r) => r && r.isPremium === true);
+  const fsById = new Map(fs.map((r) => [r.id, r]));
+  const fsByTitle = new Map(fs.map((r) => [titleKey(r.title), r]));
+  const used = new Set<string>();
+  const out: Recipe[] = [];
+
+  for (const b of blog) {
+    if (!b.isPremium) continue;
+    const match = fsById.get(b.id) || fsByTitle.get(titleKey(b.title));
+    const card = bloggerToRecipe(b);
+    if (match) {
+      used.add(match.id);
+      out.push({
+        ...match,
+        ...card,
+        id: match.id,
+        isPremium: true,
+        imageUrl: card.imageUrl || match.imageUrl,
+        subtitle: card.subtitle || match.subtitle,
+        rating: match.rating || 0,
+        ratingCount: match.ratingCount || 0,
+        isFeatured: Boolean(match.isFeatured),
+        source: 'firestore',
+        content: null,
+      });
+    } else {
+      out.push({ ...card, isPremium: true, source: 'firestore', content: null });
+    }
+  }
+  for (const r of fs) if (!used.has(r.id)) out.push({ ...r, source: 'firestore', content: null });
+
+  const premiumTitles = new Set(out.map((r) => titleKey(r.title)));
+  const premiumIds = new Set(out.map((r) => r.id));
+  for (const b of blog) {
+    if (b.isPremium || premiumIds.has(b.id) || premiumTitles.has(titleKey(b.title))) continue;
+    out.push(bloggerToRecipe(b));
+  }
+  return out;
 }
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
@@ -82,13 +148,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const catRef = useRef<CatalogCache>(emptyCatalog());
   const [loaded, setLoaded] = useState(false);
   const [kind, setKind] = useState<DataErrorKind>(null);
-
-  // Bumped to subscribe/read again after an error, when the app comes back, or on reload.
   const [round, setRound] = useState(0);
   const [ready, setReady] = useState(false);
   const failures = useRef(0);
   const lastSync = useRef(0);
-  const forceFull = useRef(false);
+  const forced = useRef(false);
 
   const commit = useCallback((next: CatalogCache) => {
     catRef.current = next;
@@ -104,7 +168,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (c) {
         catRef.current = c;
         setCat(c);
-        if ((c.lists.recipes || []).length) setLoaded(true);
+        if ((c.lists.blogger || []).length || (c.lists.recipes || []).length) setLoaded(true);
       }
       setReady(true);
     });
@@ -113,8 +177,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // 2) Come back to the server when the app returns or the internet does,
-  //    but only if something failed or the last read is old.
+  // 2) Look again when the app or the internet comes back, if the last look is old.
   useEffect(
     () =>
       onReconnect(() => {
@@ -123,154 +186,138 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // 3) Read from the server.
+  // 3) Read what is due.
   useEffect(() => {
     if (!ready) return;
     let alive = true;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    const unsubs: Array<() => void> = [];
+    const force = forced.current;
+    forced.current = false;
 
-    const fail = (e: unknown) => {
-      if (!alive) return;
-      const k = errorKind(e);
-      setKind(k === 'busy' ? 'busy' : 'offline');
-      setLoaded(true);
+    const retryLater = (busy: boolean) => {
       if (retryTimer) return;
-      const wait = k === 'busy' ? BUSY_RETRY_MS : backoff(failures.current);
+      const wait = busy ? BUSY_RETRY_MS : backoff(failures.current);
       failures.current += 1;
       retryTimer = setTimeout(() => setRound((r) => r + 1), wait);
     };
-    const ok = () => {
-      if (!alive) return;
-      failures.current = 0;
-      setKind(null);
+
+    const now = Date.now();
+    const c0 = catRef.current;
+    const raw = c0.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
+    const cfg = normalizeAppConfig(raw || {});
+    const catalogEvery = cfg.catalogRefreshDays * DAY_MS;
+
+    const blogDue = force || now - (c0.fullAt.blogger || 0) > BLOGGER_EVERY_MS || !(c0.lists.blogger || []).length;
+    const configDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || raw === undefined;
+    // A pull to refresh reads the Firestore part too, but at most once a day.
+    const catalogDue =
+      now - (c0.fullAt.catalog || 0) > catalogEvery || (force && now - (c0.fullAt.catalog || 0) > DAY_MS) || !c0.fullAt.catalog;
+
+    const readBlog = async () => {
+      if (!blogDue) return;
+      const list = await fetchBloggerRecipes(cfg.bloggerUrl);
+      const cur = catRef.current;
+      commit({
+        ...cur,
+        lists: { ...cur.lists, blogger: list as unknown as Array<Record<string, unknown>> },
+        fullAt: { ...cur.fullAt, blogger: Date.now() },
+      });
     };
 
-    const syncBig = async (name: (typeof BIG)[number]) => {
-      const c = catRef.current;
-      const have = c.lists[name] as Row[] | undefined;
-      const full = forceFull.current || !have || Date.now() - (c.fullAt[name] || 0) > FULL_EVERY_MS;
-      if (full) {
-        const snap = await getDocsFromServer(collection(db, name));
-        const rows = snap.docs.map(rowOf);
-        const cur = catRef.current;
-        commit({
-          ...cur,
-          lists: { ...cur.lists, [name]: rows },
-          fullAt: { ...cur.fullAt, [name]: Date.now() },
-          newest: { ...cur.newest, [name]: newestOf(rows) },
-        });
-      } else {
-        const since = c.newest[name] || 0;
-        const snap = await getDocsFromServer(
-          query(collection(db, name), where('updatedAt', '>', Timestamp.fromMillis(since)))
-        );
-        if (!snap.empty) {
-          const rows = snap.docs.map(rowOf);
-          const cur = catRef.current;
-          commit({
-            ...cur,
-            lists: { ...cur.lists, [name]: mergeRows(cur.lists[name] as Row[], rows) },
-            newest: { ...cur.newest, [name]: newestOf(rows, since) },
-          });
-        }
-      }
+    const readConfig = async () => {
+      if (!configDue) return;
+      const snaps = await Promise.all(
+        CONFIG_DOCS.map((p) => {
+          const [c, id] = p.split('/');
+          return getDocFromServer(doc(db, c, id));
+        })
+      );
+      const cur = catRef.current;
+      const docs = { ...cur.docs };
+      CONFIG_DOCS.forEach((p, i) => {
+        docs[p] = snaps[i].exists() ? (snaps[i].data() as Record<string, unknown>) : null;
+      });
+      commit({ ...cur, docs, fullAt: { ...cur.fullAt, config: Date.now() } });
+    };
+
+    const readCatalog = async () => {
+      if (!catalogDue) return;
+      const [premium, ...rest] = await Promise.all([
+        // Only premium recipes: free ones live on the blog.
+        getDocsFromServer(query(collection(db, 'recipes'), where('isPremium', '==', true))),
+        ...CATALOG_COLLECTIONS.map((n) => getDocsFromServer(collection(db, n))),
+      ]);
+      const docSnaps = await Promise.all(
+        CATALOG_DOCS.map((p) => {
+          const [c, id] = p.split('/');
+          return getDocFromServer(doc(db, c, id));
+        })
+      );
+      const cur = catRef.current;
+      const lists: Record<string, Row[]> = { ...cur.lists, recipes: premium.docs.map(rowOf) };
+      CATALOG_COLLECTIONS.forEach((n, i) => {
+        lists[n] = rest[i].docs.map(rowOf);
+      });
+      const docs = { ...cur.docs };
+      CATALOG_DOCS.forEach((p, i) => {
+        docs[p] = docSnaps[i].exists() ? (docSnaps[i].data() as Record<string, unknown>) : null;
+      });
+      commit({ ...cur, lists, docs, fullAt: { ...cur.fullAt, catalog: Date.now() } });
     };
 
     (async () => {
-      try {
-        await syncBig('recipes');
-        if (!alive) return;
-        setLoaded(true);
-        ok();
-        lastSync.current = Date.now();
-        // Tips and blog posts matter less: a failure there doesn't flag the app.
-        await Promise.allSettled([syncBig('tips'), syncBig('blogPosts')]);
-        forceFull.current = false;
-        if (!alive) return;
-        // Live: only recipes changed from now on (a read per change, not per recipe).
-        const since = catRef.current.newest.recipes || 0;
-        unsubs.push(
-          onSnapshot(
-            query(collection(db, 'recipes'), where('updatedAt', '>', Timestamp.fromMillis(since))),
-            (snap) => {
-              if (snap.metadata.fromCache || snap.empty) return;
-              const rows = snap.docs.map(rowOf);
-              const cur = catRef.current;
-              commit({
-                ...cur,
-                lists: { ...cur.lists, recipes: mergeRows(cur.lists.recipes as Row[], rows) },
-                newest: { ...cur.newest, recipes: newestOf(rows, cur.newest.recipes || 0) },
-              });
-            },
-            fail
-          )
-        );
-      } catch (e) {
-        fail(e);
+      const results = await Promise.allSettled([readBlog(), readConfig(), readCatalog()]);
+      if (!alive) return;
+      lastSync.current = Date.now();
+      const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+      const cur = catRef.current;
+      const haveRecipes = Boolean((cur.lists.blogger || []).length || (cur.lists.recipes || []).length);
+      setLoaded(true);
+      if (!failed.length) {
+        failures.current = 0;
+        setKind(null);
+        return;
       }
+      const busy = failed.some((f) => errorKind(f.reason) === 'busy');
+      // With recipes on the phone the app works as usual; the message is only for an empty app.
+      setKind(haveRecipes ? null : busy ? 'busy' : 'offline');
+      retryLater(busy);
     })();
-
-    for (const name of SMALL) {
-      unsubs.push(
-        onSnapshot(
-          collection(db, name),
-          (snap) => {
-            if (snap.metadata.fromCache && !snap.docs.length) return;
-            const cur = catRef.current;
-            commit({ ...cur, lists: { ...cur.lists, [name]: snap.docs.map(rowOf) } });
-          },
-          () => {}
-        )
-      );
-    }
-    for (const path of DOCS) {
-      const [c, id] = path.split('/');
-      unsubs.push(
-        onSnapshot(
-          doc(db, c, id),
-          (snap) => {
-            if (snap.metadata.fromCache && !snap.exists()) return;
-            const cur = catRef.current;
-            commit({ ...cur, docs: { ...cur.docs, [path]: snap.exists() ? (snap.data() as Record<string, unknown>) : null } });
-          },
-          () => {}
-        )
-      );
-    }
 
     return () => {
       alive = false;
       if (retryTimer) clearTimeout(retryTimer);
-      unsubs.forEach((u) => u());
     };
   }, [ready, round, commit]);
 
   const reload = useCallback(() => {
-    // A pull to refresh also reads everything whole if the last whole read is over an hour old,
-    // so recipes deleted on the site disappear here too.
-    const c = catRef.current;
-    if (Date.now() - (c.fullAt.recipes || 0) > 60 * 60 * 1000) forceFull.current = true;
+    forced.current = true;
     failures.current = 0;
     setRound((r) => r + 1);
   }, []);
 
+  const blogList = cat?.lists.blogger as unknown as BloggerRecipe[] | undefined;
+  const fsList = cat?.lists.recipes as Row[] | undefined;
   const recipes = useMemo(
-    () => sortRecipesNewestFirst(((cat?.lists.recipes || []) as unknown) as Recipe[]),
-    [cat?.lists.recipes]
+    () => sortRecipesNewestFirst(mergeRecipes(blogList || [], fsList || [])),
+    [blogList, fsList]
   );
-  const categories = useMemo(
-    () =>
-      sortByOrderIndexAsc((((cat?.lists.categories || []) as unknown) as RecipeCategory[]).filter((c) => c.isActive !== false)),
-    [cat?.lists.categories]
-  );
-  const plans = useMemo(
-    () =>
-      sortByOrderIndexAsc(
-        (((cat?.lists.subscriptionPlans || []) as unknown) as SubscriptionPlan[]).filter((p) => p.isActive !== false)
-      ),
-    [cat?.lists.subscriptionPlans]
-  );
+
+  const fsCategories = cat?.lists.categories;
+  const categories = useMemo(() => {
+    const list = ((fsCategories || []) as unknown as RecipeCategory[]).filter((c) => c.isActive !== false);
+    // Categories used on the blog that the category list doesn't have yet.
+    const names = new Set(list.map((c) => c.name));
+    const extra: RecipeCategory[] = [];
+    for (const r of recipes) {
+      if (r.category && !names.has(r.category)) {
+        names.add(r.category);
+        extra.push({ id: `blog-${extra.length}`, name: r.category, orderIndex: 900 + extra.length, isActive: true });
+      }
+    }
+    return sortByOrderIndexAsc([...list, ...extra]);
+  }, [fsCategories, recipes]);
+
   const tips = useMemo(
     () =>
       sortByNewestCreatedAt(
@@ -293,6 +340,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     () => (extrasRaw === undefined ? DEFAULT_SITE_EXTRAS : extrasFromDoc(extrasRaw)),
     [extrasRaw]
   );
+  const appConfigRaw = cat?.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
+  const siteThemeDoc = cat?.docs['siteSettings/siteTheme'];
 
   const value = useMemo(
     () => ({
@@ -301,14 +350,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       errorKind: kind,
       recipes,
       categories,
-      plans,
       tips,
       blogPosts,
       siteSettings,
       siteExtras,
+      appConfigRaw,
+      siteThemeDoc,
       reload,
     }),
-    [loaded, kind, recipes, categories, plans, tips, blogPosts, siteSettings, siteExtras, reload]
+    [loaded, kind, recipes, categories, tips, blogPosts, siteSettings, siteExtras, appConfigRaw, siteThemeDoc, reload]
   );
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

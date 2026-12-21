@@ -4,7 +4,7 @@ import type { AppLinkType } from './appConfig';
 import { openRecipe } from './premiumGate';
 
 /** Opens where a banner from the admin software points. */
-export function openBannerLink(type: AppLinkType, value: string, purchasesEnabled = false) {
+export function openBannerLink(type: AppLinkType, value: string) {
   const v = (value || '').trim();
   switch (type) {
     case 'recipe':
@@ -13,8 +13,8 @@ export function openBannerLink(type: AppLinkType, value: string, purchasesEnable
     case 'category':
       if (v) router.push(`/category/${encodeURIComponent(v)}`);
       return;
-    case 'pricing':
-      if (purchasesEnabled) router.push('/plans');
+    case 'premium':
+      router.push('/premium');
       return;
     case 'tips':
       router.push('/tips');

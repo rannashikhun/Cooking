@@ -5,7 +5,6 @@ import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, V
 import { AppHeader } from '../../components/AppHeader';
 import { CategoryStrip } from '../../components/CategoryStrip';
 import { MoreCard, RecipeCard } from '../../components/RecipeCard';
-import { RenewNotice } from '../../components/RenewNotice';
 import { SearchBox } from '../../components/SearchBox';
 import { DataError } from '../../components/DataError';
 import { Card, Empty, Loader, Pic, SectionTitle, T } from '../../components/ui';
@@ -161,7 +160,6 @@ export default function Home() {
           <DataError />
         ) : (
           <>
-            <RenewNotice style={{ marginHorizontal: 16, marginTop: 14 }} />
             {notices.map((nt) => (
               <View
                 key={nt.id}
@@ -327,7 +325,7 @@ function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number 
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (w + 12)))}
       >
         {banners.map((b) => (
-          <Pressable key={b.id} onPress={() => openBannerLink(b.linkType, b.linkValue, theme.purchasesEnabled)} disabled={b.linkType === 'none'}>
+          <Pressable key={b.id} onPress={() => openBannerLink(b.linkType, b.linkValue)} disabled={b.linkType === 'none'}>
             <View style={{ width: w, height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: colors.primary }}>
               {b.imageUrl ? <Pic uri={b.imageUrl} style={{ position: 'absolute', width: w, height: h }} /> : null}
               {b.title || b.text ? (

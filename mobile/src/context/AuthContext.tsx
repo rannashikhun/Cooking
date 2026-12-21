@@ -1,7 +1,6 @@
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useAppTheme } from './ThemeContext';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { backoff, isPermissionError, onReconnect } from '../lib/connection';
 import { auth, db } from '../lib/firebase';
 import { localStore } from '../lib/localStore';
@@ -26,8 +25,6 @@ interface AuthState {
   lastThread: LastThread | null;
   /** Premium recipes this person opened by watching an ad (written by the server). */
   adUnlocks: AdUnlocks;
-  /** Their Google Play membership, as the server last saw it (null if none). */
-  playMembership: PlayMembership | null;
   updateUser: (patch: Partial<UserProfile>) => void;
   signOut: () => Promise<void>;
   sessionEnded: boolean;
@@ -39,16 +36,6 @@ export interface AdUnlocks {
   /** Day (Asia/Dhaka, YYYY-MM-DD) that dayCount belongs to. */
   day: string;
   dayCount: number;
-}
-
-export interface PlayMembership {
-  tier: 'standard' | 'pro';
-  period: 'monthly' | 'yearly';
-  state: string;
-  autoRenewing: boolean;
-  inTrial: boolean;
-  expiresAtMs: number;
-  productId: string;
 }
 
 /** Sign-in errors that mean the saved sign-in is no longer valid (not just a bad connection). */
@@ -65,19 +52,6 @@ function readAdUnlocks(data: Record<string, unknown> | undefined): AdUnlocks {
   };
 }
 
-function readPlayMembership(data: Record<string, unknown> | undefined): PlayMembership | null {
-  if (!data || (data.tier !== 'standard' && data.tier !== 'pro')) return null;
-  const exp = data.expiresAt as { toMillis?: () => number } | number | undefined;
-  return {
-    tier: data.tier,
-    period: data.period === 'yearly' ? 'yearly' : 'monthly',
-    state: typeof data.state === 'string' ? data.state : '',
-    autoRenewing: data.autoRenewing === true,
-    inTrial: data.inTrial === true,
-    expiresAtMs: typeof exp === 'number' ? exp : typeof exp?.toMillis === 'function' ? exp.toMillis() : 0,
-    productId: typeof data.productId === 'string' ? data.productId : '',
-  };
-}
 
 /** Notices about the website's manual payment orders are not shown in the app. */
 const HIDDEN_NOTIFICATION_TYPES = new Set(['admin_message', 'payment_approved', 'payment_rejected', 'payment_pending']);
@@ -144,27 +118,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [lastThread, setLastThread] = useState<LastThread | null>(null);
   const [adUnlocks, setAdUnlocks] = useState<AdUnlocks>(EMPTY_AD_UNLOCKS);
-  const [playMembership, setPlayMembership] = useState<PlayMembership | null>(null);
   /** True after the app signed the person out because their saved sign-in stopped working. */
   const [sessionEnded, setSessionEnded] = useState(false);
-  // The desktop software's buying switch, read when writing the plan-expiry notice.
-  const { theme } = useAppTheme();
-  const buyRef = useRef(theme.purchasesEnabled);
-  buyRef.current = theme.purchasesEnabled;
 
   useEffect(() => {
     let userDocUnsub: (() => void) | null = null;
     let notifUnsub: (() => void) | null = null;
     let threadUnsub: (() => void) | null = null;
     let adUnsub: (() => void) | null = null;
-    let playUnsub: (() => void) | null = null;
     const stopAll = () => {
       userDocUnsub?.();
       notifUnsub?.();
       threadUnsub?.();
       adUnsub?.();
-      playUnsub?.();
-      userDocUnsub = notifUnsub = threadUnsub = adUnsub = playUnsub = null;
+      userDocUnsub = notifUnsub = threadUnsub = adUnsub = null;
     };
 
     let current: User | null = null;
@@ -206,7 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // A newer attempt (or a sign-out) started while this one waited.
         if (mine !== generation || current !== fbUser) return;
         setUser(profile);
-        checkAndNotifyPlanExpiry(profile, buyRef.current).catch(() => {});
+        checkAndNotifyPlanExpiry(profile).catch(() => {});
         mergeGuestFreeReads(profile)
           .then((merged) => {
             if (merged) setUser((prev) => (prev && prev.uid === profile.uid ? { ...prev, freeUnlockedRecipeIds: merged } : prev));
@@ -214,7 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .catch(() => {});
 
         notifUnsub = onSnapshot(
-          query(collection(db, 'users', fbUser.uid, 'notifications'), orderBy('createdAt', 'desc'), limit(40)),
+          query(collection(db, 'users', fbUser.uid, 'notifications'), orderBy('createdAt', 'desc'), limit(20)),
           (snap) =>
             setNotifications(
               snap.docs
@@ -224,17 +191,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           () => setNotifications([])
         );
 
-        // adUnlocks is written by the app after a rewarded ad (the rules cap it at 3 a day);
-        // appMemberships only by the server's Google Play check.
+        // adUnlocks is written by the app after a rewarded ad (the rules cap it per day).
         adUnsub = onSnapshot(
           doc(db, 'adUnlocks', fbUser.uid),
           (snap) => setAdUnlocks(readAdUnlocks(snap.exists() ? snap.data() : undefined)),
           () => setAdUnlocks(EMPTY_AD_UNLOCKS)
-        );
-        playUnsub = onSnapshot(
-          doc(db, 'appMemberships', fbUser.uid),
-          (snap) => setPlayMembership(readPlayMembership(snap.exists() ? snap.data() : undefined)),
-          () => setPlayMembership(null)
         );
 
         threadUnsub = onSnapshot(
@@ -339,7 +300,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUnreadMessages(0);
         setLastThread(null);
         setAdUnlocks(EMPTY_AD_UNLOCKS);
-        setPlayMembership(null);
         setReady(true);
         return;
       }
@@ -396,7 +356,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       notifications,
       adUnlocks,
-      playMembership,
       unreadCount: notifications.filter((n) => !n.isRead).length,
       unreadMessages,
       lastThread,
@@ -405,7 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionEnded,
       clearSessionEnded,
     }),
-    [ready, firebaseUser, user, notifications, adUnlocks, playMembership, unreadMessages, lastThread, updateUser, signOut, sessionEnded, clearSessionEnded]
+    [ready, firebaseUser, user, notifications, adUnlocks, unreadMessages, lastThread, updateUser, signOut, sessionEnded, clearSessionEnded]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

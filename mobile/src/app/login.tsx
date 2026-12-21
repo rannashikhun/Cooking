@@ -127,9 +127,7 @@ export default function Login() {
           </T>
           <T muted center size={13.5}>
             {mode === 'login'
-              ? theme.purchasesEnabled
-                ? 'লগইন করে প্রিয় রেসিপি আর প্ল্যান ফিরে পান'
-                : 'লগইন করে আপনার প্রিয় রেসিপি ফিরে পান'
+              ? 'লগইন করে আপনার প্রিয় রেসিপি ফিরে পান'
               : 'একদম ফ্রি, এক মিনিটেই শেষ'}
           </T>
         </View>

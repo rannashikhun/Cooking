@@ -177,7 +177,6 @@ function AppStack() {
         <Stack.Screen name="category/[name]" options={{ title: 'ক্যাটাগরি' }} />
         <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="notifications" options={{ title: 'নোটিফিকেশন' }} />
-        <Stack.Screen name="plans" options={{ title: 'মেম্বারশিপ' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'প্রোফাইল এডিট' }} />
         <Stack.Screen name="history" options={{ title: 'সম্প্রতি দেখা রেসিপি' }} />
         <Stack.Screen name="messages" options={{ title: 'এডমিনের সাথে কথা' }} />

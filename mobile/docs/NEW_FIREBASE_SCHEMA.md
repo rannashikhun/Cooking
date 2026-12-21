@@ -1,5 +1,7 @@
 # New Firebase project `ranna-shikhun-app`
 
+
+> **2026-12-21:** অ্যাপে আর কিছু কেনা যায় না। Play Billing, `appMemberships`, `playPurchases`, `plans`-এর Play ফিল্ড আর নিচের ভবিষ্যৎ নকশার Play অংশ এখন বাদ। প্রিমিয়াম চালু হয় শুধু অ্যাডমিন হাতে `users/{uid}`-এর subscriptionPlan/Status/ExpiresAt বসালে (পেমেন্ট হয় আলাদা সাইটে, `subscriptionOrders`-এ)। নতুন appConfig ফিল্ড: `showPremiumTab`, `bloggerUrl`, `catalogRefreshDays`, `ads` (বিস্তারিত `APP_SETTINGS.md`)। এগুলো `firebase/firestore.rules`-এ যোগ আছে, পাবলিশ হয়নি।
 ## Phase 1 (now, free Spark plan) — what is live
 
 Status 2026-12-20. Google could not take the owner's card for the Blaze plan, so the

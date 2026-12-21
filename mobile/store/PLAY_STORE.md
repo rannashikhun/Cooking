@@ -3,7 +3,7 @@
 ## ১. শুধু আপনি যা করবেন
 
 1. **Google Play Console একাউন্ট:** https://play.google.com/console এ নিজের Google একাউন্ট দিয়ে ডেভেলপার একাউন্ট খুলুন। একবারের ফি ২৫ ডলার, আর জাতীয় পরিচয়পত্র দিয়ে পরিচয় যাচাই লাগে। ব্যক্তিগত (Personal) একাউন্ট হলে প্রথম অ্যাপ প্রকাশের আগে ১২ জন টেস্টার দিয়ে ১৪ দিন "Closed testing" চালানো বাধ্যতামূলক।
-2. **বিজ্ঞাপন আর মেম্বারশিপ:** আপনার সিদ্ধান্ত (২০২৬-১২-১৯): অ্যাপে Google AdMob বিজ্ঞাপন আর Google Play Billing দিয়ে মেম্বারশিপ; হাতে পেমেন্ট (বিকাশ/নগদ/রকেট/ব্যাংক) অ্যাপ থেকে পুরো সরানো হয়েছে। চালু করার ধাপ: `store/BILLING_AND_ADS.md` (AdMob একাউন্ট, Play Console এ প্রোডাক্ট, Firebase Blaze আর সার্ভার ফাংশন)।
+2. **বিজ্ঞাপন, কোনো বিক্রি নয়:** আপনার সিদ্ধান্ত (২০২৬-১২-২১): অ্যাপে শুধু Google AdMob বিজ্ঞাপন; মেম্বারশিপ আর পেমেন্ট অ্যাপ থেকে পুরো সরানো, পেমেন্ট হয় আলাদা সাইটে, আর অ্যাপে সেই সাইটের কোনো লিংক বা কথা নেই। AdMob একাউন্ট খুলে আসল ad unit id অ্যাডমিন অ্যাপ থেকে `appConfig/main > ads` এ বসাবেন, আর app.json এ আসল AdMob app id।
 3. **Google লগইন চালু করা:** Firebase Console → Project settings → Add app → Android, প্যাকেজ নাম `com.rannashikhun.app`, তারপর SHA-1 যোগ করা (নিচের ২ নম্বর অংশ দেখুন)। এটা না করলে Google দিয়ে লগইন অ্যাপে কাজ করবে না, ইমেইল/মোবাইল লগইন ঠিকই চলবে।
 4. **Play Console এর ফর্মগুলো জমা দেওয়া:** App content অংশে Privacy policy, Data safety, Content rating (প্রশ্নপত্র), Target audience, Ads ("Yes, contains ads"), App access (রিভিউয়ারের জন্য একটা টেস্ট একাউন্টের ইমেইল ও পাসওয়ার্ড, যা আপনি নিজে বানিয়ে Play Console এ লিখবেন), Account deletion লিংক। কী উত্তর দেবেন তা নিচে লেখা আছে।
 5. **রিলিজ জমা দেওয়া:** AAB আপলোড করে রিভিউতে পাঠানো।
@@ -85,7 +85,6 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 | Personal info → Phone number | Yes | Account management | হ্যাঁ |
 | Personal info → Address | Yes | App functionality | হ্যাঁ |
 | Personal info → Other info (বয়স) | Yes | App functionality | হ্যাঁ |
-| Financial info → Purchase history (Google Play মেম্বারশিপ: কোন প্ল্যান, মেয়াদ, কেনার টোকেন) | Yes | App functionality | হ্যাঁ |
 | Device or other IDs (Advertising ID) | Yes, **Shared** with Google AdMob | Advertising or marketing, Fraud prevention | না (ফোনের সেটিংস থেকে বন্ধ করা যায়) |
 | App info and performance → Crash logs / Diagnostics (AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing, Analytics | না |
 | Location → Approximate location (IP থেকে, AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing | না |
@@ -93,7 +92,7 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 | Messages → Other in-app messages (কমেন্ট, এডমিনকে মেসেজ) | Yes | App functionality | হ্যাঁ |
 | App activity → Other user-generated content / App interactions (দেখা রেসিপি, প্রিয়) | Yes | App functionality | না |
 
-Contacts, precise location: **Not collected**। "Does your app share data?" এর উত্তর এখন **Yes** (বিজ্ঞাপনের জন্য Google AdMob)। পেমেন্টের কার্ড/ব্যাংক তথ্য Google Play নিজে রাখে, অ্যাপ পায় না।
+Contacts, precise location: **Not collected**। "Does your app share data?" এর উত্তর এখন **Yes** (বিজ্ঞাপনের জন্য Google AdMob)।
 
 **Account deletion URL:** https://rannashikhun.github.io/Cooking/privacy.html#delete-account
 
@@ -101,6 +100,6 @@ Contacts, precise location: **Not collected**। "Does your app share data?" এ
 
 - Content rating প্রশ্নপত্র: ক্যাটাগরি "Reference, News, or Educational" বা "All other app types"; সহিংসতা/যৌনতা/জুয়া নেই। ব্যবহারকারী কমেন্ট ও মেসেজ করতে পারে, তাই "Users can interact" = **Yes**। ফল সাধারণত সবার জন্য (Everyone / 3+) আসে।
 - Target audience: **১৮+ বা ১৩+** বেছে নিন (শিশুদের জন্য বানানো নয়)।
-- Ads: **Yes** (Google AdMob; মেম্বারদের জন্য বিজ্ঞাপন নেই)। Advertising ID declaration: **Yes**।
-- In-app purchases: **Yes**, Google Play Billing দিয়ে স্ট্যান্ডার্ড আর প্রো মেম্বারশিপ (মাসিক/বাৎসরিক, প্রো তে নতুনদের ৭ দিন ফ্রি)। সাইট থেকে আগে কেনা প্ল্যানও অ্যাপে কাজ করে, কিন্তু অ্যাপে সাইটে কেনার কোনো লিংক বা কথা নেই। সফটওয়্যারের `purchasesEnabled` এখন শুধু Google Play মেম্বারশিপের পাতা দেখানো/লুকানো ঠিক করে।
+- Ads: **Yes** (Google AdMob; প্রিমিয়াম অ্যাকাউন্টে বিজ্ঞাপন নেই)। Advertising ID declaration: **Yes**।
+- In-app purchases: **No**। অ্যাপে কিছু কেনা যায় না; প্রিমিয়াম চালু থাকা অ্যাকাউন্ট শুধু প্রিমিয়াম রেসিপি পড়ে।
 - App access: রিভিউয়ারের জন্য একটা সাধারণ টেস্ট একাউন্ট (ইমেইল ও পাসওয়ার্ড) দিন।

@@ -3,7 +3,7 @@
  * preview shows a stand-in card where each ad would appear (see AdPreviewHost).
  * The real version is ads.native.ts.
  */
-import { INTERSTITIAL_EVERY } from './membership';
+import { getAdSettings } from './adSettings';
 import { recordAdUnlock } from './adUnlock';
 
 type Listener = (kind: 'interstitial' | 'rewarded', done: (watched: boolean) => void) => void;
@@ -16,11 +16,17 @@ export function setAdPreviewHost(l: Listener | null) {
 
 export async function initAds(): Promise<void> {}
 
+export function adsReady(): boolean {
+  return true;
+}
+
 let opens = 0;
-/** Counts a recipe opening; every INTERSTITIAL_EVERY-th one shows a full-screen ad. */
+/** Counts a recipe opening; every interstitialEvery-th one shows a full-screen ad. */
 export function noteRecipeOpenForAds(): void {
+  const every = getAdSettings().interstitialEvery;
+  if (every <= 0) return;
   opens += 1;
-  if (opens % INTERSTITIAL_EVERY === 0) host?.('interstitial', () => {});
+  if (opens % every === 0) host?.('interstitial', () => {});
 }
 
 export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview' | 'not_saved';

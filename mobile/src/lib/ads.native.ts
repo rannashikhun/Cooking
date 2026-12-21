@@ -1,5 +1,6 @@
 /**
- * Google AdMob (Android). Test ads until lib/adConfig.ts says otherwise.
+ * Google AdMob (Android). Test ads until the admin app turns off test ads and
+ * sets real ad unit ids (appConfig/main > ads, see lib/adSettings.ts).
  * - asks for consent first where the law needs it (Google's own UMP form),
  * - full-screen ad after every few recipe openings,
  * - rewarded ad that opens one premium recipe; the reward is checked by the
@@ -15,16 +16,17 @@ import mobileAds, {
   RewardedAdEventType,
   TestIds,
 } from 'react-native-google-mobile-ads';
-import { ADMOB } from './adConfig';
-import { INTERSTITIAL_EVERY } from './membership';
+import { getAdSettings } from './adSettings';
 import { recordAdUnlock } from './adUnlock';
 
-const useTest = __DEV__ || ADMOB.useTestAds;
-export const AD_UNITS = {
-  banner: useTest || !ADMOB.bannerUnitId ? TestIds.ADAPTIVE_BANNER : ADMOB.bannerUnitId,
-  interstitial: useTest || !ADMOB.interstitialUnitId ? TestIds.INTERSTITIAL : ADMOB.interstitialUnitId,
-  rewarded: useTest || !ADMOB.rewardedUnitId ? TestIds.REWARDED : ADMOB.rewardedUnitId,
-};
+/** The ad unit to ask Google for: the real id once set and test ads are off, else Google's test unit. */
+export function adUnit(kind: 'banner' | 'interstitial' | 'rewarded' | 'native'): string {
+  const s = getAdSettings();
+  const test = __DEV__ || s.useTestAds;
+  const real = { banner: s.bannerId, interstitial: s.interstitialId, rewarded: s.rewardedId, native: s.nativeId }[kind];
+  if (!test && real) return real;
+  return { banner: TestIds.ADAPTIVE_BANNER, interstitial: TestIds.INTERSTITIAL, rewarded: TestIds.REWARDED, native: TestIds.NATIVE }[kind];
+}
 
 export function setAdPreviewHost(_l: unknown) {}
 
@@ -68,7 +70,7 @@ let interstitialLoaded = false;
 function loadInterstitial() {
   if (!canRequest) return;
   interstitialLoaded = false;
-  const ad = InterstitialAd.createForAdRequest(AD_UNITS.interstitial);
+  const ad = InterstitialAd.createForAdRequest(adUnit('interstitial'));
   ad.addAdEventListener(AdEventType.LOADED, () => {
     interstitialLoaded = true;
   });
@@ -85,10 +87,12 @@ function loadInterstitial() {
 }
 
 let opens = 0;
-/** Counts a recipe opening; every INTERSTITIAL_EVERY-th one shows a full-screen ad. */
+/** Counts a recipe opening; every interstitialEvery-th one shows a full-screen ad. */
 export function noteRecipeOpenForAds(): void {
+  const every = getAdSettings().interstitialEvery;
+  if (every <= 0) return;
   opens += 1;
-  if (opens % INTERSTITIAL_EVERY !== 0) return;
+  if (opens % every !== 0) return;
   if (interstitial && interstitialLoaded) {
     interstitial.show().catch(() => {});
   } else {
@@ -113,7 +117,7 @@ export async function showRewardedForRecipe(uid: string, recipeId: string): Prom
       unsubs.forEach((u) => u());
       resolve(r);
     };
-    const ad = RewardedAd.createForAdRequest(AD_UNITS.rewarded, {
+    const ad = RewardedAd.createForAdRequest(adUnit('rewarded'), {
       serverSideVerificationOptions: { userId: uid, customData: recipeId },
     });
     const unsubs = [

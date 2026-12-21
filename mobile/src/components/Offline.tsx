@@ -8,7 +8,7 @@ import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
-import { offlineLimit } from '../lib/membership';
+import { offlineLimit } from '../lib/access';
 import { getOfflineRecipe, hasOfflineRecipe, listOfflineRecipes, pruneOfflineRecipes, saveOfflineRecipe, type OfflineRecipe } from '../lib/offlineRecipes';
 import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds } from '../lib/service';
 import { CookingMotion } from './AnimatedSplash';

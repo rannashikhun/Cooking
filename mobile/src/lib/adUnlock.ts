@@ -1,7 +1,7 @@
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { getAdUnlocksPerDay } from './limits';
-import { dhakaDay } from './membership';
+import { dhakaDay } from './access';
 
 /** Day number in Bangladesh time, the same count the Firestore rules use. */
 export function dhakaDayNum(now = Date.now()): number {

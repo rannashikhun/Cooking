@@ -8,7 +8,7 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { showRewardedForRecipe } from '../lib/ads';
 import { toBengaliDigits } from '../lib/format';
-import { adUnlocksLeftToday } from '../lib/membership';
+import { adUnlocksLeftToday } from '../lib/access';
 import { getGuestFreeLimit } from '../lib/limits';
 import { setPremiumGate } from '../lib/premiumGate';
 import { GUEST_READS_KEY, getLocalRecipeReads, getUserPremiumQuota, getUserPremiumUnlockedIds, isPaidPlanActive } from '../lib/service';
@@ -21,12 +21,12 @@ const recipePath = (id: string) => `/recipe/${encodeURIComponent(id)}`;
 
 /**
  * When someone who can't open a premium recipe yet taps one, this popup comes
- * up first: watch one ad to open it (a few a day), or become a member.
+ * up first: watch one ad to open it (a few a day).
  * An ad only ever starts from the person's own tap.
  */
 export function PremiumGateHost() {
   const { user, adUnlocks } = useAuth();
-  const { recipes, plans } = useData();
+  const { recipes } = useData();
   const { colors, theme } = useAppTheme();
   const toast = useToast();
   const [open, setOpen] = useState<{ recipe: Recipe; why: Why } | null>(null);
@@ -34,7 +34,6 @@ export function PremiumGateHost() {
 
   // adUnlocksPerDay 0 in appConfig turns the watch-an-ad unlock off.
   const adsOn = Boolean(theme.adsEnabled) && theme.adUnlocksPerDay > 0;
-  const buyOn = Boolean(theme.purchasesEnabled);
   const adLeft = adUnlocksLeftToday(adUnlocks);
 
   useEffect(() => {
@@ -51,7 +50,7 @@ export function PremiumGateHost() {
         setOpen({ recipe, why: 'guest_free' });
         return true;
       }
-      if (!adsOn && !buyOn) return false;
+      if (!adsOn) return false;
       if (user?.role === 'admin') return false;
       let why: Why;
       if (!user) why = 'guest';
@@ -60,20 +59,20 @@ export function PremiumGateHost() {
         const openedIds = getUserPremiumUnlockedIds(user, recipes);
         if (openedIds.includes(recipe.id)) return false;
         if (isPaidPlanActive(user)) {
-          if (openedIds.length < getUserPremiumQuota(user, plans, recipes)) return false;
+          if (openedIds.length < getUserPremiumQuota(user, recipes)) return false;
           why = 'quota';
         } else {
           why = user.subscriptionPlan === 'standard' || user.subscriptionPlan === 'pro' ? 'expired' : 'free';
         }
       }
-      // A member with no ad left today and no way to buy has nothing to choose here.
-      if (why !== 'guest' && !buyOn && adLeft <= 0) return false;
+      // Someone with no ad left today has nothing to choose here; the recipe page says so.
+      if (why !== 'guest' && adLeft <= 0) return false;
       setBusy('');
       setOpen({ recipe, why });
       return true;
     });
     return () => setPremiumGate(null);
-  }, [user, adUnlocks, recipes, plans, adsOn, buyOn, adLeft]);
+  }, [user, adUnlocks, recipes, adsOn, adLeft]);
 
   // After the ad, wait for the server to record it, then open the recipe.
   const waitingId = busy === 'wait' ? open?.recipe.id : undefined;
@@ -105,7 +104,6 @@ export function PremiumGateHost() {
     setOpen(null);
     router.push(params ? { pathname: path as never, params } : (path as never));
   };
-  const plansPath = theme.showMembershipTab ? '/membership' : '/plans';
 
   const watchAd = async () => {
     if (!user || busy || adLeft <= 0) return;
@@ -124,8 +122,6 @@ export function PremiumGateHost() {
   const guestFree = why === 'guest_free';
   const showAdButton = !guestFree && adsOn && (why === 'guest' || adLeft > 0);
   const adDoneToday = !guestFree && adsOn && why !== 'guest' && adLeft <= 0;
-  const memberLabel =
-    why === 'expired' ? 'প্ল্যান রিনিউ করুন' : why === 'quota' ? 'প্ল্যান আপগ্রেড করুন' : 'মেম্বার হোন, ৭ দিন ফ্রি';
 
   return (
     <Modal transparent animationType="fade" visible={busy !== 'ad'} onRequestClose={close}>
@@ -156,9 +152,9 @@ export function PremiumGateHost() {
               {guestFree
                 ? `অতিথি হিসেবে ${toBengaliDigits(theme.guestFreeLimit)}টি ফ্রি রেসিপি দেখা শেষ। লগইন করলে সব ফ্রি রেসিপি কোনো সীমা ছাড়াই দেখতে পারবেন।`
                 : why === 'expired'
-                ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্ল্যানের মেয়াদ শেষ হয়েছে।'
+                ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্রিমিয়াম অ্যাক্সেসের মেয়াদ শেষ হয়েছে।'
                 : why === 'quota'
-                  ? 'এটা প্রিমিয়াম রেসিপি। আপনার প্ল্যানের প্রিমিয়াম রেসিপি দেখার সীমা শেষ হয়েছে।'
+                  ? 'এটা প্রিমিয়াম রেসিপি। আপনার অ্যাকাউন্টের প্রিমিয়াম রেসিপি দেখার সীমা শেষ হয়েছে।'
                   : 'এটা প্রিমিয়াম রেসিপি।'}
             </T>
 
@@ -208,16 +204,6 @@ export function PremiumGateHost() {
                       {`আজকের ${toBengaliDigits(theme.adUnlocksPerDay)}টি খোলা হয়ে গেছে। কাল আবার অ্যাড দেখে খুলতে পারবেন।`}
                     </T>
                   </View>
-                ) : null}
-
-                {buyOn && !guestFree ? (
-                  <Pressable
-                    onPress={() => (user ? go(plansPath) : go('/login', { next: plansPath }))}
-                    style={{ backgroundColor: '#F4C430', borderRadius: 14, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
-                  >
-                    <MaterialCommunityIcons name="crown-outline" size={19} color="#1A1A1A" />
-                    <T bold color="#1A1A1A">{memberLabel}</T>
-                  </Pressable>
                 ) : null}
 
                 <Pressable onPress={() => go(recipePath(recipe.id))} hitSlop={6} style={{ alignSelf: 'center', paddingVertical: 4 }}>

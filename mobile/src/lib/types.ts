@@ -1,7 +1,6 @@
 export type DietType = 'ভেজ' | 'নন-ভেজ';
 export type DifficultyLevel = 'সহজ' | 'মাঝারি' | 'কঠিন';
 export type PlanTier = 'basic' | 'standard' | 'pro';
-export type PlanAccent = 'green' | 'gold' | 'red';
 export type UserRole = 'member' | 'moderator' | 'admin';
 export type SubscriptionStatus = 'active' | 'expired';
 
@@ -12,7 +11,6 @@ export type PageRoute =
   | { page: 'recipe-detail'; id: string }
   | { page: 'tips' }
   | { page: 'tip-detail'; id: string }
-  | { page: 'pricing' }
   | { page: 'blog' }
   | { page: 'blog-detail'; id: string }
   | { page: 'contact' }
@@ -27,7 +25,6 @@ export type ActiveTab =
   | 'home'
   | 'recipes'
   | 'tips'
-  | 'pricing'
   | 'blog'
   | 'contact'
   | 'favorites'
@@ -57,6 +54,12 @@ export interface Recipe {
   createdByName?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
+  /** Where the recipe comes from: free recipes from the Blogger site, premium text from Firestore. */
+  source?: 'blogger' | 'firestore';
+  /** Free Blogger recipes carry their whole text (read with the blog's feed). */
+  content?: RecipeContent | null;
+  /** The recipe's page on the Blogger site, for sharing. */
+  webUrl?: string;
 }
 
 export interface RecipeContent {
@@ -118,23 +121,6 @@ export interface UserNotification {
   senderName?: string;
   isRead: boolean;
   createdAt?: unknown;
-}
-
-export interface SubscriptionPlan {
-  id: string;
-  name: string;
-  tier: PlanTier;
-  priceLabel: string;
-  priceAmount: number;
-  durationLabel: string;
-  durationDays: number;
-  recipeLimit?: number;
-  subtitle?: string;
-  features: string[];
-  accentColor: PlanAccent;
-  isActive: boolean;
-  orderIndex: number;
-  updatedAt?: unknown;
 }
 
 export interface UserProfile {
@@ -269,18 +255,10 @@ export interface SiteSettings {
   profileFontMobile?: RecipeFontKey;
   profileFontSize?: FontSizeKey;
   profileFontSizeMobile?: FontSizeKey;
-  checkoutFontFamily?: RecipeFontKey;
-  checkoutFontMobile?: RecipeFontKey;
-  checkoutFontSize?: FontSizeKey;
-  checkoutFontSizeMobile?: FontSizeKey;
   homeFontFamily?: RecipeFontKey;
   homeFontMobile?: RecipeFontKey;
   homeFontSize?: FontSizeKey;
   homeFontSizeMobile?: FontSizeKey;
-  pricingFontFamily?: RecipeFontKey;
-  pricingFontMobile?: RecipeFontKey;
-  pricingFontSize?: FontSizeKey;
-  pricingFontSizeMobile?: FontSizeKey;
   blogTipsFontFamily?: RecipeFontKey;
   blogTipsFontMobile?: RecipeFontKey;
   blogTipsFontSize?: FontSizeKey;

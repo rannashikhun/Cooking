@@ -1,9 +1,5 @@
-import { doc, onSnapshot } from 'firebase/firestore';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC } from '../lib/appConfig';
 import { DEFAULT_APP_THEME, buildAppTheme, siteColorsFromDoc, sizeScale, type AppThemeConfig } from '../lib/appTheme';
-import { onReconnect } from '../lib/connection';
-import { publicDb as db } from '../lib/firebase';
 import { setLimits } from '../lib/limits';
 import { ensureFontLoaded, fontFamilies } from '../lib/fonts';
 import { localStore } from '../lib/localStore';
@@ -49,34 +45,14 @@ function slimConfig(config: Record<string, unknown> | null): Record<string, unkn
  * (siteSettings/main), look and home layout from appConfig/main.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const { siteSettings } = useData();
+  // appConfig/main and the website colours are read by DataProvider (kept on the phone,
+  // read again at most twice a day), so the theme costs no extra database reads.
+  const { siteSettings, appConfigRaw, siteThemeDoc } = useData();
   const cached = useMemo(readCache, []);
-  const [config, setConfig] = useState<Record<string, unknown> | null | undefined>(cached ? cached.config : undefined);
-  const [siteColorDoc, setSiteColorDoc] = useState<Record<string, unknown> | null>(null);
+  const config = appConfigRaw === undefined ? (cached ? cached.config : undefined) : appConfigRaw;
+  const siteColorDoc = siteThemeDoc ?? null;
   const [siteColors, setSiteColors] = useState<Record<string, string>>(cached?.siteColors || {});
   const [fontReady, setFontReady] = useState<Record<string, boolean>>({ 'hind-siliguri': true });
-
-  // Read again when the internet or the app comes back (a failed listener does not retry by itself).
-  const [round, setRound] = useState(0);
-  useEffect(() => onReconnect(() => setRound((r) => r + 1)), []);
-
-  useEffect(() => {
-    const u1 = onSnapshot(
-      doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC),
-      (snap) => setConfig(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
-      // Not readable (rules not published yet, or offline with no cache): keep what we have.
-      () => setConfig((prev) => (prev === undefined ? null : prev))
-    );
-    const u2 = onSnapshot(
-      doc(db, 'siteSettings', 'siteTheme'),
-      (snap) => setSiteColorDoc(snap.exists() ? (snap.data() as Record<string, unknown>) : null),
-      () => {}
-    );
-    return () => {
-      u1();
-      u2();
-    };
-  }, [round]);
 
   useEffect(() => {
     if (siteColorDoc) setSiteColors(siteColorsFromDoc(siteColorDoc) as Record<string, string>);

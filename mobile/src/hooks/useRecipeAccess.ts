@@ -12,7 +12,6 @@ import {
   getUserPremiumQuota,
   getUserPremiumUnlockedIds,
   isPaidPlanActive,
-  notifyFreeLimitReached,
   notifyProLimitReached,
   recordFreeRecipeUnlock,
   recordPremiumRecipeUnlock,
@@ -40,12 +39,12 @@ export interface AccessCounts {
 /**
  * Same access rules as the site's RecipeDetailPage:
  * - admins see everything;
- * - a premium recipe needs an active paid plan with quota left, and once opened stays unlocked;
+ * - a premium recipe needs premium access on the account with quota left, or one rewarded ad, and once opened stays unlocked;
  * - free recipes: at most 10 different ones per person (guests counted on this phone).
  */
-export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void, purchasesEnabled = false) {
+export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: string) => void) {
   const { user, updateUser, adUnlocks } = useAuth();
-  const { plans, recipes } = useData();
+  const { recipes } = useData();
   // Set by the admin in appConfig/main (guestFreeLimit); after logging in every free recipe is open.
   const guestLimit = useAppTheme().theme.guestFreeLimit;
   const [content, setContent] = useState<RecipeContent | null>(null);
@@ -88,6 +87,8 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
     // Reads the recipe from the server, keeps a copy on the phone, and falls back to that
     // copy when the server can't answer (no internet, or the database's daily limit is used up).
     const fetchContent = async (premium: boolean) => {
+      // Free recipes from the Blogger site arrive with their full text; no database read.
+      if (recipe.source === 'blogger' && recipe.content) return { content: recipe.content, locked: false };
       try {
         const res = await fetchRecipeContent(recipe.id, premium, true);
         if (res.content) saveContent(recipe.id, res.content);
@@ -113,7 +114,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
 
       if (recipe.isPremium) {
         const currentPremiumIds = getUserPremiumUnlockedIds(user, recipes);
-        const totalQuota = getUserPremiumQuota(user, plans, recipes);
+        const totalQuota = getUserPremiumQuota(user, recipes);
 
         if (currentPremiumIds.includes(recipe.id)) {
           const res = await fetchContent(true);
@@ -136,12 +137,8 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         }
         if (currentPremiumIds.length >= totalQuota) {
           lock('quota_paid');
-          notifyProLimitReached(user.uid, totalQuota, purchasesEnabled).then((sent) => {
-            if (sent) onToast?.(
-              purchasesEnabled
-                ? 'আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে। আরও দেখতে প্ল্যান আপগ্রেড করুন।'
-                : 'আপনার প্ল্যানের রেসিপি লিমিট শেষ হয়েছে।'
-            );
+          notifyProLimitReached(user.uid, totalQuota).then((sent) => {
+            if (sent) onToast?.('আপনার অ্যাকাউন্টের প্রিমিয়াম রেসিপি লিমিট শেষ হয়েছে।');
           });
           return;
         }
@@ -149,7 +146,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
         if (!active) return;
         updateUser({ premiumUnlockedRecipeIds: updated });
         if (updated.length >= totalQuota) {
-          notifyProLimitReached(user.uid, totalQuota, purchasesEnabled).catch(() => {});
+          notifyProLimitReached(user.uid, totalQuota).catch(() => {});
         }
         const res = await fetchContent(true);
         if (res.locked) return lock('quota_paid');
@@ -199,7 +196,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, plans.length, recipe && adUnlocks.recipeIds.includes(recipe.id), guestLimit, retryTick]);
+  }, [recipe?.id, recipe?.isPremium, isAdmin, user?.uid, user?.subscriptionPlan, user?.subscriptionStatus, user?.premiumRecipeQuota, recipe && adUnlocks.recipeIds.includes(recipe.id), guestLimit, retryTick]);
 
   // After a failed load, try again by itself when the internet or the app comes back.
   useEffect(() => {
@@ -212,7 +209,7 @@ export function useRecipeAccess(recipe: Recipe | undefined, onToast?: (msg: stri
   const freeIds = getUserFreeUnlockedIds(user, recipes);
   const premiumIds = getUserPremiumUnlockedIds(user, recipes);
   const paid = isPaidPlanActive(user);
-  const premiumQuota = getUserPremiumQuota(user, plans, recipes);
+  const premiumQuota = getUserPremiumQuota(user, recipes);
   const freeUsed = freeIds.length;
   const counts: AccessCounts = {
     kind: isAdmin ? 'admin' : !user ? 'guest' : paid ? 'paid' : 'free',

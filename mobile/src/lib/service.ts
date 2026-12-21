@@ -1,8 +1,8 @@
 /**
  * Data functions for the app. Ported from the site's src/services/firestoreService.ts
  * so the app follows exactly the same rules (free 10-recipe limit, premium quota,
- * comments, notifications). Keep the two in step. Buying in the app goes
- * through Google Play (see lib/billing), never the site's manual payment.
+ * comments, notifications). The app sells nothing: premium access is set on
+ * the account itself (by the admin), and the app only reads it.
  */
 import {
   deleteDoc,
@@ -25,7 +25,6 @@ import type {
   Recipe,
   RecipeContent,
   RecipeHistoryEntry,
-  SubscriptionPlan,
   UserProfile,
   UserRole,
 } from './types';
@@ -298,11 +297,7 @@ export function getUserPremiumUnlockedIds(
   return Array.from(new Set([...serverPremiumIds, ...legacyPremiumIds, ...localPremiumIds]));
 }
 
-export function getUserPremiumQuota(
-  user: UserProfile | null,
-  plans: SubscriptionPlan[] = [],
-  allRecipes: Recipe[] = []
-): number {
+export function getUserPremiumQuota(user: UserProfile | null, allRecipes: Recipe[] = []): number {
   if (!user) return 0;
   if (user.role === 'admin') return 9999;
 
@@ -316,30 +311,22 @@ export function getUserPremiumQuota(
     if (storedQuota > 0) {
       return Math.max(storedQuota, unlockedCount);
     }
-    return Math.max(getRecipeQuotaLimit(user.subscriptionPlan, plans), unlockedCount);
+    return Math.max(getRecipeQuotaLimit(user.subscriptionPlan), unlockedCount);
   }
 
   return Math.max(storedQuota, unlockedCount);
 }
 
-export function getRemainingNewPremiumSlots(
-  user: UserProfile | null,
-  plans: SubscriptionPlan[] = [],
-  allRecipes: Recipe[] = []
-): number {
+export function getRemainingNewPremiumSlots(user: UserProfile | null, allRecipes: Recipe[] = []): number {
   if (!user) return 0;
   if (user.role === 'admin') return 9999;
   if (!isPaidPlanActive(user)) return 0;
-  const totalQuota = getUserPremiumQuota(user, plans, allRecipes);
+  const totalQuota = getUserPremiumQuota(user, allRecipes);
   const used = getUserPremiumUnlockedIds(user, allRecipes).length;
   return Math.max(0, totalQuota - used);
 }
 
-export function getEffectiveUsedRecipeIds(
-  user: UserProfile | null,
-  _plans: SubscriptionPlan[] = [],
-  allRecipes: Recipe[] = []
-): string[] {
+export function getEffectiveUsedRecipeIds(user: UserProfile | null, allRecipes: Recipe[] = []): string[] {
   if (!user) {
     return getLocalRecipeReads(GUEST_READS_KEY);
   }
@@ -744,11 +731,8 @@ export async function fetchRecipeContent(recipeId: string, isPremium: boolean, h
   }
 }
 
-export function getRecipeQuotaLimit(planTier: PlanTier, plans: SubscriptionPlan[]): number {
-  const matched = plans.find((p) => p.tier === planTier);
-  if (matched?.recipeLimit && matched.recipeLimit > 0) {
-    return matched.recipeLimit;
-  }
+/** Premium recipes a level opens when the account has no number of its own (same as the database rules). */
+export function getRecipeQuotaLimit(planTier: PlanTier): number {
   return planTier === 'pro' ? 25 : 10;
 }
 
@@ -881,41 +865,27 @@ export async function ensureUserSystemNotification(
 }
 
 /** `buy` = the desktop software's buying switch; when off, the texts don't ask anyone to buy. */
-export async function notifyFreeLimitReached(uid: string, buy = false): Promise<boolean> {
+export async function notifyFreeLimitReached(uid: string): Promise<boolean> {
   return ensureUserSystemNotification(uid, 'ntf_free_limit_10', {
     type: 'free_limit_reached',
-    title: 'ফ্রি রেসিপির লিমিট শেষ হয়েছে',
-    message: buy
-      ? 'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান কিনুন বা আপগ্রেড করুন। (প্ল্যান আপগ্রেড করলে শুধু প্রিমিয়াম রেসিপির কোটা বাড়ে; ফ্রি রেসিপি সর্বোচ্চ ১০টিই দেখা যায়।)'
-      : 'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আগে দেখা রেসিপিগুলো সবসময় খোলা থাকবে।',
+    title: 'ফ্রি রেসিপির লিমিট শেষ হয়েছে',
+    message: 'আপনার সর্বোচ্চ ১০টি ফ্রি রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আগে দেখা রেসিপিগুলো সবসময় খোলা থাকবে।',
   });
 }
 
-export async function notifyProLimitReached(uid: string, totalQuota: number, buy = false): Promise<boolean> {
+export async function notifyProLimitReached(uid: string, totalQuota: number): Promise<boolean> {
   const safeQuota = Math.max(1, Math.round(totalQuota));
   return ensureUserSystemNotification(uid, `ntf_pro_limit_${safeQuota}`, {
     type: 'pro_limit_reached',
-    title: 'প্রো প্ল্যানের রেসিপি লিমিট শেষ হয়েছে',
-    message: buy
-      ? 'আপনার প্রো প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আরও নতুন প্রিমিয়াম রেসিপি দেখতে প্ল্যান আপগ্রেড করুন বা নতুন প্যাক কিনুন। (আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।)'
-      : 'আপনার প্রো প্ল্যানের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখার লিমিট শেষ হয়ে গেছে। আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।',
+    title: 'প্রিমিয়াম রেসিপির লিমিট শেষ হয়েছে',
+    message:
+      'আপনার অ্যাকাউন্টের নির্ধারিত সব প্রিমিয়াম রেসিপি দেখা হয়ে গেছে। আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় খোলা থাকবে, আর বিজ্ঞাপন দেখে দিনে কয়েকটি নতুন প্রিমিয়াম রেসিপি খোলা যায়।',
   });
 }
 
-/** True when the server saw a Google Play membership for this person that renews by itself. */
-export async function playMembershipRenews(uid: string): Promise<boolean> {
-  try {
-    const snap = await getDoc(doc(db, 'appMemberships', uid));
-    const d = snap.exists() ? snap.data() : null;
-    return Boolean(d && d.autoRenewing === true && (d.state === 'active' || d.state === 'grace'));
-  } catch {
-    return false;
-  }
-}
-
+/** A one-time notice when the account's premium access ends within a day or has ended. */
 export async function checkAndNotifyPlanExpiry(
-  user: UserProfile | null,
-  buy = false
+  user: UserProfile | null
 ): Promise<{ notified: boolean; isExpired: boolean; isExpiringSoon: boolean; message?: string }> {
   if (!user || user.role === 'admin') {
     return { notified: false, isExpired: false, isExpiringSoon: false };
@@ -933,30 +903,16 @@ export async function checkAndNotifyPlanExpiry(
   if (remainingMs > ONE_DAY_MS) {
     return { notified: false, isExpired: false, isExpiringSoon: false };
   }
-  // A Google Play membership that renews by itself needs no reminder.
-  if (await playMembershipRenews(user.uid)) {
-    return { notified: false, isExpired: false, isExpiringSoon: false };
-  }
 
   const isExpired = remainingMs <= 0;
   const dayBucket = Math.floor(expMs / ONE_DAY_MS);
   const notifId = isExpired ? `ntf_plan_expired_${dayBucket}` : `ntf_plan_expiring_${dayBucket}`;
-  const planLabel = user.subscriptionPlan === 'pro' ? 'প্রো' : 'স্ট্যান্ডার্ড';
   const expDateLabel = formatBengaliDate(expMs);
 
-  const title = isExpired
-    ? buy
-      ? `${planLabel} প্ল্যানের মেয়াদ শেষ হয়েছে — রিনিউ করুন`
-      : `${planLabel} প্ল্যানের মেয়াদ শেষ হয়েছে`
-    : `${planLabel} প্ল্যানের মেয়াদ ১ দিনের মধ্যে শেষ হবে`;
-
+  const title = isExpired ? 'প্রিমিয়াম অ্যাক্সেসের মেয়াদ শেষ হয়েছে' : 'প্রিমিয়াম অ্যাক্সেসের মেয়াদ ১ দিনের মধ্যে শেষ হবে';
   const message = isExpired
-    ? buy
-      ? `আপনার ${planLabel} প্ল্যানের মেয়াদ শেষ হয়ে গেছে। নতুন প্রিমিয়াম রেসিপি দেখতে অনুগ্রহ করে প্ল্যান রিনিউ করুন। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
-      : `আপনার ${planLabel} প্ল্যানের মেয়াদ শেষ হয়ে গেছে। আপনার আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় আনলক থাকবে।`
-    : buy
-    ? `আপনার ${planLabel} প্ল্যানের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। নিরবচ্ছিন্নভাবে নতুন রেসিপি দেখতে এখনই প্ল্যান রিনিউ করুন।`
-    : `আপনার ${planLabel} প্ল্যানের মেয়াদ আগামী ১ দিনের মধ্যে (${expDateLabel}) শেষ হয়ে যাবে। আগে দেখা প্রিমিয়াম রেসিপিগুলো খোলাই থাকবে।`;
+    ? 'আপনার প্রিমিয়াম অ্যাক্সেসের মেয়াদ শেষ হয়ে গেছে। আগে দেখা প্রিমিয়াম রেসিপিগুলো সবসময় খোলা থাকবে।'
+    : `আপনার প্রিমিয়াম অ্যাক্সেসের মেয়াদ ${expDateLabel} তারিখে শেষ হবে। আগে দেখা প্রিমিয়াম রেসিপিগুলো খোলাই থাকবে।`;
 
   const notified = await ensureUserSystemNotification(user.uid, notifId, {
     type: 'plan_expiry_reminder',
@@ -1105,6 +1061,12 @@ export async function recordRecipeViewHistory(
   ].slice(0, 50);
 
   if (!auth.currentUser) {
+    return next;
+  }
+  // Database writes are limited on the free plan: a recipe already in the account's
+  // history from the last day is only moved up on this phone.
+  const seen = currentHistory.find((item) => item.recipeId === recipeId);
+  if (seen && now - seen.viewedAt < 24 * 60 * 60 * 1000) {
     return next;
   }
 
