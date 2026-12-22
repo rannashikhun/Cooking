@@ -38,6 +38,11 @@ export interface Connection {
   googleWebClientId: string;
 }
 
+/** ranna-shikhun-app's own web client (auto created by Google Service). */
+const NEW_WEB_CLIENT_ID = '236481050131-a3eg2gkh8gkgkmm3fjq36t69o00neh6c.apps.googleusercontent.com';
+/** The old AI Studio project's web client, which earlier builds also used for the new project. */
+const OLD_WEB_CLIENT_ID = '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com';
+
 export const DEFAULT_CONNECTION: Connection = {
   label: 'অ্যাপের প্রজেক্ট (ranna-shikhun-app)',
   firebase: {
@@ -51,8 +56,10 @@ export const DEFAULT_CONNECTION: Connection = {
   databaseId: '(default)',
   // Phase 1 of the new project (free Spark plan) keeps the old layout.
   schema: 'v1',
-  // The old project's web client; the new project trusts it (same as the app).
-  googleWebClientId: '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com',
+  // The project's own web client. Google sign-in on Android only works when the
+  // web client and the Android client (package + SHA-1) are in the same project;
+  // com.rannashikhun.admin with the build key's SHA-1 is registered here.
+  googleWebClientId: NEW_WEB_CLIENT_ID,
 };
 
 /** The old AI Studio project the website still uses; one tap away in সেটিংস. */
@@ -68,7 +75,7 @@ export const OLD_CONNECTION: Connection = {
   },
   databaseId: 'ai-studio-4db24193-56bc-4d6e-aace-0daba88069a3',
   schema: 'v1',
-  googleWebClientId: '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com',
+  googleWebClientId: OLD_WEB_CLIENT_ID,
 };
 
 const KEY = 'rs-admin-connection-v1';
@@ -111,7 +118,14 @@ export async function loadConnection(): Promise<Connection> {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return DEFAULT_CONNECTION;
     const v = validateConnection(JSON.parse(raw));
-    return v.ok ? v.value : DEFAULT_CONNECTION;
+    if (!v.ok) return DEFAULT_CONNECTION;
+    // A saved copy of the app's own project from an earlier build still names the old
+    // project's web client, which can't sign in on Android here; use the project's own.
+    const c = v.value;
+    if (c.firebase.projectId === DEFAULT_CONNECTION.firebase.projectId && (!c.googleWebClientId || c.googleWebClientId === OLD_WEB_CLIENT_ID)) {
+      c.googleWebClientId = NEW_WEB_CLIENT_ID;
+    }
+    return c;
   } catch {
     return DEFAULT_CONNECTION;
   }
