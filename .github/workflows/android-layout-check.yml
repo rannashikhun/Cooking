@@ -1,5 +1,6 @@
-# Temporary: builds the app for the emulator's CPU, opens a few screens on an
-# Android emulator and saves screenshots, to check the layout on real Android.
+# Temporary: builds the mobile-app code for the emulator's CPU, opens a few
+# screens on an Android emulator and reports in annotations whether the app
+# stays open (no crash). Used to check a test APK before handing it over.
 name: Android layout check
 on:
   push:
@@ -12,6 +13,8 @@ jobs:
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: mobile-app
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,6 +37,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk
+      - name: Write the check script
+        run: |
+          cat > check.sh <<'SH'
+          #!/bin/bash
+          P=com.rannashikhun.app
+          alive() {
+            if adb shell pidof $P >/dev/null 2>&1; then echo "::notice title=$1::app open"; else echo "::error title=$1::app NOT running"; fi
+          }
+          adb install -r app.apk
+          adb logcat -c || true
+          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
+          sleep 45; alive home
+          for path in recipes premium favorites profile tips blog recipe/egg-chilli; do
+            adb shell am start -a android.intent.action.VIEW -d "rannashikhun://$path" $P
+            sleep 15
+            adb shell input swipe 540 1800 540 700 600
+            sleep 4
+            alive "$path"
+          done
+          C=$(adb logcat -d -b crash | grep -c "FATAL EXCEPTION" || true)
+          if [ "$C" = "0" ]; then echo "::notice title=crash log::no crashes"; else echo "::error title=crash log::$C fatal crash(es)"; adb logcat -d -b crash | grep -m3 -A4 "FATAL EXCEPTION" | tr '\n' ' ' | sed 's/^/::error title=crash detail::/'; echo; fi
+          J=$(adb logcat -d | grep -c "ReactNativeJS.*Error" || true)
+          echo "::notice title=js errors::$J lines"
+          SH
+          chmod +x check.sh
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -42,32 +70,4 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            adb install -r app.apk
-            adb shell monkey -p com.rannashikhun.app -c android.intent.category.LAUNCHER 1
-            sleep 40
-            adb exec-out screencap -p > 1-home.png || true
-            adb shell am start -a android.intent.action.VIEW -d rannashikhun://premium com.rannashikhun.app
-            sleep 15
-            adb exec-out screencap -p > 2-premium-top.png || true
-            adb shell input swipe 540 1800 540 700 600
-            sleep 4
-            adb exec-out screencap -p > 3-premium-mid.png || true
-            adb shell input swipe 540 1800 540 600 600
-            sleep 4
-            adb exec-out screencap -p > 4-premium-low.png || true
-            adb shell am start -a android.intent.action.VIEW -d rannashikhun://profile com.rannashikhun.app
-            sleep 10
-            adb exec-out screencap -p > 5-profile.png || true
-            adb shell am start -a android.intent.action.VIEW -d rannashikhun://recipes com.rannashikhun.app
-            sleep 10
-            adb exec-out screencap -p > 6-recipes.png || true
-            adb logcat -d -b crash > crash.txt || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: layout-check
-          path: |
-            *.png
-            crash.txt
-          retention-days: 3
+          script: ./check.sh
