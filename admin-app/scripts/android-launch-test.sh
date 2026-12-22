@@ -38,3 +38,13 @@ for NAV in gestural threebutton; do
 done
 adb shell dumpsys window | grep -iE "navigationBar|InsetsSource" | head -40 > "$OUT/insets.txt" || true
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
+
+# The test report's screenshots, small, in the log too (so they can be read without downloading the files).
+cat "$OUT/navbar-overlays.txt" 2>/dev/null || true
+for f in "$OUT"/layout-*.png; do
+  [ -s "$f" ] || continue
+  echo "=== IMG $(basename "$f")"
+  if command -v convert >/dev/null 2>&1; then convert "$f" -resize 360x -quality 55 jpg:- | base64 -w0; else base64 -w0 "$f"; fi
+  echo
+  echo "=== END"
+done
