@@ -774,7 +774,9 @@ function CookMode({
   const { colors } = useAppTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width: winW, height } = useWindowDimensions();
+  const [listW, setListW] = useState(0);
+  const width = listW || winW;
   const listRef = useRef<FlatList<number>>(null);
   const [page, setPage] = useState(0);
   const pages = useMemo(() => Array.from({ length: steps.length + 1 }, (_, i) => i), [steps.length]);
@@ -819,6 +821,14 @@ function CookMode({
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           style={{ flex: 1 }}
+          onLayout={(e) => {
+            const w = Math.round(e.nativeEvent.layout.width);
+            if (w && w !== listW) {
+              setListW(w);
+              requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: page * w, animated: false }));
+            }
+          }}
+          extraData={width}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
           renderItem={({ item }) => {
