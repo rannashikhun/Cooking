@@ -21,6 +21,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const C = {
   bg: '#F6F4EE',
@@ -459,6 +460,7 @@ const UiCtx = createContext<UiApi | null>(null);
 export function UiProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const insets = useSafeAreaInsets();
   const [dlg, setDlg] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
 
   const toast = useCallback((text: string, tone: 'ok' | 'error' = 'ok') => {
@@ -485,8 +487,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </View>
         </View>
       ) : null}
-      <Modal visible={!!dlg} transparent animationType="fade" onRequestClose={() => close(false)}>
-        <View style={s.backdrop}>
+      <Modal visible={!!dlg} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close(false)}>
+        <View style={[s.backdrop, { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]}>
           <View style={[s.card, { padding: 20, width: '100%', maxWidth: 420 }]}>
             <T size={17} weight="bold">
               {dlg?.title}
@@ -512,9 +514,18 @@ export function useUi(): UiApi {
 /** A full-screen sheet for editing one thing (a recipe, a category…). */
 export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const wide = useWide();
+  // A Modal draws over the whole screen on Android (edge to edge), so keep its content clear of the
+  // status bar at the top and the navigation buttons or gesture bar at the bottom.
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent={wide} onRequestClose={onClose}>
-      <View style={wide ? s.backdrop : { flex: 1, backgroundColor: C.bg }}>
+    <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent={wide} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View
+        style={
+          wide
+            ? [s.backdrop, { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]
+            : { flex: 1, backgroundColor: C.surface, paddingTop: insets.top, paddingBottom: footer ? insets.bottom : 0, paddingLeft: insets.left, paddingRight: insets.right }
+        }
+      >
         <View style={[{ backgroundColor: C.bg, flex: 1, width: '100%' }, wide && { maxWidth: 980, maxHeight: '94%', borderRadius: 18, overflow: 'hidden' }]}>
           <View style={s.sheetHead}>
             <IconBtn icon="x" onPress={onClose} color={C.text} label="বন্ধ" />
@@ -522,7 +533,7 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
               {title}
             </T>
           </View>
-          <ScrollView contentContainerStyle={{ padding: wide ? 22 : 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: wide ? 22 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
           {footer ? <View style={s.sheetFoot}>{footer}</View> : null}

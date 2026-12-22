@@ -1,6 +1,7 @@
-import { useState, type ComponentType } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
@@ -122,14 +123,24 @@ export function Shell() {
       <View style={{ flex: 1 }}>
         <Comp key={sec.key} go={go} />
       </View>
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View style={{ width: 270, backgroundColor: C.sidebar }}>{nav}</View>
-          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setMenuOpen(false)}>
-            <Muted> </Muted>
-          </Pressable>
-        </View>
-      </Modal>
+      <SideDrawer visible={menuOpen} onClose={() => setMenuOpen(false)}>
+        {nav}
+      </SideDrawer>
     </View>
+  );
+}
+
+/** The phone's side menu. It draws over the whole screen, so its items stay clear of the status bar and the navigation buttons. */
+export function SideDrawer({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <View style={{ width: 270 + insets.left, backgroundColor: C.sidebar, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left }}>{children}</View>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose}>
+          <Muted> </Muted>
+        </Pressable>
+      </View>
+    </Modal>
   );
 }

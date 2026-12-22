@@ -18,9 +18,10 @@ import {
 import { readAppConfig } from '../lib/data/appConfigData';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
-import { currentGoogleAccount, googleErrorText } from '../lib/googleAccess';
+import { currentGoogleAccount, GoogleApiError, googleErrorText } from '../lib/googleAccess';
 import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
+import { PushToAppCard } from './PushToApp';
 
 type Phase = { k: 'idle' } | { k: 'looking' } | { k: 'found'; blogId: string; existing: ExistingPost | null } | { k: 'done'; post: PostResult };
 
@@ -32,7 +33,9 @@ function open(url: string) {
   else void Linking.openURL(url);
 }
 
-export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; body: RecipeBody; onClose: () => void }) {
+export type PostOutcome = 'LIVE' | 'DRAFT' | null;
+
+export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; body: RecipeBody; onClose: (outcome: PostOutcome) => void }) {
   const ui = useUi();
   const [bloggerUrl, setBloggerUrl] = useState('');
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
@@ -51,6 +54,30 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       .catch(() => setBloggerUrl('https://ranna-shikhun.blogspot.com'));
   }, []);
 
+  // When Google is already connected, look on the blog straight away (one less button to press).
+  useEffect(() => {
+    if (bloggerUrl && !problems.length && currentGoogleAccount() && phase.k === 'idle') void look();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bloggerUrl]);
+
+  const outcome: PostOutcome = phase.k === 'done' ? (phase.post.status === 'LIVE' ? 'LIVE' : 'DRAFT') : null;
+
+  // Closing before the recipe is live on the blog: say plainly that it is not on the site or in the app yet.
+  const close = async () => {
+    if (outcome !== 'LIVE' && !busy) {
+      const ok = await ui.confirm({
+        title: 'রেসিপিটি এখনো সাইট ও অ্যাপে যায়নি',
+        message:
+          outcome === 'DRAFT'
+            ? 'এটা ব্লগে শুধু খসড়া হিসেবে আছে, তাই সাইটে আর অ্যাপে দেখা যাবে না। "Blogger-এ প্রকাশ করুন" চাপলে যাবে। তবুও বন্ধ করবেন?'
+            : 'ব্লগে প্রকাশ না করা পর্যন্ত এই রেসিপি সাইটে আর অ্যাপে দেখা যাবে না। তবুও বন্ধ করবেন?',
+        ok: 'বন্ধ করুন',
+      });
+      if (!ok) return;
+    }
+    onClose(outcome);
+  };
+
   const look = async () => {
     setErr('');
     setPhase({ k: 'looking' });
@@ -59,7 +86,13 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       const existing = await findPost(blogId, rsId);
       setPhase({ k: 'found', blogId, existing });
     } catch (e) {
-      setErr(googleErrorText(e, 'Blogger API'));
+      const who = currentGoogleAccount();
+      if (e instanceof GoogleApiError && (e.status === 403 || e.status === 404) && e.reason !== 'SERVICE_DISABLED') {
+        setErr(
+          `${who ? `যুক্ত করা Google অ্যাকাউন্ট (${who}) ` : 'যুক্ত করা Google অ্যাকাউন্ট '}ব্লগ ${bloggerUrl}-এ পোস্ট করতে পারে না। ` +
+            'ব্লগ যে Google অ্যাকাউন্টে খোলা, সেটা দিয়ে আবার যুক্ত করুন। অ্যাপের সেটিংসে ব্লগের ঠিকানা ঠিক আছে কি না দেখুন।'
+        );
+      } else setErr(googleErrorText(e, 'Blogger API'));
       setPhase({ k: 'idle' });
     }
   };
@@ -82,7 +115,7 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
         title: live ? 'প্রকাশিত পোস্টটি বদলাবেন?' : 'ব্লগে সবার জন্য প্রকাশ করবেন?',
         message: live
           ? `"${card.title}" পোস্টটি ব্লগে এখনই নতুন লেখা দিয়ে বদলে যাবে। যারা ব্লগ দেখে, তারা নতুনটা দেখবে।`
-          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে, আর কয়েক মিনিটের মধ্যে অ্যাপেও দেখাবে।`,
+          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে। সাইটে এখনই দেখা যাবে, অ্যাপে ৩০ মিনিটের মধ্যে।`,
         ok: live ? 'হ্যাঁ, বদলান' : 'প্রকাশ করুন',
       });
       if (!ok) return;
@@ -102,7 +135,10 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       const content = buildPostHtml(card, body, rsId, images);
       const res = await savePost({ blogId: phase.blogId, rsId, existing: phase.existing, title: card.title, content, labels, publish });
       setPhase({ k: 'done', post: res });
-      ui.toast(res.status === 'LIVE' ? 'ব্লগে প্রকাশ হয়েছে' : 'খসড়া হিসেবে রাখা হয়েছে');
+      if (publish && res.status !== 'LIVE') {
+        setErr(`Blogger পোস্টটি নিয়েছে, কিন্তু প্রকাশ হয়নি (অবস্থা: ${STATUS[res.status] || res.status})। Blogger-এ গিয়ে পোস্টটি দেখে "Publish" চাপুন, তারপর এখানে "আবার খুঁজে দেখুন" চাপুন।`);
+      }
+      ui.toast(res.status === 'LIVE' ? 'ব্লগে প্রকাশ হয়েছে' : 'খসড়া হিসেবে রাখা হয়েছে (সাইট ও অ্যাপে যায়নি)', res.status === 'LIVE' ? 'ok' : 'error');
     } catch (e) {
       setErr(googleErrorText(e, 'Blogger API'));
     } finally {
@@ -114,8 +150,8 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
   const footer =
     phase.k === 'found' ? (
       <Row style={{ justifyContent: 'flex-end' }} wrap>
-        {!existing ? <Btn label="খসড়া হিসেবে রাখুন" kind="secondary" icon="file" busy={!!busy} onPress={() => post(false)} /> : null}
-        {existing?.status === 'DRAFT' ? <Btn label="খসড়া আপডেট করুন" kind="secondary" icon="file" busy={!!busy} onPress={() => post(false)} /> : null}
+        {!existing ? <Btn label="শুধু খসড়া (সাইটে যাবে না)" kind="secondary" icon="file" busy={!!busy} onPress={() => post(false)} /> : null}
+        {existing?.status === 'DRAFT' ? <Btn label="খসড়া আপডেট (সাইটে যাবে না)" kind="secondary" icon="file" busy={!!busy} onPress={() => post(false)} /> : null}
         <Btn
           label={existing?.status === 'LIVE' ? 'প্রকাশিত পোস্ট আপডেট করুন' : 'Blogger-এ প্রকাশ করুন'}
           icon="send"
@@ -125,12 +161,12 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       </Row>
     ) : (
       <Row style={{ justifyContent: 'flex-end' }}>
-        <Btn label="বন্ধ করুন" kind="secondary" onPress={onClose} />
+        <Btn label="বন্ধ করুন" kind="secondary" onPress={close} />
       </Row>
     );
 
   return (
-    <Sheet visible title="Blogger-এ পোস্ট" onClose={onClose} footer={footer}>
+    <Sheet visible title="সাইট ও অ্যাপে পাঠান" onClose={close} footer={footer}>
       <Card>
         <H2>{card.title}</H2>
         <Row wrap>
@@ -168,8 +204,16 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       {phase.k === 'idle' || phase.k === 'looking' ? (
         <Card>
           <T size={14}>
-            প্রথমে ব্লগের Google অ্যাকাউন্ট যুক্ত করে দেখা হবে, এই রেসিপির পোস্ট আগে থেকে আছে কি না। {currentGoogleAccount() ? `যুক্ত আছে: ${currentGoogleAccount()}` : 'একবার Google-এর অনুমতি চাইবে (Blogger, Drive-এ এই অ্যাপের বানানো ফাইল, আর Firebase খরচ দেখা)।'}
+            ফ্রি রেসিপি সাইট আর অ্যাপে আসে ব্লগে প্রকাশ করলে। প্রথমে ব্লগের Google অ্যাকাউন্ট যুক্ত করে দেখা হবে, এই রেসিপির পোস্ট আগে থেকে আছে কি না।{' '}
+            {currentGoogleAccount() ? `যুক্ত আছে: ${currentGoogleAccount()}` : 'একবার Google-এর অনুমতি চাইবে (Blogger, Drive-এ এই অ্যাপের বানানো ফাইল, আর Firebase খরচ দেখা)।'}
           </T>
+          {!currentGoogleAccount() ? (
+            <Note
+              text={
+                'Google একটা সতর্ক পাতা দেখাতে পারে: "Google hasn\'t verified this app"। এটা আপনার নিজের অ্যাপ, তাই সেখানে "Advanced" চাপুন, তারপর "Go to ranna-shikhun-app" চাপুন, তারপর সবগুলো ঘরে টিক দিয়ে "Continue" চাপুন। ব্লগ যে Google অ্যাকাউন্টে খোলা, সেটাই বেছে নিন।'
+              }
+            />
+          ) : null}
           <Btn label="ব্লগে খুঁজে দেখুন" icon="search" busy={phase.k === 'looking'} disabled={!!problems.length || !bloggerUrl} onPress={look} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
         </Card>
       ) : null}
@@ -191,11 +235,21 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
 
       {phase.k === 'done' ? (
         <Card>
-          <Note tone="ok" text={phase.post.status === 'LIVE' ? 'ব্লগে প্রকাশ হয়েছে। অ্যাপে আসতে কয়েক মিনিট লাগতে পারে।' : 'খসড়া হিসেবে রাখা হয়েছে। Blogger-এ গিয়ে দেখে প্রকাশ করতে পারেন, অথবা এখান থেকে আবার "প্রকাশ করুন" চাপতে পারেন।'} />
+          <Note
+            tone={phase.post.status === 'LIVE' ? 'ok' : 'warn'}
+            text={
+              phase.post.status === 'LIVE'
+                ? card.isPremium
+                  ? 'ব্লগে টিজার প্রকাশ হয়েছে, সাইটে এখনই দেখা যাবে। পুরো রেসিপি অ্যাপে আসে ক্যাটালগ নতুন করে পড়লে, তাই নিচের "অ্যাপে এখনই পাঠান" চাপুন।'
+                  : 'ব্লগে প্রকাশ হয়েছে, সাইটে এখনই দেখা যাবে। অ্যাপ প্রতি ৩০ মিনিটে ব্লগ দেখে, তাই অ্যাপে আসতে ৩০ মিনিট পর্যন্ত লাগতে পারে।'
+                : 'শুধু খসড়া হিসেবে রাখা হয়েছে, তাই সাইটে আর অ্যাপে এখনো দেখা যাবে না। প্রকাশ করতে "আবার খুঁজে দেখুন" চাপুন, তারপর "Blogger-এ প্রকাশ করুন"।'
+            }
+          />
           {phase.post.url ? <Btn small kind="ghost" icon="external-link" label="পোস্টটি খুলুন" onPress={() => open(phase.post.url!)} style={{ alignSelf: 'flex-start' }} /> : null}
           <Btn small kind="secondary" label="আবার খুঁজে দেখুন" onPress={look} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
         </Card>
       ) : null}
+      {phase.k === 'done' && phase.post.status === 'LIVE' && card.isPremium ? <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" /> : null}
     </Sheet>
   );
 }

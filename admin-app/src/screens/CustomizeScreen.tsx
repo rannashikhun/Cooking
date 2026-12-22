@@ -242,7 +242,6 @@ export function CustomizeScreen(_: SectionProps) {
               <H2>চালু / বন্ধ</H2>
               <Toggle label="গুগল বিজ্ঞাপন দেখাবে" hint="গেস্ট আর ফ্রি ইউজারদের ব্যানার, পুরো-স্ক্রিন বিজ্ঞাপন আর বিজ্ঞাপন দেখে আনলক। মেম্বাররা বিজ্ঞাপন দেখে না।" value={draft.adsEnabled} onChange={(v) => set({ adsEnabled: v })} />
               <Toggle label="নিচের বারে প্রিমিয়াম ট্যাব" hint="সব প্রিমিয়াম রেসিপি এক জায়গায়।" value={draft.showPremiumTab} onChange={(v) => set({ showPremiumTab: v })} />
-              <Toggle label="সাজেস্ট করা ক্যাটাগরি দেখাবে" hint="হোমের ছোট ক্যাটাগরি সারি আর ভাসমান চিপ" value={draft.showCategoryBar} onChange={(v) => set({ showCategoryBar: v })} />
             </Card>
 
             <Card>

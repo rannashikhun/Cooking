@@ -22,3 +22,34 @@ if [ -z "$PID" ]; then
   exit 1
 fi
 echo "The admin app is running (pid $PID)."
+
+# Layout check: the side menu, an edit sheet and a question box, with gesture navigation and with
+# the 3-button bar, so the screenshots show whether anything sits under the system bars.
+for NAV in gestural threebutton; do
+  adb shell cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$NAV" >/dev/null 2>&1 \
+    || adb shell cmd overlay enable "com.android.internal.systemui.navbar.$NAV" || true
+  sleep 4
+  for SHOW in menu sheet dialog; do
+    adb shell am force-stop "$PKG"
+    adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null
+    sleep 12
+    adb exec-out screencap -p > "$OUT/layout-$NAV-$SHOW.png" || true
+  done
+  echo "--- $NAV"; adb shell dumpsys window | grep -iE "type=navigationBars|type=statusBars" | head -6 || true
+done
+adb shell dumpsys window | grep -iE "navigationBar|InsetsSource" | head -40 > "$OUT/insets.txt" || true
+adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
+
+# The test report's screenshots, small, in the log too (so they can be read without downloading the files).
+cat "$OUT/navbar-overlays.txt" 2>/dev/null || true
+adb shell wm size || true
+adb shell wm density || true
+cat "$OUT/insets.txt" 2>/dev/null || true
+command -v convert >/dev/null 2>&1 || sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+for f in "$OUT"/layout-*.png; do
+  [ -s "$f" ] || continue
+  echo "=== IMG $(basename "$f")"
+  if command -v convert >/dev/null 2>&1; then convert "$f" -resize 360x -quality 55 jpg:- | base64 -w0; else base64 -w0 "$f"; fi
+  echo
+  echo "=== END"
+done

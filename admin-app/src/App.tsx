@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -16,6 +16,7 @@ import { connectFirebase } from './lib/firebase';
 import { C, Loading, UiProvider } from './ui/kit';
 import { LoginScreen, NoAccessScreen } from './screens/LoginScreen';
 import { Shell } from './screens/Shell';
+import { LayoutCheck } from './screens/LayoutCheck';
 
 function Gate() {
   const { loading, user, role } = useAuth();
@@ -29,6 +30,19 @@ export default function App() {
   const [fontsLoaded] = useFonts({ HindSiliguri_400Regular, HindSiliguri_500Medium, HindSiliguri_600SemiBold, HindSiliguri_700Bold });
   const [conn, setConnState] = useState<Connection | null>(null);
   const [version, setVersion] = useState(0);
+
+  // The automatic phone test opens rannashikhunadmin://layout-check?show=… to take layout screenshots.
+  const [layoutCheck, setLayoutCheck] = useState<string | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const read = (url: string | null | undefined) => {
+      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog)$/.exec(url) : null;
+      if (m) setLayoutCheck(m[1]);
+    };
+    void Linking.getInitialURL().then(read);
+    const sub = Linking.addEventListener('url', (e) => read(e.url));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     loadConnection().then((c) => {
@@ -49,7 +63,11 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
-        {!fontsLoaded || !conn ? (
+        {fontsLoaded && layoutCheck ? (
+          <UiProvider>
+            <LayoutCheck key={layoutCheck} show={layoutCheck} />
+          </UiProvider>
+        ) : !fontsLoaded || !conn ? (
           <View style={{ flex: 1, justifyContent: 'center' }}>
             <Loading text="রান্না শিখুন অ্যাডমিন চালু হচ্ছে…" />
           </View>
