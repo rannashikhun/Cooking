@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { router } from '../../lib/nav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, FlatList, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,8 @@ import { AdBanner } from '../../components/AdBanner';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
 import { noteRecipeView } from '../../lib/visitStats';
+
+const isWeb = Platform.OS === 'web';
 
 /** Colours of the site's recipe "diary page". */
 const D = {
@@ -784,7 +786,45 @@ function CookMode({
   const go = (p: number) => {
     const to = Math.max(0, Math.min(last, p));
     setPage(to);
-    listRef.current?.scrollToOffset({ offset: to * width, animated: true });
+    if (!isWeb) listRef.current?.scrollToOffset({ offset: to * width, animated: true });
+  };
+  const pageStyle = isWeb ? { flex: 1 } : { width };
+  const renderPage = (item: number) => {
+            if (item === 0) {
+              return (
+                <ScrollView style={pageStyle} contentContainerStyle={{ padding: 20, gap: 12 }}>
+                  <T recipe bold size={24} color={D.ink}>উপকরণ জোগাড় করুন</T>
+                  <T size={13} color={D.label}>সব হাতের কাছে রেখে পরের পাতায় যান।</T>
+                  {ingredients.map((ing, i) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginTop: 11 }} />
+                      <T recipe size={18} color={D.body} style={{ flex: 1, lineHeight: 30 }}>{ing}</T>
+                    </View>
+                  ))}
+                </ScrollView>
+              );
+            }
+            const i = item - 1;
+            const { title: stepTitle, text } = splitStepTitle(steps[i] || '');
+            const img = images[i] && String(images[i]).trim();
+            return (
+              <ScrollView style={pageStyle} contentContainerStyle={{ padding: 20, gap: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
+                    <T bold size={20} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
+                  </View>
+                  {stepTitle ? (
+                    <T recipe bold size={22} color={D.ink} style={{ flex: 1, lineHeight: 30 }}>{stepTitle}</T>
+                  ) : null}
+                </View>
+                {img ? (
+                  <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
+                    <Pic uri={img} style={{ width: '100%', height: Math.min((width - 40) * 0.5625, height * 0.32) }} />
+                  </View>
+                ) : null}
+                <T recipe size={21} color={D.body} style={{ lineHeight: 38 }}>{text}</T>
+              </ScrollView>
+            );
   };
   const finish = () => {
     onClose();
@@ -813,6 +853,9 @@ function CookMode({
           </View>
         </View>
 
+        {isWeb ? (
+          <View key={page} style={{ flex: 1 }}>{renderPage(page)}</View>
+        ) : (
         <FlatList
           ref={listRef}
           data={pages}
@@ -831,44 +874,9 @@ function CookMode({
           extraData={width}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-          renderItem={({ item }) => {
-            if (item === 0) {
-              return (
-                <ScrollView style={{ width }} contentContainerStyle={{ padding: 20, gap: 12 }}>
-                  <T recipe bold size={24} color={D.ink}>উপকরণ জোগাড় করুন</T>
-                  <T size={13} color={D.label}>সব হাতের কাছে রেখে পরের পাতায় যান।</T>
-                  {ingredients.map((ing, i) => (
-                    <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginTop: 11 }} />
-                      <T recipe size={18} color={D.body} style={{ flex: 1, lineHeight: 30 }}>{ing}</T>
-                    </View>
-                  ))}
-                </ScrollView>
-              );
-            }
-            const i = item - 1;
-            const { title: stepTitle, text } = splitStepTitle(steps[i] || '');
-            const img = images[i] && String(images[i]).trim();
-            return (
-              <ScrollView style={{ width }} contentContainerStyle={{ padding: 20, gap: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
-                    <T bold size={20} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
-                  </View>
-                  {stepTitle ? (
-                    <T recipe bold size={22} color={D.ink} style={{ flex: 1, lineHeight: 30 }}>{stepTitle}</T>
-                  ) : null}
-                </View>
-                {img ? (
-                  <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
-                    <Pic uri={img} style={{ width: '100%', height: Math.min((width - 40) * 0.5625, height * 0.32) }} />
-                  </View>
-                ) : null}
-                <T recipe size={21} color={D.body} style={{ lineHeight: 38 }}>{text}</T>
-              </ScrollView>
-            );
-          }}
+          renderItem={({ item }) => renderPage(item)}
         />
+        )}
 
         {/* Bottom: previous / next */}
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8 }}>
