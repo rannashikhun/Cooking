@@ -48,8 +48,9 @@ jobs:
           P=com.rannashikhun.app
           adb install -r app.apk
           adb logcat -c || true
-          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
           adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
+          sleep 8
+          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
           sleep 45
           python3 -u tabshot.py
           adb shell am start -a android.intent.action.VIEW -d "rannashikhun://recipe/egg-chilli" $P
