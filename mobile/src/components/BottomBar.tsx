@@ -2,15 +2,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from '../lib/nav';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '../context/AuthContext';
-import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
-import { rankFilters } from '../lib/interest';
-import { recordCategoryInterestClick } from '../lib/service';
 import { T } from './ui';
 
 const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
@@ -30,13 +26,9 @@ const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
  */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { theme } = useAppTheme();
-  const { tabBarHidden, tabBarCompact } = useUi();
+  const { tabBarCompact } = useUi();
   const active = state.routes[state.index]?.name;
   const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab).filter((t) => state.routes.some((r) => r.name === t.name));
-  // On the recipes page the menu slides away on scroll and the small
-  // category chips take its place only while it is hidden.
-  const chipsPage = active === 'recipes';
-  const hidden = chipsPage && tabBarHidden;
   const onPick = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
@@ -45,24 +37,13 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
     if (!focused && !ev.defaultPrevented) navigateToTab(route.key);
   };
   return (
-    <>
-      {chipsPage && theme.showCategoryBar ? <FloatingChips visible={hidden} /> : null}
-      <FloatingBar
-        tabs={tabs}
-        active={active}
-        compact={tabBarCompact && !chipsPage}
-        hidden={hidden}
-        gold={active === 'premium'}
-        strip={theme.showCategoryBar && active === 'index' ? <FilterStrip /> : null}
-        onPick={onPick}
-      />
-    </>
+    // No suggestion chips above the menu any more (their ask, Dec 22).
+    <FloatingBar tabs={tabs} active={active} compact={tabBarCompact} gold={active === 'premium'} onPick={onPick} />
   );
 }
 
 const BAR_H = 60;
 const BAR_H_SMALL = 48;
-const STRIP_H = 40;
 const PILL_W = 46;
 
 /** How far above the screen's bottom edge the floating menu sits. */
@@ -73,13 +54,11 @@ function useBarGap() {
 
 /**
  * Empty space a page leaves at the end of its list, so the last item is not
- * hidden behind the floating menu. Pass withStrip on the home page, where the
- * category strip sits above the menu.
+ * hidden behind the floating menu.
  */
-export function useBottomSpace(withStrip = false) {
-  const { theme } = useAppTheme();
+export function useBottomSpace(_withStrip = false) {
   const gap = useBarGap();
-  return BAR_H + gap + 16 + (withStrip && theme.showCategoryBar ? STRIP_H : 0);
+  return BAR_H + gap + 16;
 }
 
 function FloatingBar({
@@ -88,7 +67,6 @@ function FloatingBar({
   compact,
   hidden = false,
   gold,
-  strip,
   onPick,
 }: {
   tabs: typeof TABS;
@@ -96,7 +74,6 @@ function FloatingBar({
   compact: boolean;
   hidden?: boolean;
   gold: boolean;
-  strip?: React.ReactNode;
   onPick: (name: string) => void;
 }) {
   const { colors } = useAppTheme();
@@ -131,9 +108,6 @@ function FloatingBar({
           overflow: 'hidden',
         }}
       >
-        {strip ? (
-          <Animated.View style={{ height: p.interpolate({ inputRange: [0, 1], outputRange: [0, STRIP_H] }), opacity: p, overflow: 'hidden' }}>{strip}</Animated.View>
-        ) : null}
         <Animated.View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, height: p.interpolate({ inputRange: [0, 1], outputRange: [BAR_H_SMALL, BAR_H] }) }}>
           {tabs.map((t) => {
             const focused = active === t.name;
@@ -207,177 +181,6 @@ export function useTabBarScroll() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setTabBarCompact(false), 1400);
   };
-}
-
-function FilterStrip() {
-  const { colors } = useAppTheme();
-  const { categories, recipes } = useData();
-  const { user } = useAuth();
-  const { filter, setFilter, interestVersion, bumpInterest } = useUi();
-  const { filters } = useMemo(
-    () => rankFilters(categories, recipes, user),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categories, recipes, user?.uid, user?.viewedHistory, user?.favoriteRecipeIds, user?.unlockedRecipeIds, user?.subscriptionPlan, user?.subscriptionStatus, interestVersion]
-  );
-  const ref = useRef<ScrollViewInstance>(null);
-  const xs = useRef<Record<string, number>>({});
-  useEffect(() => {
-    const x = xs.current[filter];
-    if (x !== undefined) ref.current?.scrollTo({ x: Math.max(0, x - 80), animated: true });
-  }, [filter]);
-
-  const choose = (f: string) => {
-    if (f !== 'সব' && f !== 'প্রিমিয়াম' && f !== 'বিনামূল্যে') {
-      recordCategoryInterestClick(user?.uid, f);
-      bumpInterest();
-    }
-    setFilter(f);
-    router.navigate('/recipes');
-  };
-
-  return (
-    <ScrollView
-      ref={ref}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8, gap: 6, alignItems: 'center' }}
-      style={{ height: STRIP_H }}
-    >
-      {filters.map((f) => {
-        // Only the chosen filter is coloured; the ones the person likes are just placed first.
-        const on = filter === f && f !== 'সব';
-        return (
-          <Pressable
-            key={f}
-            onLayout={(e) => (xs.current[f] = e.nativeEvent.layout.x)}
-            onPress={() => choose(f)}
-            style={{
-              paddingHorizontal: 11,
-              paddingVertical: 3,
-              borderRadius: 999,
-              borderWidth: 1,
-              backgroundColor: on ? colors.primary : '#FAFAF9',
-              borderColor: on ? colors.primary : '#ECEAE6',
-            }}
-          >
-            <T bold size={11.5} color={on ? '#FFF' : '#4B5563'} style={{ lineHeight: 17 }}>
-              {f}
-            </T>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-const CHIP_DOTS = ['#E0A21B', '#2E86DE', '#8E44AD', '#1E9E4A', '#F26B1D', '#C2185B', '#0EA5A4', '#B92B27'];
-
-/**
- * The recipes page's small category chips. They sit in a floating rounded
- * card where the bottom menu was, and only while that menu is hidden. The
- * round button on the right brings the menu back.
- */
-function FloatingChips({ visible }: { visible: boolean }) {
-  const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
-  const { categories, recipes } = useData();
-  const { user } = useAuth();
-  const { filter, setFilter, interestVersion, bumpInterest, setTabBarHidden } = useUi();
-  const { filters } = useMemo(
-    () => rankFilters(categories, recipes, user),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categories, recipes, user?.uid, user?.viewedHistory, user?.favoriteRecipeIds, user?.unlockedRecipeIds, user?.subscriptionPlan, user?.subscriptionStatus, interestVersion]
-  );
-  const a = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = useState(false);
-  const ref = useRef<ScrollViewInstance>(null);
-  const xs = useRef<Record<string, number>>({});
-  useEffect(() => {
-    if (visible) setMounted(true);
-    Animated.timing(a, { toValue: visible ? 1 : 0, duration: 220, useNativeDriver: true }).start(() => {
-      if (!visible) setMounted(false);
-    });
-  }, [visible, a]);
-  useEffect(() => {
-    const x = xs.current[filter];
-    if (mounted && x !== undefined) ref.current?.scrollTo({ x: Math.max(0, x - 60), animated: true });
-  }, [filter, mounted]);
-  if (!mounted) return null;
-
-  const choose = (f: string) => {
-    if (f !== 'সব' && f !== 'প্রিমিয়াম' && f !== 'বিনামূল্যে') {
-      recordCategoryInterestClick(user?.uid, f);
-      bumpInterest();
-    }
-    setFilter(f);
-  };
-
-  return (
-    <Animated.View
-      style={{
-        position: 'absolute',
-        left: 10,
-        right: 10,
-        bottom: Math.max(insets.bottom, 6) + 8,
-        zIndex: 5,
-        opacity: a,
-        transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(255,255,255,0.97)',
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: '#ECE8E1',
-        paddingLeft: 6,
-        paddingRight: 5,
-        paddingVertical: 5,
-        shadowColor: '#000',
-        shadowOpacity: 0.14,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 10,
-      }}
-    >
-      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="sparkles" size={14} color={colors.primary} />
-      </View>
-      <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 6, gap: 5, alignItems: 'center' }}>
-        {filters.map((f, i) => {
-          const on = filter === f;
-          const dot = f === 'প্রিমিয়াম' ? '#C69214' : f === 'বিনামূল্যে' ? '#1E9E4A' : f === 'সব' ? colors.primary : CHIP_DOTS[i % CHIP_DOTS.length];
-          return (
-            <Pressable
-              key={f}
-              onLayout={(e) => (xs.current[f] = e.nativeEvent.layout.x)}
-              onPress={() => choose(f)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                height: 28,
-                paddingHorizontal: 10,
-                borderRadius: 14,
-                backgroundColor: on ? dot : '#F6F4F0',
-              }}
-            >
-              {on ? null : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} />}
-              <T bold={on} size={11.5} color={on ? '#FFF' : '#3F3A33'} style={{ lineHeight: 16 }}>
-                {f === 'সব' ? 'সব রেসিপি' : f}
-              </T>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      <Pressable
-        onPress={() => setTabBarHidden(false)}
-        accessibilityLabel="মেনু দেখান"
-        hitSlop={6}
-        style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, backgroundColor: pressed ? colors.primaryDark : colors.primary, alignItems: 'center', justifyContent: 'center' })}
-      >
-        <Ionicons name="chevron-up" size={17} color="#FFF" />
-      </Pressable>
-    </Animated.View>
-  );
 }
 
 /**

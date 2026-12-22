@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryIcon } from '../../components/CategoryIcon';
@@ -20,7 +20,7 @@ import { recordCategoryInterestClick } from '../../lib/service';
 import type { Recipe } from '../../lib/types';
 import { AdBanner } from '../../components/AdBanner';
 import { AdInList, adDueAfter } from '../../components/AdInList';
-import { useBottomSpace } from '../../components/BottomBar';
+import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 
 const PAGE_SIZE = 12;
 const VIEW_KEY = 'recipes:view';
@@ -47,9 +47,9 @@ export default function RecipesScreen() {
   const { recipes, categories, loaded, error } = useData();
   const { user } = useAuth();
   const { colors } = useAppTheme();
-  const { filter, setFilter, bumpInterest, setTabBarHidden } = useUi();
+  const { filter, setFilter, bumpInterest } = useUi();
+  const menuScroll = useTabBarScroll();
   const insets = useSafeAreaInsets();
-  const lastY = useRef(0);
   const [q, setQ] = useState(params.q || '');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<RecipeSort>('');
@@ -103,23 +103,11 @@ export default function RecipesScreen() {
     chipsRef.current?.scrollTo({ x: Math.max(0, (x ?? 0) - 60), animated: true });
   }, [filter]);
 
-  // The bottom menu hides while the person scrolls down and comes back on the way up.
-  useFocusEffect(
-    useCallback(() => {
-      setTabBarHidden(false);
-      return () => setTabBarHidden(false);
-    }, [setTabBarHidden])
-  );
-  const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const yNow = contentOffset.y;
+  // The bottom menu shrinks to icons while the person scrolls down, like on the other tabs.
+  const onScroll = (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const yNow = e.nativeEvent.contentOffset.y;
     if (yNow > 6 !== scrolled) setScrolled(yNow > 6);
-    const dy = yNow - lastY.current;
-    const atEnd = yNow + layoutMeasurement.height >= contentSize.height - 30;
-    if (yNow < 40 || atEnd) setTabBarHidden(false);
-    else if (dy > 8) setTabBarHidden(true);
-    else if (dy < -8) setTabBarHidden(false);
-    if (Math.abs(dy) > 8 || yNow < 40) lastY.current = yNow;
+    menuScroll(e);
   };
 
   const goPage = (p: number) => {

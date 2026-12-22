@@ -14,6 +14,7 @@ import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds }
 import { CookingMotion } from './AnimatedSplash';
 import { BrandMark } from './Brand';
 import { AccessBadge } from './RecipeCard';
+import { CookMode } from './RecipeDiary';
 import { Pic, T } from './ui';
 
 /** True only when the phone says for sure that there is no internet. */
@@ -237,13 +238,15 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
   const { colors, recipeScale } = useAppTheme();
   const data = useMemo<OfflineRecipe | null>(() => getOfflineRecipe(id), [id]);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [cooking, setCooking] = useState(false);
+  const insets = useSafeAreaInsets();
   if (!data) return <OfflineList back={back} onBack={onBack} onOpen={() => {}} onContinue={onContinue} />;
   const { recipe, content } = data;
   const s = recipeScale;
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={recipe.title} onBack={onBack} back={back} onContinue={onContinue} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: content.steps.length ? 110 : 40 }}>
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#E4DCC8' }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
@@ -315,6 +318,41 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
           ) : null}
         </View>
       </ScrollView>
+      {content.steps.length ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 8) + 14, alignItems: 'center' }}>
+          <Pressable
+            onPress={() => setCooking(true)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 22,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: pressed ? colors.primaryDark : colors.primary,
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 8,
+            })}
+          >
+            <MaterialCommunityIcons name="chef-hat" size={20} color="#FFF" />
+            <T bold size={15} color="#FFF">রান্না শুরু করুন</T>
+          </Pressable>
+        </View>
+      ) : null}
+      {cooking ? (
+        <CookMode
+          title={recipe.title}
+          ingredients={content.ingredients}
+          steps={content.steps}
+          images={content.stepImages || []}
+          checked={checked}
+          onToggle={(i) => setChecked((p) => ({ ...p, [i]: !p[i] }))}
+          onClose={() => setCooking(false)}
+        />
+      ) : null}
     </View>
   );
 }
