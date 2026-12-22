@@ -11,6 +11,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | '
   pending: { label: 'অপেক্ষায়', tone: 'gold' },
   rejected: { label: 'বাতিল', tone: 'red' },
   expired: { label: 'মেয়াদ শেষ', tone: 'gray' },
+  revoked: { label: 'ফিরিয়ে নেওয়া', tone: 'gray' },
 };
 
 export function FinanceScreen(_: SectionProps) {
@@ -71,13 +72,13 @@ export function FinanceScreen(_: SectionProps) {
   };
 
   return (
-    <Page title="আয় ও খরচ" subtitle="ওয়েবসাইটের পুরোনো মেম্বারশিপ অর্ডার থেকে আয় আর আপনার লেখা খরচের হিসাব।">
+    <Page title="আয় ও খরচ" subtitle="পেমেন্ট সাইটের চালু করা অর্ডার থেকে আয় আর আপনার লেখা খরচের হিসাব।">
       <Grid min={220}>
-        <Stat label="সাইটের অর্ডার থেকে আয়" value={taka(income)} icon="trending-up" />
+        <Stat label="পেমেন্ট সাইট থেকে আয়" value={taka(income)} icon="trending-up" />
         <Stat label="মোট খরচ" value={taka(spent)} icon="trending-down" tone="red" />
         <Stat label="হাতে থাকল" value={income !== null && spent !== null ? taka(income - spent) : '—'} icon="briefcase" tone="gold" />
       </Grid>
-      <Note tone="info" text="গুগল প্লে আর বিজ্ঞাপনের (AdMob) আয় এই ডাটাবেসে আসে না। সেগুলো প্লে কনসোল আর AdMob-এ দেখা যায়।" />
+      <Note tone="info" text="বিজ্ঞাপনের (AdMob) আয় এই ডাটাবেসে আসে না, সেটা AdMob-এ দেখা যায়।" />
       {error ? <Note tone="error" text={error} /> : null}
 
       <Grid min={340}>
@@ -112,7 +113,7 @@ export function FinanceScreen(_: SectionProps) {
       </Grid>
 
       <Card style={{ marginTop: 12 }}>
-        <H2>সাইটের সাম্প্রতিক অর্ডার</H2>
+        <H2>পেমেন্ট সাইটের সাম্প্রতিক অর্ডার</H2>
         {!orders ? (
           <Loading />
         ) : orders.length === 0 ? (

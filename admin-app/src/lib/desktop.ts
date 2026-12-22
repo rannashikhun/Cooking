@@ -4,10 +4,10 @@ import type { FirebaseWebConfig } from './connection';
 
 export interface DesktopBridge {
   openExternal: (url: string) => Promise<boolean>;
-  startGoogleLogin: (opts: { firebase: FirebaseWebConfig }) => Promise<boolean>;
+  startGoogleLogin: (opts: { firebase: FirebaseWebConfig; purpose?: 'signin' | 'access'; scopes?: string[] }) => Promise<boolean>;
   cancelGoogleLogin: () => Promise<boolean>;
   appInfo: () => Promise<{ version: string }>;
-  onGoogleToken: (cb: (payload: { idToken: string; accessToken: string }) => void) => () => void;
+  onGoogleToken: (cb: (payload: { idToken: string; accessToken: string; purpose?: 'signin' | 'access'; email?: string }) => void) => () => void;
 }
 
 export function desktopBridge(): DesktopBridge | null {

@@ -7,19 +7,19 @@ import {
   countRecipes,
   countUsers,
   memberSummary,
-  playSummary,
+  pendingOrders,
   recentUsers,
   siteIncome,
   totalExpenses,
   type MemberSummary,
   type Num,
-  type PlaySummary,
   type RecentUser,
 } from '../lib/data/dashboardData';
 import { watchAppConfig, type ConfigState } from '../lib/data/appConfigData';
 import { bnDate, bnNum, taka, TIER_LABEL, toBn } from '../lib/format';
 import { Badge, Btn, Card, Grid, H2, Loading, Muted, Note, Page, Row, Stat, T, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
+import { UsageCard } from './UsageCard';
 
 const show = (n: Num | undefined) => (n ? (n.value === null ? '—' : bnNum(n.value)) : '…');
 const showTaka = (n: Num | undefined) => (n ? (n.value === null ? '—' : taka(n.value)) : '…');
@@ -32,7 +32,7 @@ interface Data {
   premium?: Num;
   categories?: Num;
   members?: MemberSummary;
-  play?: PlaySummary;
+  pending?: Num;
   ads?: { people: Num; unlocks: Num };
   income?: Num;
   expenses?: Num;
@@ -56,7 +56,7 @@ export function DashboardScreen({ go }: SectionProps) {
       countRecipes(true).then(put('premium')),
       countCategories().then(put('categories')),
       memberSummary().then(put('members')),
-      playSummary().then(put('play')),
+      pendingOrders().then(put('pending')),
       adUnlocksToday().then(put('ads')),
       siteIncome().then(put('income')),
       totalExpenses().then(put('expenses')),
@@ -83,15 +83,17 @@ export function DashboardScreen({ go }: SectionProps) {
         <Grid min={wide ? 220 : 160}>
           <Stat icon="users" label="মোট ইউজার" value={show(d.users)} sub={d.newToday ? `আজ নতুন ${show(d.newToday)} জন, ৭ দিনে ${show(d.new7)} জন` : undefined} onPress={() => go('people')} />
           <Stat icon="star" tone="gold" label="সক্রিয় পেইড মেম্বার" value={d.members?.error ? '—' : paid === null ? '…' : bnNum(paid)} sub={d.members && !d.members.error ? `প্রো ${bnNum(d.members.pro)} · স্ট্যান্ডার্ড ${bnNum(d.members.standard)}` : d.members?.error ? 'পড়া যায়নি' : undefined} onPress={() => go('people')} />
-          <Stat icon="smartphone" tone="blue" label="গুগল প্লে মেম্বারশিপ" value={d.play ? (d.play.error ? '—' : bnNum(d.play.active)) : '…'} sub={d.play ? (d.play.error ? 'ফ্রি প্ল্যানে দেখা যায় না' : `ট্রায়ালে ${bnNum(d.play.trial)} · অটো-রিনিউ ${bnNum(d.play.autoRenewing)} · বাতিল করেছে ${bnNum(d.play.canceled)}`) : undefined} />
+          <Stat icon="credit-card" tone="blue" label="যাচাইয়ের অপেক্ষায় পেমেন্ট" value={show(d.pending)} sub="পেমেন্ট সাইটে জমা হওয়া অর্ডার" onPress={() => go('orders')} />
           <Stat icon="play-circle" tone="red" label="আজ বিজ্ঞাপন দেখে আনলক" value={show(d.ads?.unlocks)} sub={d.ads ? (d.ads.unlocks.error === 'permission-denied' || d.ads.people.error === 'permission-denied' ? 'ডাটাবেসের নিয়মে অ্যাডমিন দেখতে পারেন না' : `${show(d.ads.people)} জন ইউজার`) : undefined} />
           <Stat icon="book-open" label="মোট রেসিপি" value={show(d.recipes)} sub={d.premium ? `প্রিমিয়াম ${show(d.premium)} · ফ্রি ${d.recipes?.value != null && d.premium.value != null ? bnNum(d.recipes.value - d.premium.value) : '—'}` : undefined} onPress={() => go('recipes')} />
           <Stat icon="tag" tone="blue" label="ক্যাটাগরি" value={show(d.categories)} onPress={() => go('categories')} />
-          <Stat icon="trending-up" label="সাইটের পেমেন্ট থেকে মোট আয়" value={showTaka(d.income)} sub="গুগল প্লের আয় Play Console-এ দেখা যায়" onPress={() => go('finance')} />
+          <Stat icon="trending-up" label="সাইটের পেমেন্ট থেকে মোট আয়" value={showTaka(d.income)} sub="পেমেন্ট সাইটের চালু করা অর্ডার" onPress={() => go('finance')} />
           <Stat icon="trending-down" tone="red" label="মোট খরচ" value={showTaka(d.expenses)} sub={d.income?.value != null && d.expenses?.value != null ? `হাতে থাকে ${taka(d.income.value - d.expenses.value)}` : undefined} onPress={() => go('finance')} />
         </Grid>
 
         <Grid min={340}>
+          <UsageCard />
+
           <Card>
             <H2 right={<Btn small kind="secondary" label="বদলান" icon="sliders" onPress={() => go('customize')} />}>অ্যাপের অবস্থা</H2>
             {cfg.kind === 'loading' ? <Loading /> : null}
@@ -100,8 +102,8 @@ export function DashboardScreen({ go }: SectionProps) {
               <View style={{ gap: 8 }}>
                 <StatusLine label="অ্যাপ চালু" on={!config.maintenance.enabled} offText="মেইনটেন্যান্স মোড চালু" />
                 <StatusLine label="গুগল বিজ্ঞাপন" on={config.adsEnabled} />
-                <StatusLine label="গুগল প্লে মেম্বারশিপ কেনা" on={config.purchasesEnabled} />
-                <StatusLine label="মেম্বারশিপ ট্যাব" on={config.showMembershipTab} />
+                <StatusLine label="প্রিমিয়াম ট্যাব" on={config.showPremiumTab} />
+                <StatusLine label="আসল বিজ্ঞাপন (টেস্ট নয়)" on={!config.ads.useTestAds} />
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Muted size={14}>গেস্ট কয়টা ফ্রি রেসিপি পড়তে পারবে</Muted>
                   <T weight="semibold">{toBn(config.guestFreeLimit)}টি</T>
@@ -150,17 +152,6 @@ export function DashboardScreen({ go }: SectionProps) {
             ))}
           </Card>
 
-          {d.play && !d.play.error && Object.keys(d.play.byTier).length ? (
-            <Card>
-              <H2>গুগল প্লে: কোন প্ল্যানে কতজন</H2>
-              {Object.entries(d.play.byTier).map(([tier, n]) => (
-                <Row key={tier} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-                  <T>{TIER_LABEL[tier] || tier}</T>
-                  <T weight="semibold">{bnNum(n)} জন</T>
-                </Row>
-              ))}
-            </Card>
-          ) : null}
         </Grid>
       </PageWrap>
     </View>

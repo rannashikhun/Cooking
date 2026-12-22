@@ -22,6 +22,7 @@ import { bnDate, errText, kbText, toBn } from '../lib/format';
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
+import { BloggerPostSheet } from './BloggerPostSheet';
 
 const FILTERS: { key: RecipeFilter; label: string }[] = [
   { key: 'all', label: 'সব' },
@@ -215,6 +216,7 @@ function RecipeEditor({
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [bulk, setBulk] = useState('');
+  const [posting, setPosting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -250,21 +252,37 @@ function RecipeEditor({
     }
   };
 
-  const save = async () => {
-    if (!card || !body) return;
+  const save = async (): Promise<string | null> => {
+    if (!card || !body) return null;
     const problems = checkRecipe(card, body);
-    if (problems.length) return ui.toast(problems[0], 'error');
+    if (problems.length) {
+      ui.toast(problems[0], 'error');
+      return null;
+    }
     setSaving(true);
     try {
       const newId = await saveRecipe(card, body);
       ui.toast('রেসিপি সেভ হয়েছে');
       setDirty(false);
+      setCard((c) => (c ? { ...c, id: newId } : c));
       onSaved({ ...card, id: newId });
+      return newId;
     } catch (e) {
       ui.toast(errText(e), 'error');
+      return null;
     } finally {
       setSaving(false);
     }
+  };
+
+  // One button: save to Firebase first (a premium recipe's full text lives there), then the Blogger sheet.
+  const toBlogger = async () => {
+    if (!card) return;
+    if (dirty || !card.id) {
+      const newId = await save();
+      if (!newId) return;
+    }
+    setPosting(true);
   };
 
   const remove = async () => {
@@ -288,7 +306,8 @@ function RecipeEditor({
       {card.id ? <Btn label="মুছুন" kind="danger" icon="trash-2" small onPress={remove} disabled={saving} /> : <View />}
       <Row>
         <Btn label="বাতিল" kind="secondary" onPress={close} />
-        <Btn label="সেভ করুন" icon="check" busy={saving} onPress={save} />
+        <Btn label={dirty || !card.id ? 'সেভ করে Blogger-এ' : 'Blogger-এ পোস্ট'} kind="secondary" icon="send" disabled={saving} onPress={toBlogger} />
+        <Btn label="সেভ করুন" icon="check" busy={saving} onPress={() => void save()} />
       </Row>
     </Row>
   ) : null;
@@ -425,6 +444,7 @@ function RecipeEditor({
           </Card>
         </>
       )}
+      {posting && card && body ? <BloggerPostSheet card={card} body={body} onClose={() => setPosting(false)} /> : null}
     </Sheet>
   );
 }

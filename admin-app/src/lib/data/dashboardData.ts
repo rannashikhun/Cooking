@@ -60,23 +60,12 @@ export interface MemberSummary {
   error?: string;
 }
 
-/** Paid members whose plan has not ended yet (v1: plan fields on users). */
+/** Paid members whose plan has not ended yet (plan fields on users/{uid}, set when an order is approved). */
 export async function memberSummary(): Promise<MemberSummary> {
   const { db, paths } = fb();
   const out: MemberSummary = { standard: 0, pro: 0, expiringSoon: [] };
   try {
     const now = Date.now();
-    if (paths.schema === 'v2') {
-      const snap = await getDocs(query(collection(db, paths.playMembers), where('expiresAt', '>', Timestamp.fromMillis(now))));
-      snap.forEach((d) => {
-        const t = d.get('tier');
-        if (d.get('status') === 'active' || d.get('status') === 'grace') {
-          if (t === 'pro') out.pro++;
-          else if (t === 'standard') out.standard++;
-        }
-      });
-      return out;
-    }
     const snap = await getDocs(query(collection(db, paths.users), where('subscriptionExpiresAt', '>', Timestamp.fromMillis(now))));
     snap.forEach((d) => {
       const t = d.get('subscriptionPlan');
@@ -95,39 +84,10 @@ export async function memberSummary(): Promise<MemberSummary> {
   return out;
 }
 
-export interface PlaySummary {
-  active: number;
-  trial: number;
-  autoRenewing: number;
-  canceled: number;
-  byTier: Record<string, number>;
-  error?: string;
-}
-
-/** Google Play memberships the server has recorded (appMemberships / entitlements). */
-export async function playSummary(): Promise<PlaySummary> {
+/** Payment-site orders waiting for the admin to check. */
+export async function pendingOrders(): Promise<Num> {
   const { db, paths } = fb();
-  const out: PlaySummary = { active: 0, trial: 0, autoRenewing: 0, canceled: 0, byTier: {} };
-  try {
-    const now = Timestamp.fromMillis(Date.now());
-    const base = collection(db, paths.playMembers);
-    const q = paths.schema === 'v2' ? query(base, where('source', '==', 'play')) : base;
-    const snap = await getDocs(query(q, where('expiresAt', '>', now)));
-    snap.forEach((d) => {
-      const state = d.get('state') || d.get('status');
-      if (state === 'canceled') out.canceled++;
-      if (state === 'active' || state === 'grace' || state === 'canceled') {
-        out.active++;
-        const t = d.get('tier') || 'unknown';
-        out.byTier[t] = (out.byTier[t] || 0) + 1;
-        if (d.get('inTrial') === true) out.trial++;
-        if (d.get('autoRenewing') === true) out.autoRenewing++;
-      }
-    });
-  } catch (e) {
-    out.error = (e as { code?: string }).code || 'error';
-  }
-  return out;
+  return wrap(async () => (await getCountFromServer(query(collection(db, paths.siteOrders), where('status', '==', 'pending')))).data().count);
 }
 
 /** People who opened a premium recipe by watching an ad today, and how many recipes. */

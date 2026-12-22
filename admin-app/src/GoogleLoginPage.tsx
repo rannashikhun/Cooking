@@ -25,6 +25,8 @@ const state =
 export default function GoogleLoginPage() {
   useFonts({ HindSiliguri_400Regular, HindSiliguri_600SemiBold, HindSiliguri_700Bold });
   const [config, setConfig] = useState<Record<string, string> | null>(null);
+  const [purpose, setPurpose] = useState<'signin' | 'access'>('signin');
+  const [scopes, setScopes] = useState<string[]>([]);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'working' | 'done' | 'error'>('loading');
   const [msg, setMsg] = useState('');
 
@@ -33,6 +35,8 @@ export default function GoogleLoginPage() {
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((j) => {
         setConfig(j.firebase);
+        setPurpose(j.purpose === 'access' ? 'access' : 'signin');
+        setScopes(Array.isArray(j.scopes) ? j.scopes.map(String) : []);
         setPhase('ready');
       })
       .catch(() => {
@@ -50,14 +54,15 @@ export default function GoogleLoginPage() {
       app = initializeApp(config, `glogin-${Date.now()}`);
       const auth = getAuth(app);
       const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
+      provider.setCustomParameters({ prompt: purpose === 'access' ? 'consent' : 'select_account' });
+      for (const sc of scopes) provider.addScope(sc);
       const result = await signInWithPopup(auth, provider);
       const cred = GoogleAuthProvider.credentialFromResult(result);
       if (!cred || (!cred.idToken && !cred.accessToken)) throw new Error('no-credential');
       const res = await fetch('/api/google-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state, idToken: cred.idToken || '', accessToken: cred.accessToken || '' }),
+        body: JSON.stringify({ state, idToken: cred.idToken || '', accessToken: cred.accessToken || '', email: result.user.email || '' }),
       });
       await signOut(auth).catch(() => {});
       if (!res.ok) {
@@ -95,13 +100,17 @@ export default function GoogleLoginPage() {
         </T>
         {phase === 'done' ? (
           <T size={15} weight="semibold" color={C.primary} style={{ marginTop: 18, textAlign: 'center' }}>
-            লগইন হয়েছে। এখন সফটওয়্যারে ফিরে যান। এই ট্যাবটি বন্ধ করতে পারেন।
+            {purpose === 'access' ? 'Google অ্যাকাউন্ট যুক্ত হয়েছে।' : 'লগইন হয়েছে।'} এখন সফটওয়্যারে ফিরে যান। এই ট্যাবটি বন্ধ করতে পারেন।
           </T>
         ) : (
           <>
-            <Muted style={{ marginTop: 6, textAlign: 'center' }}>সফটওয়্যারে লগইন করতে নিচের বাটনে চাপুন এবং আপনার Google অ্যাকাউন্ট বেছে নিন।</Muted>
+            <Muted style={{ marginTop: 6, textAlign: 'center' }}>
+              {purpose === 'access'
+                ? 'Blogger-এ পোস্ট, ছবি রাখা আর Firebase-এর খরচ দেখার জন্য Google অ্যাকাউন্ট যুক্ত করতে নিচের বাটনে চাপুন। ব্লগ যে অ্যাকাউন্টে, সেটাই বেছে নিন।'
+                : 'সফটওয়্যারে লগইন করতে নিচের বাটনে চাপুন এবং আপনার Google অ্যাকাউন্ট বেছে নিন।'}
+            </Muted>
             {phase !== 'error' && phase !== 'loading' ? (
-              <Btn label={phase === 'working' ? 'অপেক্ষা করুন…' : 'Google দিয়ে লগইন করুন'} busy={phase === 'working'} onPress={login} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+              <Btn label={phase === 'working' ? 'অপেক্ষা করুন…' : purpose === 'access' ? 'Google অ্যাকাউন্ট যুক্ত করুন' : 'Google দিয়ে লগইন করুন'} busy={phase === 'working'} onPress={login} style={{ marginTop: 18, alignSelf: 'stretch' }} />
             ) : null}
             {msg ? (
               <T size={13} color={phase === 'error' ? C.accent : C.muted} style={{ marginTop: 14, textAlign: 'center' }}>

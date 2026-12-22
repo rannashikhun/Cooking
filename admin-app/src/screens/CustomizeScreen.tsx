@@ -16,6 +16,7 @@ import {
   type AppColors,
   type AppConfig,
   type AppLinkType,
+  type AdSettings,
   type AppNotice,
   type NoticeTone,
 } from '../lib/appConfig';
@@ -99,9 +100,15 @@ export function CustomizeScreen(_: SectionProps) {
     setSaving(true);
     setSaveError('');
     try {
-      await saveAppConfig(draft);
+      const r = await saveAppConfig(draft);
       dirtyRef.current = false;
-      ui.toast('সেভ হয়েছে। অ্যাপ খোলা থাকলে কয়েক সেকেন্ডেই বদল দেখা যাবে।');
+      if (r === 'without-newer') {
+        setSaveError(
+          'বাকি সব সেভ হয়েছে, কিন্তু বিজ্ঞাপনের সেটিং, প্রিমিয়াম ট্যাব, Blogger ঠিকানা আর তালিকা নতুন করে পড়ার দিন সেভ হয়নি। এগুলো রাখতে Firebase-এ ডাটাবেসের নতুন নিয়ম (রুলস) পাবলিশ করতে হবে।'
+        );
+      } else {
+        ui.toast('সেভ হয়েছে। অ্যাপ খোলা থাকলে কয়েক সেকেন্ডেই বদল দেখা যাবে।');
+      }
     } catch (e) {
       const code = (e as { code?: string })?.code || '';
       setSaveError(
@@ -182,8 +189,7 @@ export function CustomizeScreen(_: SectionProps) {
           <Card>
             <H2>চালু / বন্ধ</H2>
             <Toggle label="গুগল বিজ্ঞাপন দেখাবে" hint="গেস্ট আর ফ্রি ইউজারদের ব্যানার, পুরো-স্ক্রিন বিজ্ঞাপন আর বিজ্ঞাপন দেখে আনলক। মেম্বাররা বিজ্ঞাপন দেখে না।" value={draft.adsEnabled} onChange={(v) => set({ adsEnabled: v })} />
-            <Toggle label="গুগল প্লে মেম্বারশিপ কেনা যাবে" hint="বন্ধ থাকলে অ্যাপে প্ল্যান আর কেনার সব অংশ লুকানো থাকবে।" value={draft.purchasesEnabled} onChange={(v) => set({ purchasesEnabled: v })} />
-            <Toggle label="নিচের বারে মেম্বারশিপ ট্যাব" value={draft.showMembershipTab} onChange={(v) => set({ showMembershipTab: v })} />
+            <Toggle label="নিচের বারে প্রিমিয়াম ট্যাব" hint="সব প্রিমিয়াম রেসিপি এক জায়গায়।" value={draft.showPremiumTab} onChange={(v) => set({ showPremiumTab: v })} />
             <Toggle label="সাজেস্ট করা ক্যাটাগরি দেখাবে" hint="হোমের ছোট ক্যাটাগরি সারি আর ভাসমান চিপ" value={draft.showCategoryBar} onChange={(v) => set({ showCategoryBar: v })} />
             <Toggle label="ডার্ক মোড চলবে" value={draft.darkModeAllowed} onChange={(v) => set({ darkModeAllowed: v })} />
           </Card>
@@ -193,6 +199,28 @@ export function CustomizeScreen(_: SectionProps) {
             <NumField label="লগইন ছাড়া (গেস্ট) কয়টা ফ্রি রেসিপি পড়তে পারবে" value={draft.guestFreeLimit} min={0} max={100} onChange={(n) => set({ guestFreeLimit: n })} hint="এর পরের রেসিপি খুললে লগইন করতে বলবে। লগইন করা ইউজার সব ফ্রি রেসিপি পড়তে পারে।" />
             <NumField label="ফ্রি ইউজার দিনে কয়টা প্রিমিয়াম রেসিপি বিজ্ঞাপন দেখে খুলতে পারবে" value={draft.adUnlocksPerDay} min={0} max={20} onChange={(n) => set({ adUnlocksPerDay: n })} hint="০ দিলে বিজ্ঞাপন দেখে আনলক বন্ধ থাকবে। দিন গোনা হয় বাংলাদেশ সময়ে।" />
           </Card>
+
+          <Card>
+            <H2>রেসিপি কোথা থেকে আসে</H2>
+            <Field
+              label="Blogger সাইটের ঠিকানা"
+              value={draft.bloggerUrl}
+              onChange={(v) => set({ bloggerUrl: v.trim() })}
+              placeholder="https://ranna-shikhun.blogspot.com"
+              hint="ফ্রি রেসিপি অ্যাপে এই Blogger সাইট থেকে আসে। https:// দিয়ে শুরু হতে হবে।"
+              max={200}
+            />
+            <NumField
+              label="কত দিন পরপর অ্যাপ প্রিমিয়াম রেসিপির তালিকা নতুন করে পড়বে"
+              value={draft.catalogRefreshDays}
+              min={1}
+              max={30}
+              onChange={(n) => set({ catalogRefreshDays: n })}
+              hint="ক্যাটাগরি, টিপস, ব্লগ আর প্রিমিয়াম রেসিপির তালিকা। বেশি দিন দিলে ডাটাবেস কম পড়া হয়, তবে নতুন রেসিপি দেরিতে দেখাবে।"
+            />
+          </Card>
+
+          <AdsCard ads={draft.ads} onChange={(ads) => set({ ads })} />
 
           <Card>
             <H2>রেসিপি পেজের লেখা</H2>
@@ -452,6 +480,59 @@ function NoticesCard({ notices, onChange }: { notices: AppNotice[]; onChange: (n
           <Field label="লেখা" value={n.text} onChange={(v) => patch(i, { text: v.slice(0, 300) })} multiline max={300} />
         </View>
       ))}
+    </Card>
+  );
+}
+
+const AD_ID_RE = /^ca-app-pub-\d{10,20}\/\d{6,12}$/;
+
+function AdIdField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  const bad = value.trim() !== '' && !AD_ID_RE.test(value.trim());
+  return (
+    <Field
+      label={label}
+      value={value}
+      onChange={(v) => onChange(v.trim())}
+      placeholder="ca-app-pub-0000000000000000/0000000000"
+      hint={bad ? 'এই আইডি ঠিক নয়। AdMob-এ ad unit-এর আইডি ca-app-pub-…/… এভাবে থাকে। ভুল আইডি সেভ হবে না।' : hint}
+      max={60}
+    />
+  );
+}
+
+function AdsCard({ ads, onChange }: { ads: AdSettings; onChange: (a: AdSettings) => void }) {
+  const set = (p: Partial<AdSettings>) => onChange({ ...ads, ...p });
+  const missing = !ads.useTestAds && !ads.bannerId && !ads.interstitialId && !ads.rewardedId && !ads.nativeId;
+  return (
+    <Card>
+      <H2>বিজ্ঞাপন (Google AdMob)</H2>
+      <Toggle
+        label="শুধু Google-এর টেস্ট বিজ্ঞাপন"
+        hint="চালু থাকলে নিচের আইডি থাকলেও টেস্ট বিজ্ঞাপন দেখাবে, যাতে চাপ দিলেও সমস্যা নেই। অ্যাপ Google Play-তে ওঠার পর বন্ধ করুন।"
+        value={ads.useTestAds}
+        onChange={(v) => set({ useTestAds: v })}
+      />
+      {missing ? <Note tone="warn" text="টেস্ট বিজ্ঞাপন বন্ধ, কিন্তু কোনো আসল আইডি দেওয়া নেই। আইডি না দেওয়া পর্যন্ত অ্যাপ টেস্ট বিজ্ঞাপনই দেখাবে।" /> : null}
+      <AdIdField label="ব্যানার বিজ্ঞাপনের আইডি" value={ads.bannerId} onChange={(v) => set({ bannerId: v })} />
+      <AdIdField label="পুরো পর্দার বিজ্ঞাপনের আইডি (Interstitial)" value={ads.interstitialId} onChange={(v) => set({ interstitialId: v })} />
+      <AdIdField label="দেখে আনলক করার বিজ্ঞাপনের আইডি (Rewarded)" value={ads.rewardedId} onChange={(v) => set({ rewardedId: v })} />
+      <AdIdField label="তালিকার ভেতরের বিজ্ঞাপনের আইডি (Native)" value={ads.nativeId} onChange={(v) => set({ nativeId: v })} />
+      <NumField
+        label="কয়টা রেসিপি কার্ড পরপর তালিকায় একটা বিজ্ঞাপন"
+        value={ads.nativeEvery}
+        min={0}
+        max={50}
+        onChange={(n) => set({ nativeEvery: n })}
+        hint="০ দিলে তালিকায় বিজ্ঞাপন দেখাবে না।"
+      />
+      <NumField
+        label="কয়টা রেসিপি খোলার পর একবার পুরো পর্দার বিজ্ঞাপন"
+        value={ads.interstitialEvery}
+        min={0}
+        max={50}
+        onChange={(n) => set({ interstitialEvery: n })}
+        hint="০ দিলে পুরো পর্দার বিজ্ঞাপন দেখাবে না।"
+      />
     </Card>
   );
 }

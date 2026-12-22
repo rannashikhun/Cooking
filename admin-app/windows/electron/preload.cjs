@@ -5,7 +5,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rsAdmin', {
   openExternal: (url) => ipcRenderer.invoke('open-external', String(url)),
   startGoogleLogin: (opts) =>
-    ipcRenderer.invoke('start-google-login', { firebase: opts && opts.firebase ? { ...opts.firebase } : null }),
+    ipcRenderer.invoke('start-google-login', {
+      firebase: opts && opts.firebase ? { ...opts.firebase } : null,
+      purpose: opts && opts.purpose === 'access' ? 'access' : 'signin',
+      scopes: opts && Array.isArray(opts.scopes) ? opts.scopes.map(String) : [],
+    }),
   cancelGoogleLogin: () => ipcRenderer.invoke('cancel-google-login'),
   appInfo: () => ipcRenderer.invoke('app-info'),
   onGoogleToken: (callback) => {

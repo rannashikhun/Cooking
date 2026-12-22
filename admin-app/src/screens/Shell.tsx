@@ -11,10 +11,11 @@ import { RecipesScreen } from './RecipesScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { PeopleScreen } from './PeopleScreen';
 import { PlansScreen } from './PlansScreen';
+import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 
-export type SectionKey = 'dashboard' | 'customize' | 'recipes' | 'categories' | 'people' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'customize' | 'recipes' | 'categories' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -26,6 +27,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
   { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, Comp: RecipesScreen },
   { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
   { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
+  { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
   { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
   { key: 'finance', label: 'আয় ও খরচ', icon: 'dollar-sign', adminOnly: true, Comp: FinanceScreen },
   { key: 'settings', label: 'সেটিংস', icon: 'settings', adminOnly: false, Comp: SettingsScreen },

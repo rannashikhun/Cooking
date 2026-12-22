@@ -13,26 +13,17 @@ import {
   type UserDetail,
   type UserRow,
 } from '../lib/data/peopleData';
-import { TIER_LABEL, bnDate, daysLeft, errText, PLAY_NOT_AVAILABLE, toBn, toMillis } from '../lib/format';
+import { ordersOfUser, type PayOrder } from '../lib/data/orderData';
+import { OrderRow } from './OrdersScreen';
+import { TIER_LABEL, bnDate, daysLeft, errText, toBn, toMillis } from '../lib/format';
 import { Badge, Btn, C, Card, Chips, Divider, Field, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const FILTERS: { key: PeopleFilter; label: string }[] = [
   { key: 'all', label: 'নতুন ইউজার' },
   { key: 'members', label: 'পেইড মেম্বার' },
-  { key: 'play', label: 'গুগল প্লে মেম্বারশিপ' },
 ];
 
-const PLAY_STATE: Record<string, string> = {
-  active: 'চালু',
-  grace: 'পেমেন্টের অপেক্ষা',
-  on_hold: 'আটকে আছে',
-  paused: 'বিরতিতে',
-  canceled: 'বাতিল করেছে (মেয়াদ পর্যন্ত চলবে)',
-  expired: 'মেয়াদ শেষ',
-  pending: 'অপেক্ষায়',
-  pending_canceled: 'কেনা বাতিল',
-};
 
 function planBadge(u: UserRow) {
   if (isPaidActive(u)) return <Badge label={TIER_LABEL[u.tier] || u.tier} tone={u.tier === 'pro' ? 'gold' : 'green'} />;
@@ -59,7 +50,7 @@ export function PeopleScreen(_: SectionProps) {
       setItems(r.items);
       setCursor(r.cursor);
     } catch (e) {
-      setError(filter === 'play' && String((e as { code?: string })?.code || '').includes('permission-denied') ? PLAY_NOT_AVAILABLE : errText(e));
+      setError(errText(e));
       setItems([]);
     } finally {
       setLoading(false);
@@ -138,7 +129,7 @@ export function PeopleScreen(_: SectionProps) {
                   <Muted size={12}>{[u.email, u.phone].filter(Boolean).join(' · ') || u.uid}</Muted>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                  {filter === 'play' && !query ? <Badge label={PLAY_STATE[u.status] || u.status || '—'} tone="blue" /> : planBadge(u)}
+                  {planBadge(u)}
                   <Muted size={11}>
                     {isPaidActive(u) && left !== null ? `${toBn(left)} দিন বাকি` : u.createdAt ? `যোগ: ${bnDate(u.createdAt)}` : ''}
                   </Muted>
@@ -178,7 +169,12 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
   const [title, setTitle] = useState('');
   const [msg, setMsg] = useState('');
 
+  const [orders, setOrders] = useState<PayOrder[] | null>(null);
+
   const load = useCallback(() => {
+    ordersOfUser(uid)
+      .then(setOrders)
+      .catch(() => setOrders([]));
     getUserDetail(uid)
       .then((x) => (x ? setD(x) : setError('এই ইউজারকে আর পাওয়া যাচ্ছে না।')))
       .catch((e) => setError(errText(e)));
@@ -208,7 +204,7 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
   const end = async () => {
     const ok = await ui.confirm({
       title: 'প্ল্যান এখনই বন্ধ করবেন?',
-      message: 'ইউজার ফ্রি প্ল্যানে ফিরে যাবেন। গুগল প্লের সাবস্ক্রিপশন থাকলে সেটা এখান থেকে বন্ধ হয় না, প্লে কনসোল থেকে করতে হয়।',
+      message: 'ইউজার ফ্রি প্ল্যানে ফিরে যাবেন। কোনো টাকা ফেরত হবে না।',
       ok: 'বন্ধ করুন',
       danger: true,
     });
@@ -244,7 +240,6 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
   };
 
   const r = d?.row;
-  const play = d?.play as Record<string, any> | null | undefined;
   return (
     <Sheet visible title={r ? r.name || r.email || 'ইউজার' : 'ইউজার'} onClose={onClose}>
       {error ? <Note tone="error" text={error} /> : null}
@@ -285,21 +280,11 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
           </Card>
 
           <Card style={{ marginTop: 12 }}>
-            <H2>গুগল প্লে মেম্বারশিপ</H2>
-            {d.playError ? (
-              <Muted>{PLAY_NOT_AVAILABLE}</Muted>
-            ) : !play ? (
-              <Muted>গুগল প্লে থেকে কোনো মেম্বারশিপ কেনেননি।</Muted>
-            ) : (
-              <>
-                <Line label="অবস্থা" value={PLAY_STATE[play.state] || String(play.state || '—')} />
-                <Line label="প্ল্যান" value={`${TIER_LABEL[play.tier] || play.tier || '—'}${play.period ? ` · ${play.period === 'yearly' ? 'বাৎসরিক' : 'মাসিক'}` : ''}`} />
-                <Line label="মেয়াদ শেষ" value={bnDate(toMillis(play.expiresAt), true)} />
-                <Line label="নিজে থেকে নবায়ন" value={play.autoRenewing ? 'হ্যাঁ' : 'না'} />
-                {play.inTrial ? <Line label="ফ্রি ট্রায়াল" value="চলছে" /> : null}
-                <Muted size={12} style={{ marginTop: 6 }}>টাকা ফেরত বা সাবস্ক্রিপশন বাতিল প্লে কনসোল থেকে করতে হয়।</Muted>
-              </>
-            )}
+            <H2>পেমেন্ট সাইটের অর্ডার</H2>
+            {!orders ? <Loading /> : orders.length === 0 ? <Muted>এই অ্যাকাউন্ট থেকে কোনো পেমেন্ট জমা হয়নি।</Muted> : orders.map((o) => <OrderRow key={o.id} o={o} />)}
+            {orders && orders.some((o) => o.status === 'pending') ? (
+              <Muted size={12} style={{ marginTop: 6 }}>অপেক্ষায় থাকা অর্ডার চালু বা বাতিল করতে "পেমেন্ট ও মেম্বারশিপ" পাতায় যান।</Muted>
+            ) : null}
           </Card>
 
           <Card style={{ marginTop: 12 }}>

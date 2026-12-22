@@ -1,6 +1,5 @@
 /**
- * Android app look, switches and limits (Firestore appConfig/main in the
- * current database, config/app in the new one). Copied from
+ * Android app look, switches and limits (Firestore appConfig/main). Copied from
  * mobile/src/lib/appConfig.ts (branch mobile-app): types, defaults and
  * normalizeAppConfig must stay the same on both sides.
  */
@@ -25,7 +24,7 @@ export type HomeSectionKey =
   | 'tips'
   | 'blog';
 
-export type AppLinkType = 'none' | 'recipe' | 'category' | 'pricing' | 'tips' | 'blog' | 'url';
+export type AppLinkType = 'none' | 'recipe' | 'category' | 'premium' | 'tips' | 'blog' | 'url';
 export type NoticeTone = 'info' | 'offer' | 'warning';
 
 export interface AppColors {
@@ -76,23 +75,50 @@ export interface AppConfig {
   notices: AppNotice[];
   maintenance: { enabled: boolean; message: string };
   appUpdate: { minVersionCode: number; latestVersionCode: number; message: string; storeUrl: string };
-  /** Show the Google Play membership screens (plans, subscribe buttons) in the app. */
-  purchasesEnabled: boolean;
   /** Show Google ads (banners, full-screen, watch-an-ad unlock) to guests and free members. */
   adsEnabled: boolean;
   /** Recipe page font key (same keys as the website's fonts); '' = follow the website's mobile recipe font. */
   recipeFont: string;
   /** Recipe page text size '100'..'120' (percent); '' = follow the website. */
   recipeFontSize: string;
-  /** Show the মেম্বারশিপ tab in the bottom bar (and the menu link). */
-  showMembershipTab: boolean;
+  /** Show the প্রিমিয়াম tab (all premium recipes) in the bottom bar. */
+  showPremiumTab: boolean;
   /** Show the small personalised category strip above the bottom bar. */
   showCategoryBar: boolean;
   /** Free recipes a guest (not logged in) can read before being asked to log in. */
   guestFreeLimit: number;
   /** Premium recipes a free member can open by watching an ad, per day (Asia/Dhaka). */
   adUnlocksPerDay: number;
+  /** The Blogger site the free recipes (and premium teasers) are read from. */
+  bloggerUrl: string;
+  /** Days between whole reads of categories, tips, blog posts and the premium list from Firestore. */
+  catalogRefreshDays: number;
+  /** Google AdMob: ad unit ids and how often ads show. Empty ids = Google's test ads. */
+  ads: AdSettings;
 }
+
+export interface AdSettings {
+  /** Show only Google's test ads (safe to tap). Turn off after the app is on Google Play. */
+  useTestAds: boolean;
+  bannerId: string;
+  interstitialId: string;
+  rewardedId: string;
+  nativeId: string;
+  /** One native ad after every this-many recipe cards in a list (0 = none). */
+  nativeEvery: number;
+  /** A full-screen ad after every this-many recipe openings (0 = none). */
+  interstitialEvery: number;
+}
+
+export const DEFAULT_AD_SETTINGS: AdSettings = {
+  useTestAds: true,
+  bannerId: '',
+  interstitialId: '',
+  rewardedId: '',
+  nativeId: '',
+  nativeEvery: 8,
+  interstitialEvery: 3,
+};
 
 export const RECIPE_FONT_KEYS = [
   'bensen', 'atma', 'alkatra', 'galada', 'tiro-italic', 'noto-serif',
@@ -115,7 +141,7 @@ export const LINK_LABELS: Record<AppLinkType, string> = {
   none: 'কোথাও যাবে না',
   recipe: 'একটা রেসিপি',
   category: 'একটা ক্যাটাগরি',
-  pricing: 'প্রিমিয়াম প্ল্যান',
+  premium: 'প্রিমিয়াম রেসিপি',
   tips: 'রান্নার টিপস',
   blog: 'ব্লগ',
   url: 'ওয়েব ঠিকানা',
@@ -149,14 +175,16 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   notices: [],
   maintenance: { enabled: false, message: 'অ্যাপের কাজ চলছে। একটু পরে আবার চেষ্টা করুন।' },
   appUpdate: { minVersionCode: 0, latestVersionCode: 0, message: 'অ্যাপের নতুন সংস্করণ এসেছে। আপডেট করে নিন।', storeUrl: '' },
-  purchasesEnabled: false,
   adsEnabled: true,
   recipeFont: '',
   recipeFontSize: '',
-  showMembershipTab: true,
+  showPremiumTab: true,
   showCategoryBar: true,
   guestFreeLimit: 10,
   adUnlocksPerDay: 3,
+  bloggerUrl: 'https://ranna-shikhun.blogspot.com',
+  catalogRefreshDays: 7,
+  ads: DEFAULT_AD_SETTINGS,
 };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -164,6 +192,9 @@ const str = (v: unknown, max: number, fallback = '') => (typeof v === 'string' ?
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 const int = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+
+/** AdMob ad unit ids look like ca-app-pub-1234567890123456/1234567890. */
+const adId = (v: unknown) => (typeof v === 'string' && /^ca-app-pub-\d{10,20}\/\d{6,12}$/.test(v.trim()) ? v.trim() : '');
 
 /** Turns whatever is stored into a complete, safe config (missing parts get defaults). */
 export function normalizeAppConfig(raw: unknown): AppConfig {
@@ -215,7 +246,8 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
         imageUrl: str(b?.imageUrl, BANNER_IMAGE_MAX_CHARS),
         title: str(b?.title, 80),
         text: str(b?.text, 160),
-        linkType: linkTypes.includes(b?.linkType) ? b.linkType : 'none',
+        // 'pricing' is the old name of the premium-recipes link.
+        linkType: b?.linkType === 'pricing' ? 'premium' : linkTypes.includes(b?.linkType) ? b.linkType : 'none',
         linkValue: str(b?.linkValue, 300),
       }))
     : [];
@@ -251,13 +283,23 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
       message: str(r.appUpdate?.message, 300, d.appUpdate.message),
       storeUrl: str(r.appUpdate?.storeUrl, 300),
     },
-    purchasesEnabled: bool(r.purchasesEnabled, false),
     adsEnabled: bool(r.adsEnabled, true),
     recipeFont: (RECIPE_FONT_KEYS as readonly string[]).includes(r.recipeFont) ? r.recipeFont : '',
     recipeFontSize: (RECIPE_FONT_SIZE_KEYS as readonly string[]).includes(r.recipeFontSize) ? r.recipeFontSize : '',
-    showMembershipTab: bool(r.showMembershipTab, true),
+    showPremiumTab: bool(r.showPremiumTab, true),
     showCategoryBar: bool(r.showCategoryBar, true),
     guestFreeLimit: int(r.guestFreeLimit, 0, 100, d.guestFreeLimit),
     adUnlocksPerDay: int(r.adUnlocksPerDay, 0, 20, d.adUnlocksPerDay),
+    bloggerUrl: /^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(str(r.bloggerUrl, 200)) ? str(r.bloggerUrl, 200).replace(/\/+$/, '') : d.bloggerUrl,
+    catalogRefreshDays: int(r.catalogRefreshDays, 1, 30, d.catalogRefreshDays),
+    ads: {
+      useTestAds: bool(r.ads?.useTestAds, true),
+      bannerId: adId(r.ads?.bannerId),
+      interstitialId: adId(r.ads?.interstitialId),
+      rewardedId: adId(r.ads?.rewardedId),
+      nativeId: adId(r.ads?.nativeId),
+      nativeEvery: int(r.ads?.nativeEvery, 0, 50, DEFAULT_AD_SETTINGS.nativeEvery),
+      interstitialEvery: int(r.ads?.interstitialEvery, 0, 50, DEFAULT_AD_SETTINGS.interstitialEvery),
+    },
   };
 }

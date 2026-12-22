@@ -49,7 +49,7 @@ const toRow = (d: QueryDocumentSnapshot | { id: string; get: (k: string) => any 
 export const isPaidActive = (u: Pick<UserRow, 'tier' | 'status' | 'expiresAt'>) =>
   u.status === 'active' && (u.tier === 'standard' || u.tier === 'pro') && (u.expiresAt === null || u.expiresAt > Date.now());
 
-export type PeopleFilter = 'all' | 'members' | 'play';
+export type PeopleFilter = 'all' | 'members';
 
 export async function listUsers(opts: {
   filter: PeopleFilter;
@@ -65,33 +65,6 @@ export async function listUsers(opts: {
     );
     const items = snap.docs.map(toRow).filter(isPaidActive).sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
     return { items, cursor: null };
-  }
-  if (opts.filter === 'play') {
-    const snap = await getDocs(query(collection(db, paths.playMembers), orderBy('updatedAt', 'desc'), limit(100)));
-    const rows = await Promise.all(
-      snap.docs.map(async (m) => {
-        try {
-          const u = await getDoc(doc(db, paths.users, m.id));
-          if (u.exists()) return toRow({ id: u.id, get: (k: string) => u.get(k) });
-        } catch {
-          /* fall back to the membership record */
-        }
-        return {
-          uid: m.id,
-          name: '',
-          email: '',
-          phone: '',
-          photoURL: '',
-          role: 'member',
-          tier: m.get('tier') || 'basic',
-          status: m.get('state') || m.get('status') || '',
-          expiresAt: toMillis(m.get('expiresAt')),
-          createdAt: null,
-          lastActiveAt: null,
-        } as UserRow;
-      })
-    );
-    return { items: rows, cursor: null };
   }
   const size = 25;
   const c: QueryConstraint[] = [orderBy('createdAt', 'desc')];
@@ -142,8 +115,6 @@ export interface UserDetail {
   freeUsed: number;
   favorites: number;
   lastDevice: string;
-  play: Record<string, unknown> | null;
-  playError?: string;
   adToday: number;
   adTotal: number;
 }
@@ -159,16 +130,9 @@ export async function getUserDetail(uid: string): Promise<UserDetail | null> {
     freeUsed: (u.get('freeUnlockedRecipeIds') || []).length,
     favorites: (u.get('favoriteRecipeIds') || []).length,
     lastDevice: u.get('lastLoginDevice') || '',
-    play: null,
     adToday: 0,
     adTotal: 0,
   };
-  try {
-    const m = await getDoc(doc(db, paths.playMembers, uid));
-    detail.play = m.exists() ? m.data() : null;
-  } catch (e) {
-    detail.playError = (e as { code?: string }).code || 'error';
-  }
   try {
     const a = await getDoc(doc(db, paths.adUsage, uid));
     if (a.exists()) {

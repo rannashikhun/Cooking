@@ -25,12 +25,27 @@ export async function readAppConfig(): Promise<AppConfig> {
 /** Rough stored size in characters (Firestore allows ~1 MB per document). */
 export const appConfigSize = (c: AppConfig) => JSON.stringify(c).length;
 
-export async function saveAppConfig(config: AppConfig): Promise<void> {
+/** Fields added on 2026-12-21. Until the new database rules are published, the database refuses them. */
+export const NEWER_FIELDS = ['showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'ads'] as const;
+
+/**
+ * Saves the whole document. If the database refuses it and the newer fields are
+ * the likely reason (rules not published yet), saves again without them and
+ * returns 'without-newer', so the screen can say which settings didn't save.
+ */
+export async function saveAppConfig(config: AppConfig): Promise<'saved' | 'without-newer'> {
   const { db, paths, auth } = fb();
-  const clean = normalizeAppConfig(config);
-  await setDoc(doc(db, paths.appConfig[0], paths.appConfig[1]), {
-    ...clean,
-    updatedBy: auth.currentUser?.uid || '',
-    updatedAt: serverTimestamp(),
-  });
+  const clean = normalizeAppConfig(config) as unknown as Record<string, unknown>;
+  const ref = doc(db, paths.appConfig[0], paths.appConfig[1]);
+  const meta = { updatedBy: auth.currentUser?.uid || '', updatedAt: serverTimestamp() };
+  try {
+    await setDoc(ref, { ...clean, ...meta });
+    return 'saved';
+  } catch (e) {
+    if (!String((e as { code?: string }).code || '').includes('permission-denied')) throw e;
+    const older = { ...clean };
+    for (const k of NEWER_FIELDS) delete older[k];
+    await setDoc(ref, { ...older, ...meta });
+    return 'without-newer';
+  }
 }

@@ -88,7 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const bridge = desktopBridge();
     if (!bridge) return;
-    return bridge.onGoogleToken(async ({ idToken, accessToken }) => {
+    return bridge.onGoogleToken(async ({ idToken, accessToken, purpose }) => {
+      if (purpose === 'access') return; // a Google permission for Blogger/Drive/usage, handled in lib/googleAccess
       await signInWithCredential(fb().auth, GoogleAuthProvider.credential(idToken || null, accessToken || null));
     });
   }, []);

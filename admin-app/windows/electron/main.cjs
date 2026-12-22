@@ -58,6 +58,9 @@ let mainWindow = null;
 let serverPort = null;
 let pendingGoogleState = null;
 let pendingFirebaseConfig = null;
+// 'signin' = log in to the admin app; 'access' = only a Google access token for Blogger, Drive and the usage meter.
+let pendingPurpose = 'signin';
+let pendingScopes = [];
 const servers = [];
 
 if (!app.requestSingleInstanceLock()) {
@@ -95,7 +98,7 @@ function handleRequest(req, res) {
       sendJson(res, 403, { ok: false });
       return;
     }
-    sendJson(res, 200, { ok: true, firebase: pendingFirebaseConfig });
+    sendJson(res, 200, { ok: true, firebase: pendingFirebaseConfig, purpose: pendingPurpose, scopes: pendingScopes });
     return;
   }
 
@@ -122,8 +125,11 @@ function handleRequest(req, res) {
         sendJson(res, 403, { ok: false, reason: 'state' });
         return;
       }
+      const purpose = pendingPurpose;
       pendingGoogleState = null;
       pendingFirebaseConfig = null;
+      pendingPurpose = 'signin';
+      pendingScopes = [];
       const idToken = typeof data.idToken === 'string' ? data.idToken : '';
       const accessToken = typeof data.accessToken === 'string' ? data.accessToken : '';
       if (!idToken && !accessToken) {
@@ -131,7 +137,12 @@ function handleRequest(req, res) {
         return;
       }
       if (mainWindow) {
-        mainWindow.webContents.send('google-token', { idToken, accessToken });
+        mainWindow.webContents.send('google-token', {
+          idToken: purpose === 'signin' ? idToken : '',
+          accessToken,
+          purpose,
+          email: typeof data.email === 'string' ? data.email.slice(0, 200) : '',
+        });
         if (mainWindow.isMinimized()) mainWindow.restore();
         mainWindow.show();
         mainWindow.focus();
@@ -272,6 +283,12 @@ ipcMain.handle('open-external', (_event, url) => {
 });
 
 const FIREBASE_KEYS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+// The only extra Google permissions the admin app may ask for.
+const ALLOWED_SCOPES = [
+  'https://www.googleapis.com/auth/blogger',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/monitoring.read',
+];
 
 ipcMain.handle('start-google-login', (_event, opts) => {
   const fbIn = opts && typeof opts === 'object' && opts.firebase && typeof opts.firebase === 'object' ? opts.firebase : null;
@@ -282,6 +299,8 @@ ipcMain.handle('start-google-login', (_event, opts) => {
   }
   if (!firebase.apiKey || !firebase.projectId) return false;
   pendingFirebaseConfig = firebase;
+  pendingPurpose = opts.purpose === 'access' ? 'access' : 'signin';
+  pendingScopes = Array.isArray(opts.scopes) ? opts.scopes.filter((x) => ALLOWED_SCOPES.includes(x)) : [];
   pendingGoogleState = crypto.randomBytes(24).toString('hex');
   shell.openExternal(`http://localhost:${serverPort}/index.html?glogin=${pendingGoogleState}`);
   return true;
@@ -290,6 +309,8 @@ ipcMain.handle('start-google-login', (_event, opts) => {
 ipcMain.handle('cancel-google-login', () => {
   pendingGoogleState = null;
   pendingFirebaseConfig = null;
+  pendingPurpose = 'signin';
+  pendingScopes = [];
   return true;
 });
 
