@@ -1,0 +1,92 @@
+/** Dashboard card: how much of today's free Firestore quota is used. */
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { currentGoogleAccount, googleErrorText } from '../lib/googleAccess';
+import { SPARK_LIMITS, usageLastDays, usageToday, type UsageDay, type UsageKind, type UsageToday } from '../lib/data/usageData';
+import { bnDate, bnNum, toBn } from '../lib/format';
+import { Btn, C, Card, H2, Loading, Muted, Note, Row, T } from '../ui/kit';
+
+const LABEL: Record<UsageKind, string> = { reads: 'পড়া', writes: 'লেখা', deletes: 'মোছা' };
+
+function Bar({ kind, used }: { kind: UsageKind; used: number }) {
+  const limit = SPARK_LIMITS[kind];
+  const pct = Math.min(100, (used / limit) * 100);
+  const color = pct >= 90 ? C.accent : pct >= 70 ? '#c98a00' : C.primary;
+  return (
+    <View style={{ gap: 4 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T size={14} weight="medium">{LABEL[kind]}</T>
+        <Muted size={13}>
+          {bnNum(used)} / {bnNum(limit)} ({toBn(Math.round(pct))}%)
+        </Muted>
+      </Row>
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden' }}>
+        <View style={{ width: `${pct}%`, height: 8, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+export function UsageCard() {
+  const [today, setToday] = useState<UsageToday | null>(null);
+  const [days, setDays] = useState<UsageDay[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      setToday(await usageToday());
+      setDays(await usageLastDays(7).catch(() => null));
+    } catch (e) {
+      setErr(googleErrorText(e, 'Cloud Monitoring API'));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  // Look by itself only when Google permission is already there, so opening the dashboard never pops up a Google window.
+  useEffect(() => {
+    if (currentGoogleAccount()) void load();
+  }, [load]);
+
+  const maxDay = days ? Math.max(1, ...days.map((d) => d.reads)) : 1;
+
+  return (
+    <Card>
+      <H2 right={<Btn small kind="secondary" icon="refresh-cw" label={today ? 'আবার দেখুন' : 'দেখুন'} busy={busy} onPress={load} />}>Firebase-এর আজকের খরচ</H2>
+      {!today && !busy && !err ? (
+        <Muted>
+          ফ্রি প্ল্যানে দিনে ৫০,০০০ পড়া, ২০,০০০ লেখা আর ২০,০০০ মোছা চলে। "দেখুন" চাপলে একবার Google অ্যাকাউন্টের অনুমতি চাইবে, তারপর Google Cloud থেকে আজকের হিসাব আনবে।
+        </Muted>
+      ) : null}
+      {busy && !today ? <Loading text="হিসাব আনা হচ্ছে…" /> : null}
+      {err ? <Note tone="error" text={err} /> : null}
+      {today ? (
+        <View style={{ gap: 10 }}>
+          <Bar kind="reads" used={today.reads} />
+          <Bar kind="writes" used={today.writes} />
+          <Bar kind="deletes" used={today.deletes} />
+          <Muted size={12}>
+            হিসাবের দিন শুরু {bnDate(today.dayStart, true)}, নতুন দিন {bnDate(today.dayEnd, true)} (বাংলাদেশ সময়)। Google-এর হিসাব কয়েক মিনিট পিছিয়ে থাকে, তাই এটা প্রায় সঠিক, একদম এই মুহূর্তের নয়। দেখা হয়েছে {bnDate(today.readAt, true)}।
+          </Muted>
+        </View>
+      ) : null}
+      {days && days.length ? (
+        <View style={{ marginTop: 14, gap: 6 }}>
+          <T size={14} weight="semibold">গত ৭ দিনের পড়া</T>
+          {days.map((d) => (
+            <Row key={d.day.toISOString()} style={{ gap: 8 }}>
+              <Muted size={12} style={{ width: 78 }}>{bnDate(d.day.getTime() + 12 * 3600_000)}</Muted>
+              <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' }}>
+                <View style={{ width: `${(d.reads / maxDay) * 100}%`, height: 6, backgroundColor: d.reads >= SPARK_LIMITS.reads ? C.accent : C.primary }} />
+              </View>
+              <Muted size={12} style={{ width: 64, textAlign: 'right' }}>{bnNum(d.reads)}</Muted>
+            </Row>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+}

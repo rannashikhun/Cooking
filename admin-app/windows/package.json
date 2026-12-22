@@ -1,0 +1,41 @@
+{
+  "name": "rannashikhun-app-admin-windows",
+  "productName": "রান্না শিখুন অ্যাপ অ্যাডমিন",
+  "version": "1.0.0",
+  "description": "রান্না শিখুন অ্যান্ড্রয়েড অ্যাপ চালানো ও সাজানোর উইন্ডোজ সফটওয়্যার",
+  "author": "রান্না শিখুন",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node scripts/build-win.mjs --web-only && electron .",
+    "dist:win": "node scripts/build-win.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "io.github.rannashikhun.appadmin",
+    "productName": "RannaShikhunAppAdmin",
+    "executableName": "RannaShikhunAppAdmin",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "app/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false,
+      "icon": "../assets/icon.ico"
+    },
+    "electronLanguages": [
+      "en-US",
+      "bn"
+    ]
+  }
+}

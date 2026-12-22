@@ -1,0 +1,576 @@
+/**
+ * Small set of building blocks every screen uses, so both the Windows app and
+ * the Android app look the same.
+ */
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+
+export const C = {
+  bg: '#F6F4EE',
+  surface: '#FFFFFF',
+  primary: '#17462A',
+  primaryDark: '#0F2F1C',
+  primarySoft: '#E6F0E8',
+  accent: '#B4322C',
+  accentSoft: '#FBECEA',
+  gold: '#B8862B',
+  goldSoft: '#FBF2DF',
+  blue: '#2D5BD0',
+  blueSoft: '#EAF0FC',
+  text: '#1E2A22',
+  muted: '#68716B',
+  faint: '#A3AAA5',
+  border: '#E8E4DA',
+  sidebar: '#0F2F1C',
+};
+
+/** Soft shadow for cards: works on web (boxShadow) and Android (elevation). */
+const SHADOW: ViewStyle =
+  Platform.OS === 'web'
+    ? ({ boxShadow: '0 1px 2px rgba(23,70,42,0.05), 0 6px 18px rgba(23,70,42,0.06)' } as ViewStyle)
+    : { elevation: 2, shadowColor: '#17462A', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } };
+
+export const F = {
+  regular: 'HindSiliguri_400Regular',
+  medium: 'HindSiliguri_500Medium',
+  semibold: 'HindSiliguri_600SemiBold',
+  bold: 'HindSiliguri_700Bold',
+};
+
+export type IconName = keyof typeof Feather.glyphMap;
+
+export function useWide() {
+  const { width } = useWindowDimensions();
+  return width >= 900;
+}
+
+// ---------- Text ----------
+
+export function T({
+  children,
+  style,
+  size = 15,
+  weight = 'regular',
+  color = C.text,
+  numberOfLines,
+  selectable,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+  size?: number;
+  weight?: keyof typeof F;
+  color?: string;
+  numberOfLines?: number;
+  selectable?: boolean;
+}) {
+  return (
+    <Text
+      selectable={selectable}
+      numberOfLines={numberOfLines}
+      style={[{ fontFamily: F[weight], fontSize: size, color, lineHeight: Math.round(size * 1.55) }, style]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+export const H1 = ({ children }: { children: ReactNode }) => (
+  <T size={26} weight="bold" style={{ marginBottom: 2, letterSpacing: 0.2 }}>
+    {children}
+  </T>
+);
+export const H2 = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8 }}>
+    <T size={17} weight="bold" style={{ flexShrink: 1 }}>
+      {children}
+    </T>
+    {right}
+  </View>
+);
+export const Muted = ({ children, size = 13, style }: { children: ReactNode; size?: number; style?: StyleProp<TextStyle> }) => (
+  <T size={size} color={C.muted} style={style}>
+    {children}
+  </T>
+);
+
+// ---------- Layout ----------
+
+export function Page({ title, subtitle, right, children }: { title: string; subtitle?: string; right?: ReactNode; children: ReactNode }) {
+  const wide = useWide();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      contentContainerStyle={{ padding: wide ? 28 : 14, paddingBottom: 80, maxWidth: 1240, width: '100%', alignSelf: 'center' }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', gap: 10, marginBottom: 20 }}>
+        <View style={{ flex: 1 }}>
+          <View style={{ width: 34, height: 4, borderRadius: 2, backgroundColor: C.gold, marginBottom: 10 }} />
+          <H1>{title}</H1>
+          {subtitle ? <Muted size={14}>{subtitle}</Muted> : null}
+        </View>
+        {right}
+      </View>
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Card({ children, style, pad = 16 }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
+  return <View style={[s.card, { padding: pad }, style]}>{children}</View>;
+}
+
+/** Puts children side by side on a wide screen, one under another on a phone. */
+export function Grid({ children, min = 260, gap = 12 }: { children: ReactNode; min?: number; gap?: number }) {
+  const [w, setW] = useState(0);
+  const cols = w ? Math.max(1, Math.min(4, Math.floor((w + gap) / (min + gap)))) : 1;
+  const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean);
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
+      {items.map((ch, i) => (
+        <View key={i} style={{ width: `${100 / cols}%`, paddingHorizontal: gap / 2, marginBottom: gap }}>
+          {ch}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export const Row = ({ children, gap = 8, style, wrap }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle>; wrap?: boolean }) => (
+  <View style={[{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap' }, style]}>{children}</View>
+);
+
+export const Divider = () => <View style={{ height: 1, backgroundColor: C.border, marginVertical: 12 }} />;
+
+// ---------- Controls ----------
+
+type BtnKind = 'primary' | 'secondary' | 'danger' | 'ghost';
+
+export function Btn({
+  label,
+  onPress,
+  kind = 'primary',
+  icon,
+  disabled,
+  busy,
+  small,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: BtnKind;
+  icon?: IconName;
+  disabled?: boolean;
+  busy?: boolean;
+  small?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const bg = { primary: C.primary, secondary: C.surface, danger: C.accent, ghost: 'transparent' }[kind];
+  const fg = kind === 'primary' || kind === 'danger' ? '#fff' : kind === 'ghost' ? C.primary : C.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || busy}
+      style={({ pressed }) => [
+        s.btn,
+        small && s.btnSmall,
+        { backgroundColor: bg, borderColor: kind === 'secondary' ? C.border : bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        style,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Feather name={icon} size={small ? 14 : 16} color={fg} /> : null}
+      <T size={small ? 13 : 14} weight="semibold" color={fg}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+export function IconBtn({ icon, onPress, color = C.muted, disabled, label }: { icon: IconName; onPress: () => void; color?: string; disabled?: boolean; label?: string }) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={({ pressed }) => [s.iconBtn, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
+    >
+      <Feather name={icon} size={17} color={color} />
+    </Pressable>
+  );
+}
+
+export function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline,
+  keyboard,
+  hint,
+  max,
+  secure,
+  style,
+  autoCapitalize = 'none',
+}: {
+  label?: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  keyboard?: 'default' | 'numeric' | 'email-address' | 'phone-pad';
+  hint?: string;
+  max?: number;
+  secure?: boolean;
+  style?: StyleProp<ViewStyle>;
+  autoCapitalize?: 'none' | 'sentences';
+}) {
+  return (
+    <View style={[{ marginBottom: 12 }, style]}>
+      {label ? (
+        <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+          <T size={13} weight="semibold" color={C.text}>
+            {label}
+          </T>
+          {max ? (
+            <T size={11} color={value.length > max ? C.accent : C.faint}>
+              {value.length}/{max}
+            </T>
+          ) : null}
+        </Row>
+      ) : null}
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={C.faint}
+        multiline={multiline}
+        keyboardType={keyboard}
+        secureTextEntry={secure}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        style={[s.input, multiline && { minHeight: 86, textAlignVertical: 'top', paddingTop: 10 }]}
+      />
+      {hint ? <Muted size={12}>{hint}</Muted> : null}
+    </View>
+  );
+}
+
+export function NumField({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 1_000_000,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  min?: number;
+  max?: number;
+  hint?: string;
+}) {
+  const [text, setText] = useState(String(value));
+  const last = useRef(value);
+  if (last.current !== value && Number(text) !== value) {
+    last.current = value;
+    setText(String(value));
+  }
+  return (
+    <Field
+      label={label}
+      value={text}
+      keyboard="numeric"
+      hint={hint}
+      onChange={(t) => {
+        const clean = t.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[^0-9]/g, '');
+        setText(clean);
+        const n = Math.min(max, Math.max(min, Number(clean) || 0));
+        last.current = n;
+        onChange(n);
+      }}
+    />
+  );
+}
+
+export function Toggle({ label, value, onChange, hint, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
+  return (
+    <Pressable onPress={() => !disabled && onChange(!value)} style={s.toggleRow}>
+      <View style={{ flex: 1, paddingRight: 10 }}>
+        <T size={14} weight="semibold">
+          {label}
+        </T>
+        {hint ? <Muted size={12}>{hint}</Muted> : null}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        trackColor={{ true: '#8DB89A', false: '#D6D3CA' }}
+        thumbColor={value ? C.primary : '#fff'}
+        {...(Platform.OS === 'web' ? ({ activeThumbColor: C.primary } as object) : {})}
+      />
+    </Pressable>
+  );
+}
+
+/** Tabs for splitting a long page. Scrolls sideways on a phone. */
+export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: string; icon: IconName }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 16 }} contentContainerStyle={s.tabs}>
+      {tabs.map((t) => {
+        const on = t.key === value;
+        return (
+          <Pressable key={t.key} onPress={() => onChange(t.key)} style={({ pressed }) => [s.tab, on && s.tabOn, { opacity: pressed ? 0.85 : 1 }]}>
+            <Feather name={t.icon} size={15} color={on ? '#fff' : C.muted} />
+            <T size={14} weight="semibold" color={on ? '#fff' : C.text}>
+              {t.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function Chips<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <Row wrap gap={6}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} onPress={() => onChange(o.key)} style={[s.chip, on && { backgroundColor: C.primary, borderColor: C.primary }]}>
+            <T size={13} weight="semibold" color={on ? '#fff' : C.text}>
+              {o.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+}
+
+export function Badge({ label, tone = 'green' }: { label: string; tone?: 'green' | 'red' | 'gold' | 'blue' | 'gray' }) {
+  const map = {
+    green: [C.primarySoft, C.primary],
+    red: [C.accentSoft, C.accent],
+    gold: [C.goldSoft, C.gold],
+    blue: [C.blueSoft, C.blue],
+    gray: ['#F3F4F6', C.muted],
+  } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={{ backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: 'flex-start' }}>
+      <T size={11} weight="semibold" color={fg}>
+        {label}
+      </T>
+    </View>
+  );
+}
+
+export function Note({ text, tone = 'info' }: { text: string; tone?: 'info' | 'warn' | 'error' | 'ok' }) {
+  const map = { info: [C.blueSoft, C.blue, 'info'], warn: [C.goldSoft, C.gold, 'alert-triangle'], error: [C.accentSoft, C.accent, 'alert-circle'], ok: [C.primarySoft, C.primary, 'check-circle'] } as const;
+  const [bg, fg, icon] = map[tone];
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 12, padding: 12, flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+      <Feather name={icon} size={17} color={fg} style={{ marginTop: 2 }} />
+      <T size={13} color={C.text} style={{ flex: 1 }}>
+        {text}
+      </T>
+    </View>
+  );
+}
+
+export function Stat({ label, value, icon, tone = 'green', sub, onPress }: { label: string; value: string; icon: IconName; tone?: 'green' | 'red' | 'gold' | 'blue'; sub?: string; onPress?: () => void }) {
+  const map = { green: [C.primarySoft, C.primary], red: [C.accentSoft, C.accent], gold: [C.goldSoft, C.gold], blue: [C.blueSoft, C.blue] } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.card, { padding: 16, opacity: pressed ? 0.85 : 1 }]}>
+      <Row gap={12}>
+        <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Feather name={icon} size={20} color={fg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Muted size={13}>{label}</Muted>
+          <T size={22} weight="bold">
+            {value}
+          </T>
+        </View>
+      </Row>
+      {sub ? <Muted size={12} style={{ marginTop: 6 }}>{sub}</Muted> : null}
+    </Pressable>
+  );
+}
+
+export function Loading({ text = 'লোড হচ্ছে…' }: { text?: string }) {
+  return (
+    <View style={{ padding: 30, alignItems: 'center', gap: 8 }}>
+      <ActivityIndicator color={C.primary} />
+      <Muted>{text}</Muted>
+    </View>
+  );
+}
+
+export function Thumb({ uri, size = 56, radius = 10 }: { uri?: string; size?: number; radius?: number }) {
+  if (!uri) {
+    return (
+      <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: '#EEF0EC', alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name="image" size={size * 0.35} color={C.faint} />
+      </View>
+    );
+  }
+  return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius, backgroundColor: '#EEF0EC' }} resizeMode="cover" />;
+}
+
+// ---------- Dialogs and toasts ----------
+
+interface ConfirmOpts {
+  title: string;
+  message?: string;
+  ok?: string;
+  danger?: boolean;
+}
+
+interface UiApi {
+  toast: (text: string, tone?: 'ok' | 'error') => void;
+  confirm: (o: ConfirmOpts) => Promise<boolean>;
+}
+
+const UiCtx = createContext<UiApi | null>(null);
+
+export function UiProvider({ children }: { children: ReactNode }) {
+  const [toastMsg, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dlg, setDlg] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
+
+  const toast = useCallback((text: string, tone: 'ok' | 'error' = 'ok') => {
+    setToast({ text, tone });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+  const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setDlg({ ...o, resolve })), []);
+  const close = (v: boolean) => {
+    dlg?.resolve(v);
+    setDlg(null);
+  };
+
+  return (
+    <UiCtx.Provider value={{ toast, confirm }}>
+      {children}
+      {toastMsg ? (
+        <View pointerEvents="none" style={s.toastWrap}>
+          <View style={[s.toast, { backgroundColor: toastMsg.tone === 'ok' ? C.primaryDark : C.accent }]}>
+            <Feather name={toastMsg.tone === 'ok' ? 'check-circle' : 'alert-circle'} size={16} color="#fff" />
+            <T size={14} weight="medium" color="#fff" style={{ flexShrink: 1 }}>
+              {toastMsg.text}
+            </T>
+          </View>
+        </View>
+      ) : null}
+      <Modal visible={!!dlg} transparent animationType="fade" onRequestClose={() => close(false)}>
+        <View style={s.backdrop}>
+          <View style={[s.card, { padding: 20, width: '100%', maxWidth: 420 }]}>
+            <T size={17} weight="bold">
+              {dlg?.title}
+            </T>
+            {dlg?.message ? <T size={14} color={C.muted} style={{ marginTop: 6 }}>{dlg.message}</T> : null}
+            <Row style={{ justifyContent: 'flex-end', marginTop: 18 }}>
+              <Btn label="বাতিল" kind="secondary" onPress={() => close(false)} />
+              <Btn label={dlg?.ok || 'হ্যাঁ'} kind={dlg?.danger ? 'danger' : 'primary'} onPress={() => close(true)} />
+            </Row>
+          </View>
+        </View>
+      </Modal>
+    </UiCtx.Provider>
+  );
+}
+
+export function useUi(): UiApi {
+  const v = useContext(UiCtx);
+  if (!v) throw new Error('useUi outside UiProvider');
+  return v;
+}
+
+/** A full-screen sheet for editing one thing (a recipe, a category…). */
+export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const wide = useWide();
+  return (
+    <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent={wide} onRequestClose={onClose}>
+      <View style={wide ? s.backdrop : { flex: 1, backgroundColor: C.bg }}>
+        <View style={[{ backgroundColor: C.bg, flex: 1, width: '100%' }, wide && { maxWidth: 980, maxHeight: '94%', borderRadius: 18, overflow: 'hidden' }]}>
+          <View style={s.sheetHead}>
+            <IconBtn icon="x" onPress={onClose} color={C.text} label="বন্ধ" />
+            <T size={17} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
+              {title}
+            </T>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: wide ? 22 : 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer ? <View style={s.sheetFoot}>{footer}</View> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export const s = StyleSheet.create({
+  card: {
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    ...SHADOW,
+  },
+  tabs: { flexDirection: 'row', gap: 6, padding: 5, backgroundColor: '#ECE8DD', borderRadius: 14 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 38, borderRadius: 10 },
+  tabOn: { backgroundColor: C.primary, ...SHADOW },
+  btn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 16,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  btnSmall: { height: 34, paddingHorizontal: 11, borderRadius: 9 },
+  iconBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  input: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: Platform.OS === 'web' ? 10 : 8,
+    fontFamily: F.regular,
+    fontSize: 15,
+    color: C.text,
+    backgroundColor: '#FDFCF9',
+  },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F2EF' },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 28, alignItems: 'center', paddingHorizontal: 16 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, maxWidth: 520 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(17,24,39,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
+  sheetFoot: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border },
+});

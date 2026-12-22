@@ -1,0 +1,460 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
+import {
+  LIMITS,
+  checkRecipe,
+  contentSize,
+  deleteRecipe,
+  emptyRecipe,
+  getRecipe,
+  listCategories,
+  listRecipes,
+  saveRecipe,
+  setRecipeFlag,
+  type Category,
+  type RecipeBody,
+  type RecipeCard,
+  type RecipeFilter,
+} from '../lib/data/recipeData';
+import { bnDate, errText, kbText, toBn } from '../lib/format';
+import { displayImageUrl, pickImageDataUrl } from '../lib/image';
+import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
+import type { SectionProps } from './Shell';
+import { BloggerPostSheet } from './BloggerPostSheet';
+import { PushToAppCard } from './PushToApp';
+
+const FILTERS: { key: RecipeFilter; label: string }[] = [
+  { key: 'all', label: 'সব' },
+  { key: 'premium', label: 'প্রিমিয়াম' },
+  { key: 'free', label: 'ফ্রি' },
+  { key: 'featured', label: 'ফিচার্ড' },
+];
+
+export function RecipesScreen(_: SectionProps) {
+  const ui = useUi();
+  const wide = useWide();
+  const [filter, setFilter] = useState<RecipeFilter>('all');
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<RecipeCard[]>([]);
+  const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const [cats, setCats] = useState<Category[]>([]);
+  const [editId, setEditId] = useState<string | null>(null); // '' = new recipe
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const page = await listRecipes({ filter, category, search: query });
+      setItems(page.items);
+      setCursor(page.cursor);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, category, query]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    listCategories().then(setCats).catch(() => {});
+  }, []);
+
+  const loadMore = async () => {
+    if (!cursor) return;
+    setMore(true);
+    try {
+      const page = await listRecipes({ filter, category, search: query, after: cursor });
+      setItems((x) => [...x, ...page.items]);
+      setCursor(page.cursor);
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+    } finally {
+      setMore(false);
+    }
+  };
+
+  const flip = async (r: RecipeCard, field: 'isPremium' | 'isFeatured') => {
+    const value = !r[field];
+    setItems((x) => x.map((y) => (y.id === r.id ? { ...y, [field]: value } : y)));
+    try {
+      await setRecipeFlag(r.id, field, value);
+      ui.toast(field === 'isPremium' ? (value ? 'প্রিমিয়াম করা হলো' : 'ফ্রি করা হলো') : value ? 'ফিচার্ডে যোগ হলো' : 'ফিচার্ড থেকে সরানো হলো');
+    } catch (e) {
+      setItems((x) => x.map((y) => (y.id === r.id ? { ...y, [field]: !value } : y)));
+      ui.toast(errText(e), 'error');
+    }
+  };
+
+  return (
+    <Page
+      title="রেসিপি"
+      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি আর ফিচার্ড এখান থেকে।"
+      right={<Btn label="নতুন রেসিপি" icon="plus" onPress={() => setEditId('')} />}
+    >
+      <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" />
+      <Card>
+        <Row wrap style={{ alignItems: 'flex-end' }}>
+          <Field
+            label="নাম দিয়ে খুঁজুন"
+            value={search}
+            onChange={setSearch}
+            placeholder="নামের শুরুটা লিখুন, যেমন: চিকেন"
+            style={{ flex: 1, minWidth: 220, marginBottom: 0 }}
+          />
+          <Btn label="খুঁজুন" icon="search" kind="secondary" onPress={() => setQuery(search.trim())} />
+          {query ? <Btn label="মুছুন" kind="ghost" onPress={() => { setSearch(''); setQuery(''); }} /> : null}
+        </Row>
+        <View style={{ height: 12 }} />
+        <Chips options={FILTERS} value={filter} onChange={setFilter} />
+        {cats.length ? (
+          <View style={{ marginTop: 10 }}>
+            <Chips
+              options={[{ key: '', label: 'সব ক্যাটাগরি' }, ...cats.map((c) => ({ key: c.name, label: c.name }))]}
+              value={category}
+              onChange={setCategory}
+            />
+          </View>
+        ) : null}
+        {query ? <Muted size={12} style={{ marginTop: 8 }}>নামের শুরুর অংশ মিললে দেখাবে। খোঁজার সময় ক্যাটাগরি বাছাই কাজ করে না।</Muted> : null}
+      </Card>
+
+      {error ? <Note tone="error" text={error} /> : null}
+      {loading ? (
+        <Loading />
+      ) : items.length === 0 ? (
+        <Card>
+          <Muted>কোনো রেসিপি পাওয়া যায়নি।</Muted>
+        </Card>
+      ) : (
+        <Grid min={wide ? 320 : 280}>
+          {items.map((r) => (
+            <Card key={r.id} pad={12}>
+              <Pressable onPress={() => setEditId(r.id)}>
+                <Row style={{ alignItems: 'flex-start' }}>
+                  <Thumb uri={displayImageUrl(r.imageUrl)} size={72} />
+                  <View style={{ flex: 1 }}>
+                    <T size={15} weight="semibold" numberOfLines={2}>
+                      {r.title || '(নাম নেই)'}
+                    </T>
+                    <Muted size={12}>{[r.category, r.cookTime].filter(Boolean).join(' · ') || '—'}</Muted>
+                    <Row wrap gap={6} style={{ marginTop: 6 }}>
+                      <Badge label={r.isPremium ? 'প্রিমিয়াম' : 'ফ্রি'} tone={r.isPremium ? 'gold' : 'green'} />
+                      {r.isFeatured ? <Badge label="ফিচার্ড" tone="blue" /> : null}
+                      {r.rating ? <Badge label={`★ ${toBn(r.rating.toFixed(1))}`} tone="gray" /> : null}
+                    </Row>
+                  </View>
+                </Row>
+              </Pressable>
+              <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
+                <Muted size={11}>{bnDate(r.createdAt)}</Muted>
+                <Row gap={2}>
+                  <IconBtn icon={r.isPremium ? 'lock' : 'unlock'} color={r.isPremium ? C.gold : C.primary} onPress={() => flip(r, 'isPremium')} label="প্রিমিয়াম/ফ্রি" />
+                  <IconBtn icon="star" color={r.isFeatured ? C.gold : C.faint} onPress={() => flip(r, 'isFeatured')} label="ফিচার্ড" />
+                  <IconBtn icon="edit-2" color={C.text} onPress={() => setEditId(r.id)} label="এডিট" />
+                </Row>
+              </Row>
+            </Card>
+          ))}
+        </Grid>
+      )}
+      {cursor && !loading ? <Btn label="আরও দেখুন" kind="secondary" busy={more} onPress={loadMore} style={{ alignSelf: 'center', marginTop: 12 }} /> : null}
+
+      {editId !== null ? (
+        <RecipeEditor
+          id={editId}
+          cats={cats}
+          onClose={() => setEditId(null)}
+          onSaved={(card) => {
+            setItems((x) => (x.some((y) => y.id === card.id) ? x.map((y) => (y.id === card.id ? card : y)) : [card, ...x]));
+            setEditId(null);
+          }}
+          onDeleted={(id) => {
+            setItems((x) => x.filter((y) => y.id !== id));
+            setEditId(null);
+          }}
+        />
+      ) : null}
+    </Page>
+  );
+}
+
+const DIFF: { key: RecipeCard['difficulty']; label: string }[] = [
+  { key: 'সহজ', label: 'সহজ' },
+  { key: 'মাঝারি', label: 'মাঝারি' },
+  { key: 'কঠিন', label: 'কঠিন' },
+];
+const DIET: { key: RecipeCard['dietType']; label: string }[] = [
+  { key: 'নন-ভেজ', label: 'নন-ভেজ' },
+  { key: 'ভেজ', label: 'ভেজ' },
+];
+
+function RecipeEditor({
+  id,
+  cats,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  id: string;
+  cats: Category[];
+  onClose: () => void;
+  onSaved: (c: RecipeCard) => void;
+  onDeleted: (id: string) => void;
+}) {
+  const ui = useUi();
+  const [card, setCard] = useState<RecipeCard | null>(id ? null : emptyRecipe().card);
+  const [body, setBody] = useState<RecipeBody | null>(id ? null : emptyRecipe().body);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [bulk, setBulk] = useState('');
+  const [posting, setPosting] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    getRecipe(id)
+      .then((r) => {
+        if (!r) return setError('এই রেসিপি আর নেই।');
+        setCard(r.card);
+        setBody(r.body);
+      })
+      .catch((e) => setError(errText(e)));
+  }, [id]);
+
+  const upCard = (p: Partial<RecipeCard>) => {
+    setCard((c) => (c ? { ...c, ...p } : c));
+    setDirty(true);
+  };
+  const upBody = (p: Partial<RecipeBody>) => {
+    setBody((b) => (b ? { ...b, ...p } : b));
+    setDirty(true);
+  };
+
+  const close = async () => {
+    if (dirty && !(await ui.confirm({ title: 'সেভ না করে বন্ধ করবেন?', message: 'করা পরিবর্তনগুলো হারিয়ে যাবে।', ok: 'বন্ধ করুন', danger: true }))) return;
+    onClose();
+  };
+
+  const pickCover = async () => {
+    try {
+      const url = await pickImageDataUrl({ maxChars: LIMITS.cover - 1000, maxSide: 1000 });
+      if (url) upCard({ imageUrl: url });
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+    }
+  };
+
+  const save = async (): Promise<string | null> => {
+    if (!card || !body) return null;
+    const problems = checkRecipe(card, body);
+    if (problems.length) {
+      ui.toast(problems[0], 'error');
+      return null;
+    }
+    setSaving(true);
+    try {
+      const newId = await saveRecipe(card, body);
+      ui.toast('রেসিপি সেভ হয়েছে');
+      setDirty(false);
+      setCard((c) => (c ? { ...c, id: newId } : c));
+      onSaved({ ...card, id: newId });
+      return newId;
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // One button: save to Firebase first (a premium recipe's full text lives there), then the Blogger sheet.
+  const toBlogger = async () => {
+    if (!card) return;
+    if (dirty || !card.id) {
+      const newId = await save();
+      if (!newId) return;
+    }
+    setPosting(true);
+  };
+
+  const remove = async () => {
+    if (!card?.id) return;
+    const ok = await ui.confirm({ title: 'রেসিপিটি মুছে ফেলবেন?', message: `"${card.title}" অ্যাপ থেকে স্থায়ীভাবে মুছে যাবে। আর ফেরত আনা যাবে না।`, ok: 'মুছে ফেলুন', danger: true });
+    if (!ok) return;
+    setSaving(true);
+    try {
+      await deleteRecipe(card.id);
+      ui.toast('রেসিপি মুছে ফেলা হয়েছে');
+      onDeleted(card.id);
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+      setSaving(false);
+    }
+  };
+
+  const size = body ? contentSize(body) : 0;
+  const footer = card ? (
+    <Row style={{ justifyContent: 'space-between' }}>
+      {card.id ? <Btn label="মুছুন" kind="danger" icon="trash-2" small onPress={remove} disabled={saving} /> : <View />}
+      <Row>
+        <Btn label="বাতিল" kind="secondary" onPress={close} />
+        <Btn label={dirty || !card.id ? 'সেভ করে Blogger-এ' : 'Blogger-এ পোস্ট'} kind="secondary" icon="send" disabled={saving} onPress={toBlogger} />
+        <Btn label="সেভ করুন" icon="check" busy={saving} onPress={() => void save()} />
+      </Row>
+    </Row>
+  ) : null;
+
+  return (
+    <Sheet visible title={id ? card?.title || 'রেসিপি এডিট' : 'নতুন রেসিপি'} onClose={close} footer={footer}>
+      {error ? <Note tone="error" text={error} /> : null}
+      {!card || !body ? (
+        error ? null : <Loading />
+      ) : (
+        <>
+          <Card>
+            <H2>মূল তথ্য</H2>
+            <Row wrap style={{ alignItems: 'flex-start' }}>
+              <View style={{ alignItems: 'center', marginRight: 8 }}>
+                {card.imageUrl ? (
+                  <Image source={{ uri: displayImageUrl(card.imageUrl) }} style={{ width: 160, height: 120, borderRadius: 12, backgroundColor: C.border }} />
+                ) : (
+                  <View style={{ width: 160, height: 120, borderRadius: 12, backgroundColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+                    <Muted>ছবি নেই</Muted>
+                  </View>
+                )}
+                <Btn label="ছবি বাছুন" icon="image" small kind="secondary" onPress={pickCover} style={{ marginTop: 8 }} />
+                {card.imageUrl.startsWith('data:') ? <Muted size={11}>{kbText(card.imageUrl.length)}</Muted> : null}
+              </View>
+              <View style={{ flex: 1, minWidth: 240 }}>
+                <Field label="রেসিপির নাম" value={card.title} onChange={(v) => upCard({ title: v })} max={LIMITS.title} autoCapitalize="sentences" />
+                <Field label="ছোট বর্ণনা" value={card.subtitle} onChange={(v) => upCard({ subtitle: v })} max={LIMITS.subtitle} multiline autoCapitalize="sentences" />
+              </View>
+            </Row>
+            <T size={13} weight="semibold" style={{ marginBottom: 6 }}>ক্যাটাগরি</T>
+            {cats.length ? (
+              <Chips options={cats.map((c) => ({ key: c.name, label: c.isActive ? c.name : `${c.name} (লুকানো)` }))} value={card.category} onChange={(v) => upCard({ category: v })} />
+            ) : (
+              <Field value={card.category} onChange={(v) => upCard({ category: v })} max={40} placeholder="ক্যাটাগরির নাম" />
+            )}
+            <View style={{ height: 12 }} />
+            <Grid min={200}>
+              <Field label="রান্নার সময়" value={card.cookTime} onChange={(v) => upCard({ cookTime: v })} max={40} placeholder="যেমন: ৪০ মিনিট" />
+              <Field label="প্রস্তুতির সময়" value={card.prepTime} onChange={(v) => upCard({ prepTime: v })} max={40} placeholder="যেমন: ১৫ মিনিট" />
+              <Field label="কতজনের জন্য" value={card.servings} onChange={(v) => upCard({ servings: v })} max={30} placeholder="যেমন: ৪ জন" />
+              <Field label="কোন দেশের রান্না" value={card.cuisine} onChange={(v) => upCard({ cuisine: v })} max={40} />
+            </Grid>
+            <Row wrap gap={16}>
+              <View>
+                <T size={13} weight="semibold" style={{ marginBottom: 6 }}>কঠিনতা</T>
+                <Chips options={DIFF} value={card.difficulty} onChange={(v) => upCard({ difficulty: v })} />
+              </View>
+              <View>
+                <T size={13} weight="semibold" style={{ marginBottom: 6 }}>ধরন</T>
+                <Chips options={DIET} value={card.dietType} onChange={(v) => upCard({ dietType: v })} />
+              </View>
+            </Row>
+            <View style={{ height: 8 }} />
+            <Toggle label="প্রিমিয়াম রেসিপি" hint="চালু থাকলে শুধু মেম্বার বা আনলক করা ইউজার পুরো রেসিপি দেখবে।" value={card.isPremium} onChange={(v) => upCard({ isPremium: v })} />
+            <Toggle label="ফিচার্ড (হোমে আলাদা দেখাবে)" value={card.isFeatured} onChange={(v) => upCard({ isFeatured: v })} />
+            <NumField label="সাজানোর ক্রম (ছোট সংখ্যা আগে)" value={card.orderIndex} onChange={(n) => upCard({ orderIndex: n })} max={100000} />
+            {card.id ? (
+              <Row>
+                <Muted size={12}>আইডি: {card.id}</Muted>
+                <IconBtn icon="copy" label="কপি" onPress={() => Clipboard.setStringAsync(card.id).then(() => ui.toast('আইডি কপি হয়েছে'))} />
+              </Row>
+            ) : null}
+          </Card>
+
+          <Card style={{ marginTop: 12 }}>
+            <H2 right={<Muted size={12}>{toBn(body.ingredients.length)}/৪০</Muted>}>উপকরণ</H2>
+            {body.ingredients.map((ing, i) => (
+              <Row key={i} style={{ marginBottom: 6 }}>
+                <Field value={ing} onChange={(v) => upBody({ ingredients: body.ingredients.map((x, j) => (j === i ? v : x)) })} style={{ flex: 1, marginBottom: 0 }} autoCapitalize="sentences" />
+                <IconBtn icon="arrow-up" disabled={i === 0} onPress={() => upBody({ ingredients: move(body.ingredients, i, -1) })} />
+                <IconBtn icon="x" color={C.accent} onPress={() => upBody({ ingredients: body.ingredients.filter((_, j) => j !== i) })} />
+              </Row>
+            ))}
+            <Btn label="উপকরণ যোগ করুন" icon="plus" small kind="secondary" disabled={body.ingredients.length >= LIMITS.list} onPress={() => upBody({ ingredients: [...body.ingredients, ''] })} style={{ alignSelf: 'flex-start' }} />
+            <View style={{ height: 12 }} />
+            <Field label="একসাথে অনেকগুলো (প্রতি লাইনে একটা)" value={bulk} onChange={setBulk} multiline placeholder={'২ কাপ চাল\n১ চা চামচ লবণ'} autoCapitalize="sentences" />
+            <Btn
+              label="লাইনগুলো উপকরণে যোগ করুন"
+              small
+              kind="ghost"
+              disabled={!bulk.trim()}
+              onPress={() => {
+                const lines = bulk.split('\n').map((x) => x.trim()).filter(Boolean);
+                upBody({ ingredients: [...body.ingredients.filter((x) => x.trim()), ...lines].slice(0, LIMITS.list) });
+                setBulk('');
+              }}
+              style={{ alignSelf: 'flex-start' }}
+            />
+          </Card>
+
+          <Card style={{ marginTop: 12 }}>
+            <H2 right={<Muted size={12}>{toBn(body.steps.length)}/৪০</Muted>}>রান্নার ধাপ</H2>
+            {body.steps.map((st, i) => (
+              <View key={i} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, marginBottom: 10 }}>
+                <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                  <T weight="bold" color={C.primary}>ধাপ {toBn(i + 1)}</T>
+                  <Row gap={2}>
+                    <IconBtn icon="arrow-up" disabled={i === 0} onPress={() => upBody({ steps: move(body.steps, i, -1) })} />
+                    <IconBtn icon="arrow-down" disabled={i === body.steps.length - 1} onPress={() => upBody({ steps: move(body.steps, i, 1) })} />
+                    <IconBtn icon="trash-2" color={C.accent} onPress={() => upBody({ steps: body.steps.filter((_, j) => j !== i) })} />
+                  </Row>
+                </Row>
+                <Field label="ধাপের শিরোনাম (ইচ্ছা হলে)" value={st.title} onChange={(v) => upBody({ steps: body.steps.map((x, j) => (j === i ? { ...x, title: v } : x)) })} autoCapitalize="sentences" />
+                <Field label="কী করতে হবে" value={st.text} multiline onChange={(v) => upBody({ steps: body.steps.map((x, j) => (j === i ? { ...x, text: v } : x)) })} autoCapitalize="sentences" />
+                <Row>
+                  {st.image ? <Thumb uri={displayImageUrl(st.image)} size={64} /> : null}
+                  <Btn
+                    label={st.image ? 'ছবি বদলান' : 'ধাপের ছবি'}
+                    icon="image"
+                    small
+                    kind="secondary"
+                    onPress={async () => {
+                      try {
+                        const url = await pickImageDataUrl({ maxChars: 120000, maxSide: 800 });
+                        if (url) upBody({ steps: body.steps.map((x, j) => (j === i ? { ...x, image: url } : x)) });
+                      } catch (e) {
+                        ui.toast(errText(e), 'error');
+                      }
+                    }}
+                  />
+                  {st.image ? <Btn label="ছবি সরান" small kind="ghost" onPress={() => upBody({ steps: body.steps.map((x, j) => (j === i ? { ...x, image: '' } : x)) })} /> : null}
+                </Row>
+              </View>
+            ))}
+            <Btn label="ধাপ যোগ করুন" icon="plus" small kind="secondary" disabled={body.steps.length >= LIMITS.list} onPress={() => upBody({ steps: [...body.steps, { title: '', text: '', image: '' }] })} style={{ alignSelf: 'flex-start' }} />
+          </Card>
+
+          <Card style={{ marginTop: 12 }}>
+            <H2>শেফের টিপস</H2>
+            <Field value={body.chefTip} onChange={(v) => upBody({ chefTip: v })} multiline max={LIMITS.chefTip} autoCapitalize="sentences" />
+            <Muted size={12}>লেখা আর ধাপের ছবি মিলিয়ে: {kbText(size)} (সীমা প্রায় ৯৭৬ KB)</Muted>
+            {size > LIMITS.contentDoc ? <Note tone="error" text="ধাপের ছবিগুলো মিলিয়ে সীমা পার হয়ে গেছে। কয়েকটা ছবি সরান।" /> : null}
+          </Card>
+        </>
+      )}
+      {posting && card && body ? <BloggerPostSheet card={card} body={body} onClose={() => setPosting(false)} /> : null}
+    </Sheet>
+  );
+}
+
+function move<T>(arr: T[], i: number, d: number): T[] {
+  const j = i + d;
+  if (j < 0 || j >= arr.length) return arr;
+  const out = arr.slice();
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}

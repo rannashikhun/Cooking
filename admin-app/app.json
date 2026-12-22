@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "রান্না শিখুন অ্যাডমিন",
+    "slug": "rannashikhun-admin",
+    "scheme": "rannashikhunadmin",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F4F6F2",
+    "android": {
+      "package": "com.rannashikhun.admin",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "backgroundColor": "#FCFBF8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F6F2"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "রেসিপি, ব্যানার আর লোগোর ছবি বেছে নিতে আপনার ছবির অনুমতি লাগবে।",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "@react-native-google-signin/google-signin"
+    ],
+    "experiments": {
+      "baseUrl": ""
+    }
+  }
+}

@@ -1,0 +1,48 @@
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+
+/**
+ * Lets the admin pick a picture, then shrinks it (JPEG, or PNG for a logo) step
+ * by step until the data URL fits maxChars. Returns null when they cancel.
+ */
+export async function pickImageDataUrl(opts: { maxChars: number; maxSide?: number; png?: boolean }): Promise<string | null> {
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  if (res.canceled || !res.assets?.length) return null;
+  const a = res.assets[0];
+  const w = a.width || 1280;
+  const h = a.height || 1280;
+  const top = opts.maxSide ?? 1280;
+  const steps: [number, number][] = [
+    [top, 0.85],
+    [top, 0.72],
+    [Math.round(top * 0.85), 0.66],
+    [Math.round(top * 0.7), 0.6],
+    [Math.round(top * 0.58), 0.55],
+    [Math.round(top * 0.48), 0.5],
+    [Math.round(top * 0.38), 0.45],
+    [Math.round(top * 0.3), 0.4],
+  ];
+  for (const [side, q] of steps) {
+    const scale = Math.min(1, side / Math.max(w, h));
+    const actions = scale < 1 ? [{ resize: w >= h ? { width: Math.round(w * scale) } : { height: Math.round(h * scale) } }] : [];
+    const png = !!opts.png && side <= 512;
+    const out = await ImageManipulator.manipulateAsync(a.uri, actions, {
+      compress: q,
+      format: png ? ImageManipulator.SaveFormat.PNG : ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
+    const url = `data:image/${png ? 'png' : 'jpeg'};base64,${out.base64}`;
+    if (url.length <= opts.maxChars) return url;
+  }
+  throw new Error('ছবিটা যথেষ্ট ছোট করা গেল না। অন্য একটি ছবি দিন।');
+}
+
+/** Pictures saved on the site as "/Cooking/..." load from the live site. */
+export function displayImageUrl(url: string | undefined | null): string {
+  const u = (url || '').trim();
+  if (!u) return '';
+  if (u.startsWith('/')) return `https://rannashikhun.github.io${u}`;
+  return u;
+}
+
+export const kb = (chars: number) => Math.round((chars * 3) / 4 / 1024);
