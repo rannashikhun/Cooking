@@ -5,9 +5,16 @@ from PIL import Image
 def sh(*a):
     return subprocess.run(['adb', 'shell', *a], capture_output=True).stdout
 def dump():
-    for _ in range(4):
+    for _ in range(8):
         sh('uiautomator', 'dump', '/sdcard/u.xml')
         x = sh('cat', '/sdcard/u.xml').decode('utf-8', 'replace')
+        if '<hierarchy' in x and "isn't responding" in x:
+            m = re.search(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+            if m:
+                b = list(map(int, m.groups()))
+                subprocess.run(['adb', 'shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)])
+                time.sleep(2)
+                continue
         if '<hierarchy' in x:
             return x
         time.sleep(2)
