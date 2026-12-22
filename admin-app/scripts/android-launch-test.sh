@@ -35,12 +35,17 @@ for NAV in gestural threebutton; do
     sleep 12
     adb exec-out screencap -p > "$OUT/layout-$NAV-$SHOW.png" || true
   done
+  echo "--- $NAV"; adb shell dumpsys window | grep -iE "type=navigationBars|type=statusBars" | head -6 || true
 done
 adb shell dumpsys window | grep -iE "navigationBar|InsetsSource" | head -40 > "$OUT/insets.txt" || true
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).
 cat "$OUT/navbar-overlays.txt" 2>/dev/null || true
+adb shell wm size || true
+adb shell wm density || true
+cat "$OUT/insets.txt" 2>/dev/null || true
+command -v convert >/dev/null 2>&1 || sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
 for f in "$OUT"/layout-*.png; do
   [ -s "$f" ] || continue
   echo "=== IMG $(basename "$f")"
