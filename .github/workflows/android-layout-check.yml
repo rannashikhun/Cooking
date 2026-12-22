@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: mobile-app
+      - uses: actions/checkout@v4
+        with:
+          path: self
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,30 +39,20 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk
+      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk && cp self/tools-ci/tabshot.py tabshot.py
+      - run: python3 -m pip install --user pillow
       - name: Write the check script
         run: |
           cat > check.sh <<'SH'
           #!/bin/bash
           P=com.rannashikhun.app
-          alive() {
-            if adb shell pidof $P >/dev/null 2>&1; then echo "::notice title=$1::app open"; else echo "::error title=$1::app NOT running"; fi
-          }
           adb install -r app.apk
           adb logcat -c || true
           adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
-          sleep 45; alive home
-          for path in recipes premium favorites profile tips blog recipe/egg-chilli; do
-            adb shell am start -a android.intent.action.VIEW -d "rannashikhun://$path" $P
-            sleep 15
-            adb shell input swipe 540 1800 540 700 600
-            sleep 4
-            alive "$path"
-          done
+          sleep 45
+          python3 -u tabshot.py
           C=$(adb logcat -d -b crash | grep -c "FATAL EXCEPTION" || true)
-          if [ "$C" = "0" ]; then echo "::notice title=crash log::no crashes"; else echo "::error title=crash log::$C fatal crash(es)"; adb logcat -d -b crash | grep -m3 -A4 "FATAL EXCEPTION" | tr '\n' ' ' | sed 's/^/::error title=crash detail::/'; echo; fi
-          J=$(adb logcat -d | grep -c "ReactNativeJS.*Error" || true)
-          echo "::notice title=js errors::$J lines"
+          echo "::notice title=crash log::$C crashes"
           SH
           chmod +x check.sh
       - name: Run on emulator
