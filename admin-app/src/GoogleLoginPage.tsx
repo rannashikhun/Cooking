@@ -94,7 +94,7 @@ export default function GoogleLoginPage() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <Card style={{ width: '100%', maxWidth: 420, alignItems: 'center', padding: 28 }}>
-        <Image source={require('../assets/logo-icon.png')} style={{ width: 84, height: 55 }} resizeMode="contain" />
+        <Image source={require('../assets/icon-tile.png')} style={{ width: 76, height: 76, borderRadius: 20 }} resizeMode="contain" />
         <T size={22} weight="bold" style={{ marginTop: 12 }}>
           রান্না শিখুন অ্যাডমিন
         </T>

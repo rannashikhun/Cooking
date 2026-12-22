@@ -1,0 +1,407 @@
+From 2ac767b8d414f2e7faaf99d756f17343f73d424f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 07:56:43 +0000
+Subject: [PATCH] App: visitor numbers, settings checked every 15 minutes,
+ catalog push from the admin app [skip ci]
+
+- appStats/d-YYYY-MM-DD: one write per visit (opened, or back after 30+ minutes away)
+- appConfig/main read every 15 minutes; the catalog is read again when appConfig.catalogVersion is newer
+- firestore.rules: catalogVersion field, block 15 for appStats (checked with the emulator)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ mobile/firebase/firestore.rules    |  43 +++++++++-
+ mobile/src/app/_layout.tsx         |   2 +
+ mobile/src/app/recipe/[id].tsx     |   2 +
+ mobile/src/context/DataContext.tsx |  45 +++++++----
+ mobile/src/lib/appConfig.ts        |   4 +
+ mobile/src/lib/visitStats.ts       | 126 +++++++++++++++++++++++++++++
+ 6 files changed, 206 insertions(+), 16 deletions(-)
+ create mode 100644 mobile/src/lib/visitStats.ts
+
+diff --git a/mobile/firebase/firestore.rules b/mobile/firebase/firestore.rules
+index e4a0351..38bfa43 100644
+--- a/mobile/firebase/firestore.rules
++++ b/mobile/firebase/firestore.rules
+@@ -70,7 +70,7 @@ service cloud.firestore {
+           data.keys().hasOnly([
+             'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
+             'adsEnabled', 'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
+-            'guestFreeLimit', 'adUnlocksPerDay', 'showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'ads',
++            'guestFreeLimit', 'adUnlocksPerDay', 'showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'catalogVersion', 'ads',
+             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
+             'updatedBy', 'updatedAt'
+           ]) &&
+@@ -92,6 +92,7 @@ service cloud.firestore {
+           (!('showPremiumTab' in data) || data.showPremiumTab is bool) &&
+           (!('bloggerUrl' in data) || (data.bloggerUrl is string && data.bloggerUrl.size() <= 200 && data.bloggerUrl.matches('^https://.*'))) &&
+           (!('catalogRefreshDays' in data) || (data.catalogRefreshDays is int && data.catalogRefreshDays >= 1 && data.catalogRefreshDays <= 30)) &&
++          (!('catalogVersion' in data) || (data.catalogVersion is int && data.catalogVersion >= 0)) &&
+           (!('ads' in data) || (data.ads is map && data.ads.keys().hasOnly(['useTestAds', 'bannerId', 'interstitialId', 'rewardedId', 'nativeId', 'nativeEvery', 'interstitialEvery']))) &&
+           (!('maintenance' in data) || data.maintenance is map) &&
+           (!('appUpdate' in data) || data.appUpdate is map) &&
+@@ -104,6 +105,46 @@ service cloud.firestore {
+         request.resource.data.updatedAt == request.time;
+       allow delete: if false;
+     }
++
++    // 15. Visitor numbers (2026-12-22). One document per Bangladesh day, d-YYYY-MM-DD, that the app
++    // adds to once per visit (see mobile/src/lib/visitStats.ts); m-YYYY-MM month totals that the admin
++    // app writes. Nothing personal is stored. Only admins can read them.
++    match /appStats/{statId} {
++      function rsStatsAdmin() {
++        return request.auth != null && request.auth.token.email_verified == true && (
++          request.auth.token.email == 'rannashikhun@gmail.com' ||
++          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
++        );
++      }
++      function rsStatKeys() {
++        return ['day', 'opens', 'users', 'newUsers', 'signedIn', 'minutes', 'views', 'h', 'hm', 'live'];
++      }
++      // How much one visit may add to a counter.
++      function rsStatStep(field, maxStep) {
++        return request.resource.data.get(field, 0) is int &&
++          request.resource.data.get(field, 0) - (resource == null ? 0 : resource.data.get(field, 0)) >= 0 &&
++          request.resource.data.get(field, 0) - (resource == null ? 0 : resource.data.get(field, 0)) <= maxStep;
++      }
++      function rsStatMap(field, maxKeys) {
++        return !(field in request.resource.data) || (
++          request.resource.data[field] is map &&
++          request.resource.data[field].size() <= maxKeys &&
++          request.resource.data[field].diff(resource == null ? {} : resource.data.get(field, {})).affectedKeys().size() <= 1
++        );
++      }
++      function rsValidVisit() {
++        return statId.matches('^d-[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
++          request.resource.data.keys().hasOnly(rsStatKeys()) &&
++          request.resource.data.day is string && ('d-' + request.resource.data.day) == statId &&
++          request.resource.data.get('opens', 0) == (resource == null ? 0 : resource.data.get('opens', 0)) + 1 &&
++          rsStatStep('users', 1) && rsStatStep('newUsers', 1) && rsStatStep('signedIn', 1) &&
++          rsStatStep('minutes', 180) && rsStatStep('views', 200) &&
++          rsStatMap('h', 24) && rsStatMap('hm', 24) && rsStatMap('live', 288);
++      }
++      allow get, list: if rsStatsAdmin();
++      allow create, update: if rsValidVisit() || (statId.matches('^m-[0-9]{4}-[0-9]{2}$') && rsStatsAdmin());
++      allow delete: if false;
++    }
+     // ---- End of desktop admin app block ---------------------------------------
+ 
+     // Core helper primitives
+diff --git a/mobile/src/app/_layout.tsx b/mobile/src/app/_layout.tsx
+index 23e5d14..a65488e 100644
+--- a/mobile/src/app/_layout.tsx
++++ b/mobile/src/app/_layout.tsx
+@@ -23,6 +23,7 @@ import { UiProvider } from '../context/UiContext';
+ import { GOOGLE_WEB_CLIENT_ID } from '../lib/config';
+ import { ensureFontLoaded, FONT_FACES } from '../lib/fonts';
+ import { loadLocalStore } from '../lib/localStore';
++import { startVisitStats } from '../lib/visitStats';
+ 
+ SplashScreen.preventAutoHideAsync().catch(() => {});
+ 
+@@ -40,6 +41,7 @@ export default function RootLayout() {
+       .catch(() => {})
+       .finally(() => {
+         setReady(true);
++        startVisitStats();
+         SplashScreen.hideAsync().catch(() => {});
+       });
+   }, []);
+diff --git a/mobile/src/app/recipe/[id].tsx b/mobile/src/app/recipe/[id].tsx
+index 3b864cd..e331448 100644
+--- a/mobile/src/app/recipe/[id].tsx
++++ b/mobile/src/app/recipe/[id].tsx
+@@ -23,6 +23,7 @@ import { SITE_URL } from '../../lib/config';
+ import { AdBanner } from '../../components/AdBanner';
+ import { splitStepTitle, toBengaliDigits } from '../../lib/format';
+ import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
++import { noteRecipeView } from '../../lib/visitStats';
+ 
+ /** Colours of the site's recipe "diary page". */
+ const D = {
+@@ -74,6 +75,7 @@ export default function RecipeDetail() {
+     if (!recipe) return;
+     recordRecipeInterestSignal(user?.uid, recipe.id);
+     bumpInterest();
++    noteRecipeView();
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [recipe?.id, user?.uid]);
+ 
+diff --git a/mobile/src/context/DataContext.tsx b/mobile/src/context/DataContext.tsx
+index 213e2fd..294506f 100644
+--- a/mobile/src/context/DataContext.tsx
++++ b/mobile/src/context/DataContext.tsx
+@@ -47,21 +47,25 @@ const DataContext = createContext<DataState | null>(null);
+  * many daily users (the free plan allows 50,000 document reads a day in all):
+  * - Free recipes and the premium list: the Blogger site's public feed (no Firebase cost),
+  *   read again at most every BLOGGER_EVERY_MS.
+- * - appConfig/main and the website colours: 2 reads, at most once every CONFIG_EVERY_MS.
++ * - appConfig/main: 1 read, at most once every CONFIG_MAIN_EVERY_MS (so the admin app's changes show soon).
++ * - The website colours: 1 read, at most once every CONFIG_EVERY_MS.
+  * - Categories, tips, blog posts, site settings and premium recipes not yet on the blog:
+- *   read whole at most once every `catalogRefreshDays` days (set in appConfig, default 7).
++ *   read whole at most once every `catalogRefreshDays` days (set in appConfig, default 7), or sooner when
++ *   the admin app raises appConfig.catalogVersion ("অ্যাপে এখনই পাঠান").
+  * - The text of a premium recipe: one read when someone who may open it opens it.
+  * Everything is kept on the phone, so the app opens and works from that copy.
+  */
+ const BLOGGER_EVERY_MS = 30 * 60 * 1000;
+ const CONFIG_EVERY_MS = 12 * 60 * 60 * 1000;
++const CONFIG_MAIN_EVERY_MS = 15 * 60 * 1000;
+ const DAY_MS = 24 * 60 * 60 * 1000;
+ const RESYNC_AFTER_MS = 10 * 60 * 1000;
+ const BUSY_RETRY_MS = 30 * 60 * 1000;
+ 
+ const CATALOG_COLLECTIONS = ['categories', 'tips', 'blogPosts'] as const;
+ const CATALOG_DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
+-const CONFIG_DOCS = [`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`, 'siteSettings/siteTheme'] as const;
++const CONFIG_MAIN = `${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`;
++const THEME_DOC = 'siteSettings/siteTheme';
+ 
+ type Row = Record<string, unknown> & { id: string };
+ 
+@@ -205,13 +209,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
+     const c0 = catRef.current;
+     const raw = c0.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
+     const cfg = normalizeAppConfig(raw || {});
+-    const catalogEvery = cfg.catalogRefreshDays * DAY_MS;
+ 
+     const blogDue = force || now - (c0.fullAt.blogger || 0) > BLOGGER_EVERY_MS || !(c0.lists.blogger || []).length;
+-    const configDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || raw === undefined;
++    const mainDue = force || now - (c0.fullAt.configMain || 0) > CONFIG_MAIN_EVERY_MS || raw === undefined;
++    const themeDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || c0.docs[THEME_DOC] === undefined;
+     // A pull to refresh reads the Firestore part too, but at most once a day.
+-    const catalogDue =
+-      now - (c0.fullAt.catalog || 0) > catalogEvery || (force && now - (c0.fullAt.catalog || 0) > DAY_MS) || !c0.fullAt.catalog;
++    const catalogDueBy = (c: ReturnType<typeof normalizeAppConfig>) =>
++      now - (c0.fullAt.catalog || 0) > c.catalogRefreshDays * DAY_MS ||
++      (force && now - (c0.fullAt.catalog || 0) > DAY_MS) ||
++      !c0.fullAt.catalog ||
++      c.catalogVersion > (c0.fullAt.catalogVersion || 0);
+ 
+     const readBlog = async () => {
+       if (!blogDue) return;
+@@ -225,23 +232,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
+     };
+ 
+     const readConfig = async () => {
+-      if (!configDue) return;
++      const paths = [mainDue ? CONFIG_MAIN : '', themeDue ? THEME_DOC : ''].filter(Boolean);
++      if (!paths.length) return;
+       const snaps = await Promise.all(
+-        CONFIG_DOCS.map((p) => {
++        paths.map((p) => {
+           const [c, id] = p.split('/');
+           return getDocFromServer(doc(db, c, id));
+         })
+       );
+       const cur = catRef.current;
+       const docs = { ...cur.docs };
+-      CONFIG_DOCS.forEach((p, i) => {
++      paths.forEach((p, i) => {
+         docs[p] = snaps[i].exists() ? (snaps[i].data() as Record<string, unknown>) : null;
+       });
+-      commit({ ...cur, docs, fullAt: { ...cur.fullAt, config: Date.now() } });
++      const at = Date.now();
++      commit({
++        ...cur,
++        docs,
++        fullAt: { ...cur.fullAt, ...(mainDue ? { configMain: at } : {}), ...(themeDue ? { config: at } : {}) },
++      });
+     };
+ 
+     const readCatalog = async () => {
+-      if (!catalogDue) return;
++      // Decided after appConfig is read, so a new catalogVersion takes effect in the same round.
++      const fresh = normalizeAppConfig(catRef.current.docs[CONFIG_MAIN] || {});
++      if (!catalogDueBy(fresh)) return;
+       const [premium, ...rest] = await Promise.all([
+         // Only premium recipes: free ones live on the blog.
+         getDocsFromServer(query(collection(db, 'recipes'), where('isPremium', '==', true))),
+@@ -262,11 +277,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
+       CATALOG_DOCS.forEach((p, i) => {
+         docs[p] = docSnaps[i].exists() ? (docSnaps[i].data() as Record<string, unknown>) : null;
+       });
+-      commit({ ...cur, lists, docs, fullAt: { ...cur.fullAt, catalog: Date.now() } });
++      commit({ ...cur, lists, docs, fullAt: { ...cur.fullAt, catalog: Date.now(), catalogVersion: fresh.catalogVersion } });
+     };
+ 
+     (async () => {
+-      const results = await Promise.allSettled([readBlog(), readConfig(), readCatalog()]);
++      const results = await Promise.allSettled([readBlog(), readConfig().then(readCatalog, (e) => readCatalog().then(() => Promise.reject(e)))]);
+       if (!alive) return;
+       lastSync.current = Date.now();
+       const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+@@ -340,7 +355,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
+     () => (extrasRaw === undefined ? DEFAULT_SITE_EXTRAS : extrasFromDoc(extrasRaw)),
+     [extrasRaw]
+   );
+-  const appConfigRaw = cat?.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
++  const appConfigRaw = cat?.docs[CONFIG_MAIN];
+   const siteThemeDoc = cat?.docs['siteSettings/siteTheme'];
+ 
+   const value = useMemo(
+diff --git a/mobile/src/lib/appConfig.ts b/mobile/src/lib/appConfig.ts
+index 3de3090..89e3122 100644
+--- a/mobile/src/lib/appConfig.ts
++++ b/mobile/src/lib/appConfig.ts
+@@ -95,6 +95,8 @@ export interface AppConfig {
+   bloggerUrl: string;
+   /** Days between whole reads of categories, tips, blog posts and the premium list from Firestore. */
+   catalogRefreshDays: number;
++  /** Raised by the admin app's "অ্যাপে এখনই পাঠান": phones read the catalog again when it is newer than their copy. */
++  catalogVersion: number;
+   /** Google AdMob: ad unit ids and how often ads show. Empty ids = Google's test ads. */
+   ads: AdSettings;
+ }
+@@ -186,6 +188,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
+   adUnlocksPerDay: 3,
+   bloggerUrl: 'https://ranna-shikhun.blogspot.com',
+   catalogRefreshDays: 7,
++  catalogVersion: 0,
+   ads: DEFAULT_AD_SETTINGS,
+ };
+ 
+@@ -294,6 +297,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
+     adUnlocksPerDay: int(r.adUnlocksPerDay, 0, 20, d.adUnlocksPerDay),
+     bloggerUrl: /^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(str(r.bloggerUrl, 200)) ? str(r.bloggerUrl, 200).replace(/\/+$/, '') : d.bloggerUrl,
+     catalogRefreshDays: int(r.catalogRefreshDays, 1, 30, d.catalogRefreshDays),
++    catalogVersion: typeof r.catalogVersion === 'number' && Number.isInteger(r.catalogVersion) && r.catalogVersion > 0 ? r.catalogVersion : 0,
+     ads: {
+       useTestAds: bool(r.ads?.useTestAds, true),
+       bannerId: adId(r.ads?.bannerId),
+diff --git a/mobile/src/lib/visitStats.ts b/mobile/src/lib/visitStats.ts
+new file mode 100644
+index 0000000..96d32c8
+--- /dev/null
++++ b/mobile/src/lib/visitStats.ts
+@@ -0,0 +1,126 @@
++/**
++ * Visitor numbers for the admin app's "ভিজিটর" page, kept within Firebase's free plan.
++ *
++ * One document per day (Bangladesh time): appStats/d-YYYY-MM-DD. Each visit (the app opened, or brought back
++ * after 30 minutes or more away) makes ONE write that adds to that day's counters:
++ *   opens       +1                 visits
++ *   users       +1 first visit of the day on this phone
++ *   newUsers    +1 first visit ever on this phone
++ *   signedIn    +1 first visit of the day while logged in
++ *   h.hN        +1                 visits started in hour N (0–23, Bangladesh time)
++ *   live.bN     +1                 visits started in 5-minute slot N of the day (0–287), for "এখন অ্যাপে"
++ *   minutes     +m, hm.hN +m       how long the PREVIOUS visit lasted, in minutes, under the hour it started
++ *   views       +v                 recipes opened during the previous visit
++ * The previous visit's length and recipe count are sent with the next visit's write, so there is no
++ * second write when someone leaves. Nothing personal is stored: no user id, no recipe ids.
++ */
++import { AppState, Platform, type AppStateStatus } from 'react-native';
++import { doc, increment, setDoc } from 'firebase/firestore';
++import { auth, db } from './firebase';
++import { localStore } from './localStore';
++
++const GAP_MS = 30 * 60 * 1000;
++const TICK_MS = 60 * 1000;
++const MAX_MINUTES = 180;
++const MAX_VIEWS = 200;
++
++const K = {
++  last: 'stats:lastActive',
++  start: 'stats:visitStart',
++  startHour: 'stats:visitHour',
++  views: 'stats:visitViews',
++  day: 'stats:countedDay',
++  signedDay: 'stats:signedDay',
++  installed: 'stats:installed',
++};
++
++function dhaka(now: number) {
++  const d = new Date(now + 6 * 3600 * 1000);
++  const day = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
++  const hour = d.getUTCHours();
++  const slot = Math.floor((hour * 60 + d.getUTCMinutes()) / 5);
++  return { day, hour, slot };
++}
++
++const num = (k: string) => {
++  const n = Number(localStore.getItem(k) || 0);
++  return Number.isFinite(n) ? n : 0;
++};
++
++let sending = false;
++
++async function startVisit(now: number) {
++  if (sending) return;
++  sending = true;
++  try {
++    const { day, hour, slot } = dhaka(now);
++    const prevStart = num(K.start);
++    const prevLast = num(K.last);
++    const prevMinutes = prevStart && prevLast > prevStart ? Math.min(MAX_MINUTES, Math.round((prevLast - prevStart) / 60000)) : 0;
++    const prevHour = localStore.getItem(K.startHour);
++    const prevViews = Math.min(MAX_VIEWS, num(K.views));
++    const firstToday = localStore.getItem(K.day) !== day;
++    const firstEver = !localStore.getItem(K.installed);
++    const signed = !!auth.currentUser && localStore.getItem(K.signedDay) !== day;
++
++    const data: Record<string, unknown> = {
++      day,
++      opens: increment(1),
++      h: { [`h${hour}`]: increment(1) },
++      live: { [`b${slot}`]: increment(1) },
++    };
++    if (firstToday) data.users = increment(1);
++    if (firstEver) data.newUsers = increment(1);
++    if (signed) data.signedIn = increment(1);
++    if (prevMinutes > 0) {
++      data.minutes = increment(prevMinutes);
++      if (prevHour !== null && /^\d{1,2}$/.test(prevHour)) data.hm = { [`h${prevHour}`]: increment(prevMinutes) };
++    }
++    if (prevViews > 0) data.views = increment(prevViews);
++
++    // The new visit starts now whether or not the write gets through, so a failed write is not repeated.
++    localStore.setItem(K.start, String(now));
++    localStore.setItem(K.last, String(now));
++    localStore.setItem(K.startHour, String(hour));
++    localStore.setItem(K.views, '0');
++    await setDoc(doc(db, 'appStats', `d-${day}`), data, { merge: true });
++    if (firstToday) localStore.setItem(K.day, day);
++    if (firstEver) localStore.setItem(K.installed, String(now));
++    if (signed) localStore.setItem(K.signedDay, day);
++  } catch {
++    // Counting must never get in the way of the app (no internet, rules not published yet …).
++  } finally {
++    sending = false;
++  }
++}
++
++/** Call when a recipe is opened. Counted locally and sent with the next visit. */
++export function noteRecipeView() {
++  localStore.setItem(K.views, String(num(K.views) + 1));
++}
++
++let started = false;
++
++/** Start counting. Safe to call more than once. */
++export function startVisitStats() {
++  // Only the Android app counts; the web preview would add test visits.
++  if (started || Platform.OS === 'web') return;
++  started = true;
++  let timer: ReturnType<typeof setInterval> | null = null;
++  const active = () => {
++    const now = Date.now();
++    if (now - num(K.last) >= GAP_MS || !num(K.start)) void startVisit(now);
++    else localStore.setItem(K.last, String(now));
++    if (!timer) timer = setInterval(() => localStore.setItem(K.last, String(Date.now())), TICK_MS);
++  };
++  const away = () => {
++    localStore.setItem(K.last, String(Date.now()));
++    if (timer) clearInterval(timer);
++    timer = null;
++  };
++  if (AppState.currentState === 'active' || AppState.currentState == null) active();
++  AppState.addEventListener('change', (s: AppStateStatus) => {
++    if (s === 'active') active();
++    else away();
++  });
++}
+-- 
+2.43.0
+

@@ -21,9 +21,11 @@ import {
   type NoticeTone,
 } from '../lib/appConfig';
 import { appConfigSize, saveAppConfig, watchAppConfig, type ConfigState } from '../lib/data/appConfigData';
-import { errText, kbText, toBn } from '../lib/format';
+import { bnDate, errText, kbText, toBn } from '../lib/format';
+import { keepBackup, listBackups, readBackup, type ConfigBackup } from '../lib/configBackups';
+import { PushToAppCard } from './PushToApp';
 import { pickImageDataUrl } from '../lib/image';
-import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, T, Toggle, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, T, Tabs, Toggle, useUi, useWide, type IconName } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const FONT_LABELS: Record<string, string> = {
@@ -66,6 +68,36 @@ const TONES: { key: NoticeTone; label: string }[] = [
 
 const newId = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+type TabKey = 'general' | 'look' | 'home' | 'recipes' | 'ads' | 'reset';
+
+const TABS: { key: TabKey; label: string; icon: IconName }[] = [
+  { key: 'general', label: 'সাধারণ', icon: 'sliders' },
+  { key: 'look', label: 'রং ও লেখা', icon: 'droplet' },
+  { key: 'home', label: 'হোম স্ক্রিন', icon: 'home' },
+  { key: 'recipes', label: 'রেসিপি', icon: 'book-open' },
+  { key: 'ads', label: 'বিজ্ঞাপন', icon: 'dollar-sign' },
+  { key: 'reset', label: 'রিসেট ও ব্যাকআপ', icon: 'rotate-ccw' },
+];
+
+/** What "এই ট্যাব আসল অবস্থায়" puts back on each tab. */
+function tabDefaults(tab: TabKey, d: AppConfig): Partial<AppConfig> {
+  const D = DEFAULT_APP_CONFIG;
+  switch (tab) {
+    case 'general':
+      return { appName: D.appName, tagline: D.tagline, logoUrl: D.logoUrl, showPremiumTab: D.showPremiumTab, showCategoryBar: D.showCategoryBar, adsEnabled: D.adsEnabled, maintenance: D.maintenance, appUpdate: D.appUpdate };
+    case 'look':
+      return { colors: D.colors, recipeFont: D.recipeFont, recipeFontSize: D.recipeFontSize };
+    case 'home':
+      return { homeSections: D.homeSections, banners: D.banners, notices: D.notices };
+    case 'recipes':
+      return { guestFreeLimit: D.guestFreeLimit, adUnlocksPerDay: D.adUnlocksPerDay, bloggerUrl: D.bloggerUrl, catalogRefreshDays: D.catalogRefreshDays };
+    case 'ads':
+      return { ads: D.ads };
+    default:
+      return d;
+  }
+}
+
 export function CustomizeScreen(_: SectionProps) {
   const ui = useUi();
   const wide = useWide();
@@ -73,6 +105,7 @@ export function CustomizeScreen(_: SectionProps) {
   const [draft, setDraft] = useState<AppConfig | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [tab, setTab] = useState<TabKey>('general');
   const dirtyRef = useRef(false);
 
   useEffect(
@@ -91,34 +124,51 @@ export function CustomizeScreen(_: SectionProps) {
 
   const set = (patch: Partial<AppConfig>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
-  const save = async () => {
-    if (!draft) return;
-    if (size > DOC_SOFT_LIMIT) {
+  const store = async (next: AppConfig, why: string): Promise<boolean> => {
+    if (appConfigSize(next) > DOC_SOFT_LIMIT) {
       setSaveError('সব ছবি মিলিয়ে সেটিংস অনেক বড় হয়ে গেছে। কোনো ব্যানার বা লোগোর ছবি ছোট করুন বা বাদ দিন।');
-      return;
+      return false;
     }
     setSaving(true);
     setSaveError('');
     try {
-      const r = await saveAppConfig(draft);
+      if (base && remote.kind === 'ready' && remote.exists) await keepBackup(base, why);
+      const r = await saveAppConfig(next);
       dirtyRef.current = false;
+      setDraft(next);
       if (r === 'without-newer') {
         setSaveError(
           'বাকি সব সেভ হয়েছে, কিন্তু বিজ্ঞাপনের সেটিং, প্রিমিয়াম ট্যাব, Blogger ঠিকানা আর তালিকা নতুন করে পড়ার দিন সেভ হয়নি। এগুলো রাখতে Firebase-এ ডাটাবেসের নতুন নিয়ম (রুলস) পাবলিশ করতে হবে।'
         );
-      } else {
-        ui.toast('সেভ হয়েছে। অ্যাপ খোলা থাকলে কয়েক সেকেন্ডেই বদল দেখা যাবে।');
       }
+      return true;
     } catch (e) {
       const code = (e as { code?: string })?.code || '';
       setSaveError(
         code.includes('permission-denied')
-          ? 'ডাটাবেসের নিয়ম এই সেভ আটকে দিয়েছে। অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন আছে কি না দেখুন। অ্যাডমিন হলে কারণ সম্ভবত এটা: ডাটাবেসের নিয়মে অ্যাপের নতুন কিছু সেটিং (যেমন বিজ্ঞাপন, ফন্ট, সীমা) এখনো যোগ করা হয়নি। নতুন Firebase প্রজেক্টে এটা ঠিক থাকবে।'
+          ? 'ডাটাবেসের নিয়ম এই সেভ আটকে দিয়েছে। অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন আছে কি না দেখুন। অ্যাডমিন হলে কারণ সম্ভবত এটা: Firebase-এ ডাটাবেসের নতুন নিয়ম (রুলস) এখনো পাবলিশ হয়নি।'
           : errText(e)
       );
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const save = async () => {
+    if (draft && (await store(draft, 'সেভের আগে'))) ui.toast('সেভ হয়েছে। ফোনের অ্যাপ পরের বার সেটিংস দেখলেই বদল পাবে।');
+  };
+
+  const resetAll = async () => {
+    const ok = await ui.confirm({
+      title: 'সব সেটিং আসল অবস্থায় ফেরাবেন?',
+      message: 'নাম, লোগো, রং, হোম স্ক্রিন, ব্যানার, নোটিশ, সীমা আর বিজ্ঞাপনের সেটিং সব শুরুর মতো হয়ে যাবে, আর সাথে সাথে অ্যাপে যাবে। এখনকার সেটিংসের একটা কপি এই ডিভাইসে রাখা থাকবে, চাইলে নিচ থেকে ফেরত আনতে পারবেন।',
+      ok: 'হ্যাঁ, রিসেট করুন',
+      danger: true,
+    });
+    if (!ok) return;
+    const next = normalizeAppConfig({ ...DEFAULT_APP_CONFIG, catalogVersion: base?.catalogVersion || 0 });
+    if (await store(next, 'রিসেটের আগে')) ui.toast('সব সেটিং আসল অবস্থায় ফিরেছে।');
   };
 
   if (remote.kind === 'error') {
@@ -136,131 +186,212 @@ export function CustomizeScreen(_: SectionProps) {
     );
   }
 
-  const saveBar = (
-    <Row wrap>
-      {dirty ? <Badge label="সেভ হয়নি এমন বদল আছে" tone="gold" /> : <Badge label="সব সেভ করা" tone="green" />}
-      <Btn label="আগের মতো" kind="secondary" icon="rotate-ccw" disabled={!dirty} onPress={() => base && setDraft(base)} small />
-      <Btn label="সেভ করুন" icon="save" disabled={!dirty} busy={saving} onPress={save} />
-    </Row>
-  );
+  const tabReset =
+    tab === 'reset' ? null : (
+      <View style={{ alignItems: 'flex-end', marginTop: 4 }}>
+        <Btn small kind="ghost" icon="rotate-ccw" label="এই ট্যাব আসল অবস্থায়" onPress={() => set(tabDefaults(tab, draft))} />
+      </View>
+    );
 
   return (
     <View style={{ flex: 1 }}>
-      <Page title="অ্যাপ কাস্টমাইজ" subtitle="এখানে যা বদলাবেন, অ্যাপে নতুন আপডেট ছাড়াই তা দেখা যাবে।" right={saveBar}>
+      <Page title="অ্যাপ কাস্টমাইজ" subtitle="এখানে যা বদলাবেন, অ্যাপে নতুন আপডেট ছাড়াই তা দেখা যাবে।" right={dirty ? <Badge label="সেভ হয়নি এমন বদল আছে" tone="gold" /> : <Badge label="সব সেভ করা" tone="green" />}>
         {saveError ? <Note tone="error" text={saveError} /> : null}
         {remote.kind === 'ready' && !remote.exists ? <Note tone="info" text="ডাটাবেসে এখনো অ্যাপের সেটিংস নেই, অ্যাপ আসল সেটিংসে চলছে। প্রথমবার সেভ করলে তৈরি হবে।" /> : null}
 
-        <Grid min={wide ? 420 : 300}>
-          <Card>
-            <H2>অ্যাপের নাম ও লোগো</H2>
-            <Field label="অ্যাপের নাম" value={draft.appName} onChange={(v) => set({ appName: v.slice(0, 40) })} max={40} />
-            <Field label="ছোট লাইন (ট্যাগলাইন)" value={draft.tagline} onChange={(v) => set({ tagline: v.slice(0, 120) })} max={120} />
-            <T size={13} weight="semibold" style={{ marginBottom: 6 }}>
-              লোগো
-            </T>
-            <Row>
-              {draft.logoUrl ? (
-                <Image source={{ uri: draft.logoUrl }} style={{ width: 72, height: 72, borderRadius: 12, backgroundColor: '#F3F4F6' }} resizeMode="contain" />
-              ) : (
-                <View style={{ width: 72, height: 72, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
-                  <Muted size={11}>অ্যাপের নিজের</Muted>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+
+        {tab === 'general' ? (
+          <Grid min={wide ? 420 : 300}>
+            <Card>
+              <H2>অ্যাপের নাম ও লোগো</H2>
+              <Field label="অ্যাপের নাম" value={draft.appName} onChange={(v) => set({ appName: v.slice(0, 40) })} max={40} />
+              <Field label="ছোট লাইন (ট্যাগলাইন)" value={draft.tagline} onChange={(v) => set({ tagline: v.slice(0, 120) })} max={120} />
+              <T size={13} weight="semibold" style={{ marginBottom: 6 }}>
+                লোগো
+              </T>
+              <Row>
+                {draft.logoUrl ? (
+                  <Image source={{ uri: draft.logoUrl }} style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: '#F3F1EA' }} resizeMode="contain" />
+                ) : (
+                  <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: '#F3F1EA', alignItems: 'center', justifyContent: 'center' }}>
+                    <Muted size={11}>অ্যাপের নিজের</Muted>
+                  </View>
+                )}
+                <View style={{ gap: 6 }}>
+                  <Btn
+                    small
+                    kind="secondary"
+                    icon="upload"
+                    label="নতুন লোগো"
+                    onPress={async () => {
+                      try {
+                        const url = await pickImageDataUrl({ maxChars: LOGO_MAX_CHARS, maxSide: 512, png: true });
+                        if (url) set({ logoUrl: url });
+                      } catch (e) {
+                        ui.toast(errText(e), 'error');
+                      }
+                    }}
+                  />
+                  {draft.logoUrl ? <Btn small kind="ghost" label="অ্যাপের নিজের লোগো" onPress={() => set({ logoUrl: '' })} /> : null}
                 </View>
-              )}
-              <View style={{ gap: 6 }}>
-                <Btn
-                  small
-                  kind="secondary"
-                  icon="upload"
-                  label="নতুন লোগো"
-                  onPress={async () => {
-                    try {
-                      const url = await pickImageDataUrl({ maxChars: LOGO_MAX_CHARS, maxSide: 512, png: true });
-                      if (url) set({ logoUrl: url });
-                    } catch (e) {
-                      ui.toast(errText(e), 'error');
-                    }
-                  }}
+              </Row>
+            </Card>
+
+            <Card>
+              <H2>চালু / বন্ধ</H2>
+              <Toggle label="গুগল বিজ্ঞাপন দেখাবে" hint="গেস্ট আর ফ্রি ইউজারদের ব্যানার, পুরো-স্ক্রিন বিজ্ঞাপন আর বিজ্ঞাপন দেখে আনলক। মেম্বাররা বিজ্ঞাপন দেখে না।" value={draft.adsEnabled} onChange={(v) => set({ adsEnabled: v })} />
+              <Toggle label="নিচের বারে প্রিমিয়াম ট্যাব" hint="সব প্রিমিয়াম রেসিপি এক জায়গায়।" value={draft.showPremiumTab} onChange={(v) => set({ showPremiumTab: v })} />
+              <Toggle label="সাজেস্ট করা ক্যাটাগরি দেখাবে" hint="হোমের ছোট ক্যাটাগরি সারি আর ভাসমান চিপ" value={draft.showCategoryBar} onChange={(v) => set({ showCategoryBar: v })} />
+            </Card>
+
+            <Card>
+              <H2>মেইনটেন্যান্স মোড</H2>
+              <Toggle label="অ্যাপ সাময়িক বন্ধ রাখুন" hint="চালু করলে অ্যাপে শুধু নিচের বার্তা দেখাবে, আর কিছু খুলবে না।" value={draft.maintenance.enabled} onChange={(v) => set({ maintenance: { ...draft.maintenance, enabled: v } })} />
+              <View style={{ height: 10 }} />
+              <Field label="বার্তা" value={draft.maintenance.message} onChange={(v) => set({ maintenance: { ...draft.maintenance, message: v.slice(0, 300) } })} multiline max={300} />
+              {draft.maintenance.enabled ? <Note tone="warn" text="সেভ করলেই সবার অ্যাপ বন্ধ দেখাবে।" /> : null}
+            </Card>
+
+            <Card>
+              <H2>আপডেটের অনুরোধ</H2>
+              <NumField label="এই ভার্সন কোডের নিচে হলে আপডেট করতে বলবে (এড়ানো যাবে)" value={draft.appUpdate.latestVersionCode} onChange={(n) => set({ appUpdate: { ...draft.appUpdate, latestVersionCode: n } })} hint="০ = বন্ধ" />
+              <NumField label="এই ভার্সন কোডের নিচে হলে আপডেট ছাড়া চলবে না" value={draft.appUpdate.minVersionCode} onChange={(n) => set({ appUpdate: { ...draft.appUpdate, minVersionCode: n } })} hint="০ = বন্ধ। সাবধানে দিন: পুরনো অ্যাপ সব বন্ধ হয়ে যাবে।" />
+              <Field label="বার্তা" value={draft.appUpdate.message} onChange={(v) => set({ appUpdate: { ...draft.appUpdate, message: v.slice(0, 300) } })} multiline max={300} />
+              <Field label="প্লে স্টোরের লিংক" value={draft.appUpdate.storeUrl} onChange={(v) => set({ appUpdate: { ...draft.appUpdate, storeUrl: v.trim().slice(0, 300) } })} placeholder="https://play.google.com/store/apps/details?id=com.rannashikhun.app" />
+            </Card>
+          </Grid>
+        ) : null}
+
+        {tab === 'look' ? (
+          <>
+            <ColorsCard colors={draft.colors} onChange={(colors) => set({ colors })} />
+            <Card style={{ marginBottom: 14 }}>
+              <H2>রেসিপি পেজের লেখা</H2>
+              <T size={13} weight="semibold" style={{ marginBottom: 6 }}>
+                ফন্ট
+              </T>
+              <Chips options={['', ...RECIPE_FONT_KEYS].map((k) => ({ key: k, label: FONT_LABELS[k] || k }))} value={draft.recipeFont} onChange={(k) => set({ recipeFont: k })} />
+              <T size={13} weight="semibold" style={{ marginTop: 14, marginBottom: 6 }}>
+                লেখার আকার
+              </T>
+              <Chips options={['', ...RECIPE_FONT_SIZE_KEYS].map((k) => ({ key: k, label: k ? `${toBn(k)}%` : 'ওয়েবসাইটের মতো' }))} value={draft.recipeFontSize} onChange={(k) => set({ recipeFontSize: k })} />
+            </Card>
+          </>
+        ) : null}
+
+        {tab === 'home' ? (
+          <>
+            <HomeSectionsCard config={draft} onChange={(homeSections) => set({ homeSections })} />
+            <BannersCard banners={draft.banners} onChange={(banners) => set({ banners })} />
+            <NoticesCard notices={draft.notices} onChange={(notices) => set({ notices })} />
+          </>
+        ) : null}
+
+        {tab === 'recipes' ? (
+          <>
+            <PushToAppCard />
+            <Grid min={wide ? 420 : 300}>
+              <Card>
+                <H2>রেসিপি পড়ার সীমা</H2>
+                <NumField label="লগইন ছাড়া (গেস্ট) কয়টা ফ্রি রেসিপি পড়তে পারবে" value={draft.guestFreeLimit} min={0} max={100} onChange={(n) => set({ guestFreeLimit: n })} hint="এর পরের রেসিপি খুললে লগইন করতে বলবে। লগইন করা ইউজার সব ফ্রি রেসিপি পড়তে পারে।" />
+                <NumField label="ফ্রি ইউজার দিনে কয়টা প্রিমিয়াম রেসিপি বিজ্ঞাপন দেখে খুলতে পারবে" value={draft.adUnlocksPerDay} min={0} max={20} onChange={(n) => set({ adUnlocksPerDay: n })} hint="০ দিলে বিজ্ঞাপন দেখে আনলক বন্ধ থাকবে। দিন গোনা হয় বাংলাদেশ সময়ে।" />
+              </Card>
+              <Card>
+                <H2>রেসিপি কোথা থেকে আসে</H2>
+                <Field
+                  label="Blogger সাইটের ঠিকানা"
+                  value={draft.bloggerUrl}
+                  onChange={(v) => set({ bloggerUrl: v.trim() })}
+                  placeholder="https://ranna-shikhun.blogspot.com"
+                  hint="ফ্রি রেসিপি অ্যাপে এই Blogger সাইট থেকে আসে। https:// দিয়ে শুরু হতে হবে।"
+                  max={200}
                 />
-                {draft.logoUrl ? <Btn small kind="ghost" label="অ্যাপের নিজের লোগো" onPress={() => set({ logoUrl: '' })} /> : null}
-              </View>
-            </Row>
-          </Card>
+                <NumField
+                  label="কত দিন পরপর অ্যাপ প্রিমিয়াম রেসিপির তালিকা নিজে থেকে নতুন করে পড়বে"
+                  value={draft.catalogRefreshDays}
+                  min={1}
+                  max={30}
+                  onChange={(n) => set({ catalogRefreshDays: n })}
+                  hint="ক্যাটাগরি, টিপস, ব্লগ আর প্রিমিয়াম রেসিপির তালিকা। বেশি দিন দিলে ডাটাবেস কম পড়া হয়। দরকার হলে উপরের বোতাম দিয়ে আগেই পাঠাতে পারেন।"
+                />
+              </Card>
+            </Grid>
+          </>
+        ) : null}
 
-          <Card>
-            <H2>চালু / বন্ধ</H2>
-            <Toggle label="গুগল বিজ্ঞাপন দেখাবে" hint="গেস্ট আর ফ্রি ইউজারদের ব্যানার, পুরো-স্ক্রিন বিজ্ঞাপন আর বিজ্ঞাপন দেখে আনলক। মেম্বাররা বিজ্ঞাপন দেখে না।" value={draft.adsEnabled} onChange={(v) => set({ adsEnabled: v })} />
-            <Toggle label="নিচের বারে প্রিমিয়াম ট্যাব" hint="সব প্রিমিয়াম রেসিপি এক জায়গায়।" value={draft.showPremiumTab} onChange={(v) => set({ showPremiumTab: v })} />
-            <Toggle label="সাজেস্ট করা ক্যাটাগরি দেখাবে" hint="হোমের ছোট ক্যাটাগরি সারি আর ভাসমান চিপ" value={draft.showCategoryBar} onChange={(v) => set({ showCategoryBar: v })} />
-            <Toggle label="ডার্ক মোড চলবে" value={draft.darkModeAllowed} onChange={(v) => set({ darkModeAllowed: v })} />
-          </Card>
+        {tab === 'ads' ? <AdsCard ads={draft.ads} onChange={(ads) => set({ ads })} /> : null}
 
-          <Card>
-            <H2>রেসিপি পড়ার সীমা</H2>
-            <NumField label="লগইন ছাড়া (গেস্ট) কয়টা ফ্রি রেসিপি পড়তে পারবে" value={draft.guestFreeLimit} min={0} max={100} onChange={(n) => set({ guestFreeLimit: n })} hint="এর পরের রেসিপি খুললে লগইন করতে বলবে। লগইন করা ইউজার সব ফ্রি রেসিপি পড়তে পারে।" />
-            <NumField label="ফ্রি ইউজার দিনে কয়টা প্রিমিয়াম রেসিপি বিজ্ঞাপন দেখে খুলতে পারবে" value={draft.adUnlocksPerDay} min={0} max={20} onChange={(n) => set({ adUnlocksPerDay: n })} hint="০ দিলে বিজ্ঞাপন দেখে আনলক বন্ধ থাকবে। দিন গোনা হয় বাংলাদেশ সময়ে।" />
-          </Card>
+        {tab === 'reset' ? <ResetTab busy={saving} onResetAll={resetAll} onLoad={(c) => setDraft(normalizeAppConfig({ ...c, catalogVersion: base?.catalogVersion || 0 }))} /> : null}
 
-          <Card>
-            <H2>রেসিপি কোথা থেকে আসে</H2>
-            <Field
-              label="Blogger সাইটের ঠিকানা"
-              value={draft.bloggerUrl}
-              onChange={(v) => set({ bloggerUrl: v.trim() })}
-              placeholder="https://ranna-shikhun.blogspot.com"
-              hint="ফ্রি রেসিপি অ্যাপে এই Blogger সাইট থেকে আসে। https:// দিয়ে শুরু হতে হবে।"
-              max={200}
-            />
-            <NumField
-              label="কত দিন পরপর অ্যাপ প্রিমিয়াম রেসিপির তালিকা নতুন করে পড়বে"
-              value={draft.catalogRefreshDays}
-              min={1}
-              max={30}
-              onChange={(n) => set({ catalogRefreshDays: n })}
-              hint="ক্যাটাগরি, টিপস, ব্লগ আর প্রিমিয়াম রেসিপির তালিকা। বেশি দিন দিলে ডাটাবেস কম পড়া হয়, তবে নতুন রেসিপি দেরিতে দেখাবে।"
-            />
-          </Card>
-
-          <AdsCard ads={draft.ads} onChange={(ads) => set({ ads })} />
-
-          <Card>
-            <H2>রেসিপি পেজের লেখা</H2>
-            <T size={13} weight="semibold" style={{ marginBottom: 6 }}>
-              ফন্ট
-            </T>
-            <Chips options={['', ...RECIPE_FONT_KEYS].map((k) => ({ key: k, label: FONT_LABELS[k] || k }))} value={draft.recipeFont} onChange={(k) => set({ recipeFont: k })} />
-            <T size={13} weight="semibold" style={{ marginTop: 14, marginBottom: 6 }}>
-              লেখার আকার
-            </T>
-            <Chips options={['', ...RECIPE_FONT_SIZE_KEYS].map((k) => ({ key: k, label: k ? `${toBn(k)}%` : 'ওয়েবসাইটের মতো' }))} value={draft.recipeFontSize} onChange={(k) => set({ recipeFontSize: k })} />
-          </Card>
-        </Grid>
-
-        <ColorsCard colors={draft.colors} onChange={(colors) => set({ colors })} />
-        <HomeSectionsCard config={draft} onChange={(homeSections) => set({ homeSections })} />
-        <BannersCard banners={draft.banners} onChange={(banners) => set({ banners })} />
-        <NoticesCard notices={draft.notices} onChange={(notices) => set({ notices })} />
-
-        <Grid min={wide ? 420 : 300}>
-          <Card>
-            <H2>মেইনটেন্যান্স মোড</H2>
-            <Toggle label="অ্যাপ সাময়িক বন্ধ রাখুন" hint="চালু করলে অ্যাপে শুধু নিচের বার্তা দেখাবে, আর কিছু খুলবে না।" value={draft.maintenance.enabled} onChange={(v) => set({ maintenance: { ...draft.maintenance, enabled: v } })} />
-            <View style={{ height: 10 }} />
-            <Field label="বার্তা" value={draft.maintenance.message} onChange={(v) => set({ maintenance: { ...draft.maintenance, message: v.slice(0, 300) } })} multiline max={300} />
-            {draft.maintenance.enabled ? <Note tone="warn" text="সেভ করলেই সবার অ্যাপ বন্ধ দেখাবে।" /> : null}
-          </Card>
-          <Card>
-            <H2>আপডেটের অনুরোধ</H2>
-            <NumField label="এই ভার্সন কোডের নিচে হলে আপডেট করতে বলবে (এড়ানো যাবে)" value={draft.appUpdate.latestVersionCode} onChange={(n) => set({ appUpdate: { ...draft.appUpdate, latestVersionCode: n } })} hint="০ = বন্ধ" />
-            <NumField label="এই ভার্সন কোডের নিচে হলে আপডেট ছাড়া চলবে না" value={draft.appUpdate.minVersionCode} onChange={(n) => set({ appUpdate: { ...draft.appUpdate, minVersionCode: n } })} hint="০ = বন্ধ। সাবধানে দিন: পুরনো অ্যাপ সব বন্ধ হয়ে যাবে।" />
-            <Field label="বার্তা" value={draft.appUpdate.message} onChange={(v) => set({ appUpdate: { ...draft.appUpdate, message: v.slice(0, 300) } })} multiline max={300} />
-            <Field label="প্লে স্টোরের লিংক" value={draft.appUpdate.storeUrl} onChange={(v) => set({ appUpdate: { ...draft.appUpdate, storeUrl: v.trim().slice(0, 300) } })} placeholder="https://play.google.com/store/apps/details?id=com.rannashikhun.app" />
-          </Card>
-        </Grid>
-
-        <Muted size={12}>সেটিংসের আকার: {kbText(size)} (সর্বোচ্চ প্রায় ৯৫০ KB)</Muted>
-        <View style={{ marginTop: 16, alignItems: 'flex-end' }}>{saveBar}</View>
+        {tabReset}
+        <Muted size={12} style={{ marginTop: 8 }}>সেটিংসের আকার: {kbText(size)} (সর্বোচ্চ প্রায় ৯৫০ KB)</Muted>
       </Page>
+
+      {dirty ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: wide ? 14 : 10, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border }}>
+          <Row wrap style={{ justifyContent: 'flex-end', maxWidth: 1240, width: '100%', alignSelf: 'center' }}>
+            <Muted size={13} style={{ flex: 1, minWidth: 160 }}>
+              সেভ হয়নি এমন বদল আছে
+            </Muted>
+            <Btn label="বাদ দিন" kind="secondary" icon="x" onPress={() => base && setDraft(base)} small />
+            <Btn label="সেভ করুন" icon="save" busy={saving} onPress={save} />
+          </Row>
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+function ResetTab({ busy, onResetAll, onLoad }: { busy: boolean; onResetAll: () => void; onLoad: (c: AppConfig) => void }) {
+  const ui = useUi();
+  const [list, setList] = useState<ConfigBackup[] | null>(null);
+  useEffect(() => {
+    listBackups().then(setList);
+  }, [busy]);
+  return (
+    <Grid min={300}>
+      <Card>
+        <H2>এক ক্লিকে আসল সেটিং</H2>
+        <Muted size={13} style={{ marginBottom: 12 }}>
+          ভুল কিছু হয়ে গেলে সব সেটিং অ্যাপের শুরুর অবস্থায় ফেরাতে পারেন। সাথে সাথে সেভ হবে আর অ্যাপে যাবে। প্রতিটা ট্যাবের নিচে শুধু সেই ট্যাব ফেরানোর বোতামও আছে।
+        </Muted>
+        <Btn kind="danger" icon="rotate-ccw" label="সব আসল অবস্থায় ফেরান" busy={busy} onPress={onResetAll} />
+      </Card>
+      <Card>
+        <H2>আগের সেটিংস (এই ডিভাইসে রাখা)</H2>
+        <Muted size={13} style={{ marginBottom: 8 }}>
+          প্রতিবার সেভ বা রিসেটের আগে আগের সেটিংসের কপি রাখা হয়। শেষ ৩টা থাকে। খুললে ফর্মে বসবে, তারপর সেভ চাপলে অ্যাপে যাবে।
+        </Muted>
+        {!list ? (
+          <Loading />
+        ) : list.length === 0 ? (
+          <Muted>এখনো কোনো কপি নেই।</Muted>
+        ) : (
+          list.map((b) => (
+            <Row key={b.at} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+              <View style={{ flex: 1 }}>
+                <T size={14} weight="semibold">
+                  {bnDate(b.at, true)}
+                </T>
+                <Muted size={12}>{b.why}</Muted>
+              </View>
+              <Btn
+                small
+                kind="secondary"
+                label="খুলুন"
+                onPress={async () => {
+                  const c = await readBackup(b.at).catch(() => null);
+                  if (!c) return ui.toast('এই কপিটা আর পাওয়া যাচ্ছে না।', 'error');
+                  onLoad(c);
+                  ui.toast('আগের সেটিংস ফর্মে বসেছে। ঠিক থাকলে সেভ করুন।');
+                }}
+              />
+            </Row>
+          ))
+        )}
+      </Card>
+    </Grid>
   );
 }
 

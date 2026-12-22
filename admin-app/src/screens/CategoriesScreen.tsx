@@ -13,6 +13,7 @@ import { errText, toBn } from '../lib/format';
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Field, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
+import { PushToAppCard } from './PushToApp';
 
 const ICON_MAX = 150000;
 
@@ -67,6 +68,7 @@ export function CategoriesScreen(_: SectionProps) {
       subtitle="অ্যাপের ক্যাটাগরি বারে যা দেখায়। উপর-নিচ করে সাজান, লুকান বা নতুন যোগ করুন।"
       right={<Btn label="নতুন ক্যাটাগরি" icon="plus" onPress={() => setEdit(newCat())} />}
     >
+      <PushToAppCard what="ক্যাটাগরি" />
       {error ? <Note tone="error" text={error} /> : null}
       {!cats ? (
         <Loading />

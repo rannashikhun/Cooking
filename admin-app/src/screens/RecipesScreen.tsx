@@ -23,6 +23,7 @@ import { displayImageUrl, pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 import { BloggerPostSheet } from './BloggerPostSheet';
+import { PushToAppCard } from './PushToApp';
 
 const FILTERS: { key: RecipeFilter; label: string }[] = [
   { key: 'all', label: 'সব' },
@@ -100,6 +101,7 @@ export function RecipesScreen(_: SectionProps) {
       subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি আর ফিচার্ড এখান থেকে।"
       right={<Btn label="নতুন রেসিপি" icon="plus" onPress={() => setEditId('')} />}
     >
+      <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" />
       <Card>
         <Row wrap style={{ alignItems: 'flex-end' }}>
           <Field

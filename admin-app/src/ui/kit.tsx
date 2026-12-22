@@ -23,22 +23,29 @@ import {
 import { Feather } from '@expo/vector-icons';
 
 export const C = {
-  bg: '#F4F6F2',
+  bg: '#F6F4EE',
   surface: '#FFFFFF',
-  primary: '#1B4D24',
-  primaryDark: '#143A1B',
-  primarySoft: '#E7F1E8',
-  accent: '#B92B27',
-  accentSoft: '#FBEAEA',
-  gold: '#B7791F',
-  goldSoft: '#FDF3E1',
-  blue: '#2563EB',
-  blueSoft: '#E8EFFD',
-  text: '#1F2937',
-  muted: '#6B7280',
-  faint: '#9CA3AF',
-  border: '#E5E7EB',
+  primary: '#17462A',
+  primaryDark: '#0F2F1C',
+  primarySoft: '#E6F0E8',
+  accent: '#B4322C',
+  accentSoft: '#FBECEA',
+  gold: '#B8862B',
+  goldSoft: '#FBF2DF',
+  blue: '#2D5BD0',
+  blueSoft: '#EAF0FC',
+  text: '#1E2A22',
+  muted: '#68716B',
+  faint: '#A3AAA5',
+  border: '#E8E4DA',
+  sidebar: '#0F2F1C',
 };
+
+/** Soft shadow for cards: works on web (boxShadow) and Android (elevation). */
+const SHADOW: ViewStyle =
+  Platform.OS === 'web'
+    ? ({ boxShadow: '0 1px 2px rgba(23,70,42,0.05), 0 6px 18px rgba(23,70,42,0.06)' } as ViewStyle)
+    : { elevation: 2, shadowColor: '#17462A', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } };
 
 export const F = {
   regular: 'HindSiliguri_400Regular',
@@ -85,7 +92,7 @@ export function T({
 }
 
 export const H1 = ({ children }: { children: ReactNode }) => (
-  <T size={24} weight="bold" style={{ marginBottom: 4 }}>
+  <T size={26} weight="bold" style={{ marginBottom: 2, letterSpacing: 0.2 }}>
     {children}
   </T>
 );
@@ -113,8 +120,9 @@ export function Page({ title, subtitle, right, children }: { title: string; subt
       contentContainerStyle={{ padding: wide ? 28 : 14, paddingBottom: 80, maxWidth: 1240, width: '100%', alignSelf: 'center' }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', gap: 10, marginBottom: 18 }}>
+      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-end' : 'stretch', gap: 10, marginBottom: 20 }}>
         <View style={{ flex: 1 }}>
+          <View style={{ width: 34, height: 4, borderRadius: 2, backgroundColor: C.gold, marginBottom: 10 }} />
           <H1>{title}</H1>
           {subtitle ? <Muted size={14}>{subtitle}</Muted> : null}
         </View>
@@ -316,11 +324,30 @@ export function Toggle({ label, value, onChange, hint, disabled }: { label: stri
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: '#8BBF92', false: '#D1D5DB' }}
+        trackColor={{ true: '#8DB89A', false: '#D6D3CA' }}
         thumbColor={value ? C.primary : '#fff'}
         {...(Platform.OS === 'web' ? ({ activeThumbColor: C.primary } as object) : {})}
       />
     </Pressable>
+  );
+}
+
+/** Tabs for splitting a long page. Scrolls sideways on a phone. */
+export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: string; icon: IconName }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 16 }} contentContainerStyle={s.tabs}>
+      {tabs.map((t) => {
+        const on = t.key === value;
+        return (
+          <Pressable key={t.key} onPress={() => onChange(t.key)} style={({ pressed }) => [s.tab, on && s.tabOn, { opacity: pressed ? 0.85 : 1 }]}>
+            <Feather name={t.icon} size={15} color={on ? '#fff' : C.muted} />
+            <T size={14} weight="semibold" color={on ? '#fff' : C.text}>
+              {t.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -508,10 +535,14 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
 export const s = StyleSheet.create({
   card: {
     backgroundColor: C.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: C.border,
+    ...SHADOW,
   },
+  tabs: { flexDirection: 'row', gap: 6, padding: 5, backgroundColor: '#ECE8DD', borderRadius: 14 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 38, borderRadius: 10 },
+  tabOn: { backgroundColor: C.primary, ...SHADOW },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -519,7 +550,7 @@ export const s = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 16,
     height: 42,
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1,
   },
   btnSmall: { height: 34, paddingHorizontal: 11, borderRadius: 9 },
@@ -533,7 +564,7 @@ export const s = StyleSheet.create({
     fontFamily: F.regular,
     fontSize: 15,
     color: C.text,
-    backgroundColor: '#FCFCFB',
+    backgroundColor: '#FDFCF9',
   },
   toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F2EF' },
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },

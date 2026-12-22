@@ -1,4 +1,4 @@
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { fb } from '../firebase';
 import { normalizeAppConfig, type AppConfig } from '../appConfig';
 
@@ -26,7 +26,7 @@ export async function readAppConfig(): Promise<AppConfig> {
 export const appConfigSize = (c: AppConfig) => JSON.stringify(c).length;
 
 /** Fields added on 2026-12-21. Until the new database rules are published, the database refuses them. */
-export const NEWER_FIELDS = ['showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'ads'] as const;
+export const NEWER_FIELDS = ['showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'catalogVersion', 'ads'] as const;
 
 /**
  * Saves the whole document. If the database refuses it and the newer fields are
@@ -36,6 +36,7 @@ export const NEWER_FIELDS = ['showPremiumTab', 'bloggerUrl', 'catalogRefreshDays
 export async function saveAppConfig(config: AppConfig): Promise<'saved' | 'without-newer'> {
   const { db, paths, auth } = fb();
   const clean = normalizeAppConfig(config) as unknown as Record<string, unknown>;
+  if (!clean.catalogVersion) delete clean.catalogVersion;
   const ref = doc(db, paths.appConfig[0], paths.appConfig[1]);
   const meta = { updatedBy: auth.currentUser?.uid || '', updatedAt: serverTimestamp() };
   try {
@@ -48,4 +49,32 @@ export async function saveAppConfig(config: AppConfig): Promise<'saved' | 'witho
     await setDoc(ref, { ...older, ...meta });
     return 'without-newer';
   }
+}
+
+/**
+ * "অ্যাপে এখনই পাঠান": phones read categories, tips, blog posts and the premium recipe list again the next time
+ * they check the settings (about every 15 minutes while open), instead of waiting catalogRefreshDays days.
+ */
+export async function pushCatalogToApp(): Promise<number> {
+  const { db, paths, auth } = fb();
+  const version = Date.now();
+  await updateDoc(doc(db, paths.appConfig[0], paths.appConfig[1]), {
+    catalogVersion: version,
+    updatedBy: auth.currentUser?.uid || '',
+    updatedAt: serverTimestamp(),
+  });
+  return version;
+}
+
+/** Documents one phone reads when it re-reads the catalog. */
+export async function catalogReadsPerPhone(): Promise<number> {
+  const { db, paths } = fb();
+  const count = async (q: Parameters<typeof getCountFromServer>[0]) => (await getCountFromServer(q)).data().count;
+  const [premium, cats, tips, blog] = await Promise.all([
+    count(query(collection(db, paths.recipes), where('isPremium', '==', true))),
+    count(collection(db, paths.categories)),
+    count(collection(db, 'tips')).catch(() => 0),
+    count(collection(db, 'blogPosts')).catch(() => 0),
+  ]);
+  return premium + cats + tips + blog + 2;
 }

@@ -6,6 +6,7 @@ import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
 import { C, IconBtn, Muted, T, useWide, type IconName } from '../ui/kit';
 import { DashboardScreen } from './DashboardScreen';
+import { VisitorsScreen } from './VisitorsScreen';
 import { CustomizeScreen } from './CustomizeScreen';
 import { RecipesScreen } from './RecipesScreen';
 import { CategoriesScreen } from './CategoriesScreen';
@@ -15,7 +16,7 @@ import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 
-export type SectionKey = 'dashboard' | 'customize' | 'recipes' | 'categories' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'categories' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -23,6 +24,7 @@ export interface SectionProps {
 
 const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; Comp: ComponentType<SectionProps> }[] = [
   { key: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'grid', adminOnly: true, Comp: DashboardScreen },
+  { key: 'visitors', label: 'ভিজিটর', icon: 'activity', adminOnly: true, Comp: VisitorsScreen },
   { key: 'customize', label: 'অ্যাপ কাস্টমাইজ', icon: 'sliders', adminOnly: true, Comp: CustomizeScreen },
   { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, Comp: RecipesScreen },
   { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
@@ -49,12 +51,12 @@ export function Shell() {
   const nav = (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 14 }}>
-        <Image source={require('../../assets/logo-icon.png')} style={{ width: 46, height: 30 }} resizeMode="contain" />
+        <Image source={require('../../assets/icon-tile.png')} style={{ width: 42, height: 42, borderRadius: 11 }} resizeMode="contain" />
         <View style={{ flex: 1 }}>
           <T size={16} weight="bold" color="#fff">
             রান্না শিখুন
           </T>
-          <T size={12} color="#C8DCCB">
+          <T size={12} color="#E3C77E">
             অ্যাপ অ্যাডমিন
           </T>
         </View>
@@ -72,11 +74,13 @@ export function Shell() {
                 gap: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 11,
-                borderRadius: 11,
-                backgroundColor: on ? 'rgba(255,255,255,0.14)' : pressed ? 'rgba(255,255,255,0.07)' : 'transparent',
+                borderRadius: 12,
+                borderLeftWidth: 3,
+                borderLeftColor: on ? '#D9B25C' : 'transparent',
+                backgroundColor: on ? 'rgba(255,255,255,0.12)' : pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
               })}
             >
-              <Feather name={x.icon} size={18} color={on ? '#fff' : '#C8DCCB'} />
+              <Feather name={x.icon} size={18} color={on ? '#E3C77E' : '#B9CFBE'} />
               <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'}>
                 {x.label}
               </T>
@@ -99,7 +103,7 @@ export function Shell() {
   if (wide) {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
-        <View style={{ width: 248, backgroundColor: C.primaryDark }}>{nav}</View>
+        <View style={{ width: 248, backgroundColor: C.sidebar }}>{nav}</View>
         <View style={{ flex: 1 }}>
           <Comp key={sec.key} go={go} />
         </View>
@@ -108,7 +112,7 @@ export function Shell() {
   }
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: C.primaryDark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: C.sidebar }}>
         <IconBtn icon="menu" color="#fff" onPress={() => setMenuOpen(true)} label="মেনু" />
         <Feather name={sec.icon} size={17} color="#C8DCCB" />
         <T size={16} weight="bold" color="#fff" style={{ flex: 1 }}>
@@ -120,7 +124,7 @@ export function Shell() {
       </View>
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View style={{ width: 270, backgroundColor: C.primaryDark }}>{nav}</View>
+          <View style={{ width: 270, backgroundColor: C.sidebar }}>{nav}</View>
           <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setMenuOpen(false)}>
             <Muted> </Muted>
           </Pressable>

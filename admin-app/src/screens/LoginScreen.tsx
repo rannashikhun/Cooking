@@ -68,7 +68,7 @@ export function LoginScreen() {
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 18 }} keyboardShouldPersistTaps="handled">
         <Card style={{ width: '100%', maxWidth: 420 }} pad={24}>
           <View style={{ alignItems: 'center', marginBottom: 14 }}>
-            <Image source={require('../../assets/logo-icon.png')} style={{ width: 92, height: 60 }} resizeMode="contain" />
+            <Image source={require('../../assets/icon-tile.png')} style={{ width: 84, height: 84, borderRadius: 22 }} resizeMode="contain" />
             <T size={22} weight="bold" style={{ marginTop: 8 }}>
               রান্না শিখুন অ্যাডমিন
             </T>
