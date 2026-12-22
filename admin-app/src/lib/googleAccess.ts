@@ -81,7 +81,7 @@ async function ask(): Promise<Held> {
   let email = GoogleSignin.getCurrentUser()?.user.email || '';
   if (!email) {
     const res = await GoogleSignin.signIn();
-    if (!isSuccessResponse(res)) throw new Error('Google অ্যাকাউন্ট যুক্ত করা হয়নি।');
+    if (!isSuccessResponse(res)) throw new Error('Google অ্যাকাউন্ট বেছে নেওয়া হয়নি, তাই অনুমতি পাওয়া যায়নি। আবার চেষ্টা করুন।');
     email = res.data.user.email;
   } else {
     await GoogleSignin.addScopes({ scopes });
@@ -131,8 +131,28 @@ export async function googleFetch(url: string, init: RequestInit = {}): Promise<
   throw new GoogleApiError(res.status, message, reason);
 }
 
+/** Plain Bangla for a failed Google sign-in (Android, the web popup, the Windows browser page), or null. */
+export function signInErrorText(e: unknown): string | null {
+  const code = String((e as { code?: unknown })?.code ?? '');
+  const msg = e instanceof Error ? e.message : String(e);
+  if (code === '10' || code === 'DEVELOPER_ERROR' || /DEVELOPER_ERROR/i.test(msg)) {
+    return 'মোবাইল অ্যাডমিন অ্যাপে Google অ্যাকাউন্ট যুক্ত করা যাচ্ছে না, কারণ Firebase-এ এই অ্যাপের SHA-1 আঙুলছাপ যোগ করা নেই। ততক্ষণ Windows সফটওয়্যার থেকে সাইট ও অ্যাপে পাঠান।';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'SIGN_IN_CANCELLED' || code === '12501') {
+    return 'Google-এর জানালা বন্ধ হয়ে গেছে, তাই অনুমতি পাওয়া যায়নি। আবার চেষ্টা করে শেষ পর্যন্ত "Continue" চাপুন।';
+  }
+  if (code === 'auth/popup-blocked') return 'Google-এর জানালা আটকে গেছে (পপআপ বন্ধ)। পপআপ চালু করে আবার চেষ্টা করুন।';
+  if (code === 'auth/unauthorized-domain') return 'এই ঠিকানা থেকে Google অনুমতি নেওয়া যায় না। Windows সফটওয়্যার থেকে চেষ্টা করুন।';
+  if (code === 'auth/network-request-failed' || code === 'NETWORK_ERROR' || code === '7') return 'ইন্টারনেট সংযোগ পাওয়া যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।';
+  if (code === 'PLAY_SERVICES_NOT_AVAILABLE') return 'ফোনে Google Play সার্ভিস চালু বা আপডেট করা নেই।';
+  if (code.startsWith('auth/')) return `Google অনুমতি পাওয়া যায়নি (${code})। আবার চেষ্টা করুন।`;
+  return null;
+}
+
 /** Plain Bangla for the usual Google API failures. */
 export function googleErrorText(e: unknown, api: string): string {
+  const signIn = signInErrorText(e);
+  if (signIn) return signIn;
   if (e instanceof GoogleApiError) {
     if (e.reason === 'SERVICE_DISABLED' || e.reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(e.message)) {
       return `Google Cloud-এ "${api}" চালু করা নেই। প্রজেক্ট ranna-shikhun-app-এ এটা চালু করলে কাজ করবে।`;

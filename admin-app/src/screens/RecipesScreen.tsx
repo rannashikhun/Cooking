@@ -175,8 +175,9 @@ export function RecipesScreen(_: SectionProps) {
           cats={cats}
           onClose={() => setEditId(null)}
           onSaved={(card) => {
+            // Keep the editor open: the next step ("সাইট ও অ্যাপে পাঠান") opens from inside it.
             setItems((x) => (x.some((y) => y.id === card.id) ? x.map((y) => (y.id === card.id ? card : y)) : [card, ...x]));
-            setEditId(null);
+            setEditId(card.id);
           }}
           onDeleted={(id) => {
             setItems((x) => x.filter((y) => y.id !== id));
@@ -219,6 +220,8 @@ function RecipeEditor({
   const [dirty, setDirty] = useState(false);
   const [bulk, setBulk] = useState('');
   const [posting, setPosting] = useState(false);
+  // After a plain save: the recipe is in the database but not yet on the blog, so not on the site or the app.
+  const [savedOnly, setSavedOnly] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -242,6 +245,16 @@ function RecipeEditor({
 
   const close = async () => {
     if (dirty && !(await ui.confirm({ title: 'সেভ না করে বন্ধ করবেন?', message: 'করা পরিবর্তনগুলো হারিয়ে যাবে।', ok: 'বন্ধ করুন', danger: true }))) return;
+    if (
+      !dirty &&
+      savedOnly &&
+      !(await ui.confirm({
+        title: 'রেসিপিটি এখনো সাইট ও অ্যাপে যায়নি',
+        message: 'এটা শুধু ডাটাবেসে সেভ হয়েছে। পরে রেসিপিটি খুলে "সাইট ও অ্যাপে পাঠান" চাপলেও হবে। এখন বন্ধ করবেন?',
+        ok: 'বন্ধ করুন',
+      }))
+    )
+      return;
     onClose();
   };
 
@@ -254,7 +267,7 @@ function RecipeEditor({
     }
   };
 
-  const save = async (): Promise<string | null> => {
+  const save = async (alsoPost = false): Promise<string | null> => {
     if (!card || !body) return null;
     const problems = checkRecipe(card, body);
     if (problems.length) {
@@ -264,7 +277,8 @@ function RecipeEditor({
     setSaving(true);
     try {
       const newId = await saveRecipe(card, body);
-      ui.toast('রেসিপি সেভ হয়েছে');
+      ui.toast(alsoPost ? 'রেসিপি সেভ হয়েছে, এবার ব্লগে পাঠানো হবে' : 'সেভ হয়েছে, তবে এখনো সাইট ও অ্যাপে যায়নি');
+      setSavedOnly(!alsoPost);
       setDirty(false);
       setCard((c) => (c ? { ...c, id: newId } : c));
       onSaved({ ...card, id: newId });
@@ -281,9 +295,10 @@ function RecipeEditor({
   const toBlogger = async () => {
     if (!card) return;
     if (dirty || !card.id) {
-      const newId = await save();
+      const newId = await save(true);
       if (!newId) return;
     }
+    setSavedOnly(false);
     setPosting(true);
   };
 
@@ -307,9 +322,9 @@ function RecipeEditor({
     <Row style={{ justifyContent: 'space-between' }}>
       {card.id ? <Btn label="মুছুন" kind="danger" icon="trash-2" small onPress={remove} disabled={saving} /> : <View />}
       <Row>
-        <Btn label="বাতিল" kind="secondary" onPress={close} />
-        <Btn label={dirty || !card.id ? 'সেভ করে Blogger-এ' : 'Blogger-এ পোস্ট'} kind="secondary" icon="send" disabled={saving} onPress={toBlogger} />
-        <Btn label="সেভ করুন" icon="check" busy={saving} onPress={() => void save()} />
+        <Btn label={dirty || !card.id ? 'বাতিল' : 'বন্ধ করুন'} kind="secondary" onPress={close} />
+        <Btn label="শুধু সেভ" kind="secondary" icon="check" busy={saving} onPress={() => void save()} />
+        <Btn label={dirty || !card.id ? 'সেভ করে সাইট ও অ্যাপে পাঠান' : 'সাইট ও অ্যাপে পাঠান'} icon="send" disabled={saving} onPress={toBlogger} />
       </Row>
     </Row>
   ) : null;
@@ -317,6 +332,16 @@ function RecipeEditor({
   return (
     <Sheet visible title={id ? card?.title || 'রেসিপি এডিট' : 'নতুন রেসিপি'} onClose={close} footer={footer}>
       {error ? <Note tone="error" text={error} /> : null}
+      {savedOnly && card && !dirty ? (
+        <Note
+          tone="warn"
+          text={
+            card.isPremium
+              ? 'রেসিপিটি ডাটাবেসে সেভ হয়েছে, কিন্তু এখনো সাইটে যায়নি, আর অ্যাপে আসবে শুধু ক্যাটালগ নতুন করে পড়লে। নিচের "সাইট ও অ্যাপে পাঠান" চাপলে ব্লগে টিজার যাবে আর অ্যাপে এখনই পাঠানোর সুযোগ পাবেন।'
+              : 'রেসিপিটি ডাটাবেসে সেভ হয়েছে, কিন্তু এখনো সাইট ও অ্যাপে যায়নি। ফ্রি রেসিপি সাইট আর অ্যাপে দেখা যায় শুধু ব্লগে প্রকাশ করলে। নিচের "সাইট ও অ্যাপে পাঠান" চাপুন।'
+          }
+        />
+      ) : null}
       {!card || !body ? (
         error ? null : <Loading />
       ) : (
@@ -446,7 +471,16 @@ function RecipeEditor({
           </Card>
         </>
       )}
-      {posting && card && body ? <BloggerPostSheet card={card} body={body} onClose={() => setPosting(false)} /> : null}
+      {posting && card && body ? (
+        <BloggerPostSheet
+          card={card}
+          body={body}
+          onClose={(outcome) => {
+            setPosting(false);
+            setSavedOnly(outcome !== 'LIVE');
+          }}
+        />
+      ) : null}
     </Sheet>
   );
 }

@@ -106,7 +106,7 @@ export default function GoogleLoginPage() {
           <>
             <Muted style={{ marginTop: 6, textAlign: 'center' }}>
               {purpose === 'access'
-                ? 'Blogger-এ পোস্ট, ছবি রাখা আর Firebase-এর খরচ দেখার জন্য Google অ্যাকাউন্ট যুক্ত করতে নিচের বাটনে চাপুন। ব্লগ যে অ্যাকাউন্টে, সেটাই বেছে নিন।'
+                ? 'Blogger-এ পোস্ট, ছবি রাখা আর Firebase-এর খরচ দেখার জন্য Google অ্যাকাউন্ট যুক্ত করতে নিচের বাটনে চাপুন। ব্লগ যে অ্যাকাউন্টে, সেটাই বেছে নিন। Google "Google hasn\'t verified this app" দেখালে "Advanced" চাপুন, তারপর "Go to ranna-shikhun-app", তারপর সব ঘরে টিক দিয়ে "Continue" চাপুন।'
                 : 'সফটওয়্যারে লগইন করতে নিচের বাটনে চাপুন এবং আপনার Google অ্যাকাউন্ট বেছে নিন।'}
             </Muted>
             {phase !== 'error' && phase !== 'loading' ? (
