@@ -165,7 +165,7 @@ export default function RecipeDetail() {
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 * Math.max(1, Math.min(s, 1.15)) }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
-            <AccessBadge premium={recipe.isPremium} />
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
         </View>
 

@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, View } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
+import { hasPremiumAccess } from '../lib/access';
 import { toBengaliDigits } from '../lib/format';
 import { openRecipe } from '../lib/premiumGate';
 import type { Recipe, RecipeCategory } from '../lib/types';
@@ -11,30 +13,40 @@ import { Pic, T } from './ui';
 
 export type RecipeCardLayout = 'grid' | 'list' | 'wide' | 'feature';
 
-/** Premium / free tag that sits on a recipe photo's corner. */
-export function AccessBadge({ premium, size = 'md' }: { premium: boolean; size?: 'sm' | 'md' }) {
+/** True when this person can read a premium recipe now: a premium account, an admin, or unlocked with an ad. */
+export function usePremiumOpen() {
+  const { user, adUnlocks } = useAuth();
+  const all = user?.role === 'admin' || hasPremiumAccess(user);
+  return (id: string) => all || adUnlocks.recipeIds.includes(id);
+}
+
+/**
+ * Tag on a recipe photo's corner. Premium recipes show their lock state, the same
+ * as on the প্রিমিয়াম page: "খোলা" once this person can read it, otherwise a locked
+ * "প্রিমিয়াম" tag. Free recipes show "ফ্রি".
+ */
+export function AccessBadge({ premium, id, size = 'md' }: { premium: boolean; id?: string; size?: 'sm' | 'md' }) {
   const sm = size === 'sm';
+  const isOpen = usePremiumOpen();
   if (premium) {
+    const open = Boolean(id) && isOpen(id as string);
     return (
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: 4,
-          paddingLeft: sm ? 6 : 8,
-          paddingRight: sm ? 8 : 10,
+          paddingHorizontal: sm ? 7 : 9,
           paddingVertical: sm ? 2.5 : 4,
           borderRadius: 999,
-          backgroundColor: 'rgba(24,19,12,0.78)',
+          backgroundColor: open ? 'rgba(232,245,234,0.96)' : 'rgba(28,21,12,0.82)',
           borderWidth: 1,
-          borderColor: '#F4C43066',
+          borderColor: open ? '#BFDDC5' : '#E9B94966',
         }}
       >
-        <View style={{ width: sm ? 15 : 18, height: sm ? 15 : 18, borderRadius: 9, backgroundColor: '#F4C430', alignItems: 'center', justifyContent: 'center' }}>
-          <MaterialCommunityIcons name="crown" size={sm ? 10 : 12} color="#5A3E00" />
-        </View>
-        <T bold size={sm ? 10 : 11.5} color="#FCE7A8" style={{ lineHeight: sm ? 14 : 16 }}>
-          প্রিমিয়াম
+        <MaterialCommunityIcons name={open ? 'lock-open-variant' : 'lock'} size={sm ? 11 : 13} color={open ? '#1E7B34' : '#E9B949'} />
+        <T bold size={sm ? 10 : 11.5} color={open ? '#1E7B34' : '#FCE7A8'} style={{ lineHeight: sm ? 14 : 16 }}>
+          {open ? 'খোলা' : 'প্রিমিয়াম'}
         </T>
       </View>
     );
@@ -98,7 +110,7 @@ export function RecipeCard({
         <View style={{ borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 10 }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
-            <AccessBadge premium={recipe.isPremium} />
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
           <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingLeft: 4, paddingRight: 10, paddingVertical: 3 }}>
             <CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={18} />
@@ -135,7 +147,7 @@ export function RecipeCard({
         <View style={{ width: 118, height: 100, borderRadius: 12, overflow: 'hidden' }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
           <View style={{ position: 'absolute', top: 6, left: 6 }}>
-            <AccessBadge premium={recipe.isPremium} size="sm" />
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
           </View>
         </View>
         <View style={{ flex: 1, gap: 4, paddingVertical: 2, justifyContent: 'center' }}>
@@ -163,7 +175,7 @@ export function RecipeCard({
       <View style={{ borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' }}>
         <Pic uri={recipe.imageUrl} style={{ width: '100%', height: layout === 'wide' ? 170 : 118 }} />
         <View style={{ position: 'absolute', top: 8, left: 8 }}>
-          <AccessBadge premium={recipe.isPremium} size="sm" />
+          <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
         </View>
       </View>
       <View style={{ padding: 10, gap: 4 }}>

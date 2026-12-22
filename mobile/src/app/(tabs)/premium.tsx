@@ -1,13 +1,17 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import React, { useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AdBanner } from '../../components/AdBanner';
 import { AdInList, adDueAfter } from '../../components/AdInList';
 import { AppHeader } from '../../components/AppHeader';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { DataError } from '../../components/DataError';
 import { Pagination } from '../../components/Pagination';
+import { AccessBadge } from '../../components/RecipeCard';
+import { SearchBox } from '../../components/SearchBox';
 import { Empty, Loader, Pic, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
@@ -17,8 +21,10 @@ import { toBengaliDigits } from '../../lib/format';
 import { openRecipe } from '../../lib/premiumGate';
 import type { Recipe } from '../../lib/types';
 
-/** Rows of two cards per page. */
-const PAGE_SIZE = 12;
+/** Cards per page (rows of two). */
+const PAGE_SIZE = 8;
+/** How often the বিশেষ বাছাই row slides to its next card. */
+const SLIDE_MS = 4500;
 
 const GOLD = '#E9B949';
 const GOLD_LIGHT = '#FCE7A8';
@@ -34,44 +40,36 @@ const cardShadow = {
   elevation: 4,
 };
 
-/** Dark-and-gold background used behind the page's top and the featured cards' text. */
-function GoldGradient({ id, radius = 0 }: { id: string; radius?: number }) {
-  return (
-    <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={INK} />
-          <Stop offset="0.6" stopColor={INK_2} />
-          <Stop offset="1" stopColor="#6B4A0F" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" rx={radius} ry={radius} fill={`url(#${id})`} />
-      <Circle cx="92%" cy="8%" r="70" fill={GOLD} opacity={0.1} />
-      <Circle cx="78%" cy="96%" r="46" fill={GOLD} opacity={0.07} />
-    </Svg>
-  );
-}
-
-/** Shows whether this person can open a premium recipe right now. */
-function LockTag({ open }: { open: boolean }) {
+/**
+ * Dark-and-gold background behind the page's top and the featured cards' text.
+ * Drawn at the size the box really has (measured), because on Android an SVG
+ * set to 100% keeps its first size and leaves the rest of the box uncovered.
+ */
+function GoldGradient({ id }: { id: string }) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 999,
-        backgroundColor: open ? 'rgba(232,245,234,0.96)' : 'rgba(28,21,12,0.8)',
-        borderWidth: 1,
-        borderColor: open ? '#BFDDC5' : GOLD + '66',
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: INK_2 }]}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (Math.abs(width - size.w) > 0.5 || Math.abs(height - size.h) > 0.5) setSize({ w: width, h: height });
       }}
     >
-      <MaterialCommunityIcons name={open ? 'lock-open-variant' : 'lock'} size={11} color={open ? '#1E7B34' : GOLD} />
-      <T bold size={10.5} color={open ? '#1E7B34' : GOLD_LIGHT} style={{ lineHeight: 14 }}>
-        {open ? 'খোলা' : 'প্রিমিয়াম'}
-      </T>
+      {size.w > 0 && size.h > 0 ? (
+        <Svg width={size.w} height={size.h}>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={INK} />
+              <Stop offset="0.6" stopColor={INK_2} />
+              <Stop offset="1" stopColor="#6B4A0F" />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={size.w} height={size.h} fill={`url(#${id})`} />
+          <Circle cx={size.w * 0.92} cy={size.h * 0.08} r={70} fill={GOLD} opacity={0.1} />
+          <Circle cx={size.w * 0.78} cy={size.h * 0.96} r={46} fill={GOLD} opacity={0.07} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
@@ -99,18 +97,18 @@ function MetaRow({ recipe, light }: { recipe: Recipe; light?: boolean }) {
 }
 
 /** A large card in the "বিশেষ বাছাই" row: photo with the title on a dark-gold band. */
-function SpotlightCard({ recipe, width, open }: { recipe: Recipe; width: number; open: boolean }) {
+function SpotlightCard({ recipe, width }: { recipe: Recipe; width: number }) {
   return (
     <Pressable
       onPress={() => openRecipe(recipe)}
       style={({ pressed }) => [
-        { width, borderRadius: 20, overflow: 'hidden', borderWidth: 1.5, borderColor: GOLD + 'AA', transform: [{ scale: pressed ? 0.98 : 1 }] },
+        { width, borderRadius: 20, overflow: 'hidden', backgroundColor: INK_2, borderWidth: 1.5, borderColor: GOLD + 'AA', transform: [{ scale: pressed ? 0.98 : 1 }] },
         cardShadow,
       ]}
     >
       <Pic uri={recipe.imageUrl} style={{ width: '100%', height: width * 0.62 }} />
       <View style={{ position: 'absolute', top: 10, left: 10 }}>
-        <LockTag open={open} />
+        <AccessBadge premium id={recipe.id} size="sm" />
       </View>
       <View style={{ paddingHorizontal: 14, paddingTop: 11, paddingBottom: 13, gap: 6 }}>
         <GoldGradient id={`spot-${recipe.id}`} />
@@ -127,7 +125,7 @@ function SpotlightCard({ recipe, width, open }: { recipe: Recipe; width: number;
 }
 
 /** A grid card: gold frame, photo, lock state and the recipe's name. */
-function PremiumTile({ recipe, width, open }: { recipe: Recipe; width: number; open: boolean }) {
+function PremiumTile({ recipe, width }: { recipe: Recipe; width: number }) {
   return (
     <Pressable
       onPress={() => openRecipe(recipe)}
@@ -138,7 +136,7 @@ function PremiumTile({ recipe, width, open }: { recipe: Recipe; width: number; o
     >
       <Pic uri={recipe.imageUrl} style={{ width: '100%', height: width * 0.78 }} />
       <View style={{ position: 'absolute', top: 8, right: 8 }}>
-        <LockTag open={open} />
+        <AccessBadge premium id={recipe.id} size="sm" />
       </View>
       <View style={{ height: 3, backgroundColor: GOLD }} />
       <View style={{ paddingHorizontal: 10, paddingTop: 8, paddingBottom: 10, gap: 5 }}>
@@ -178,14 +176,26 @@ function SectionHead({ title, icon }: { title: string; icon: keyof typeof Materi
 
 /** The footer menu's প্রিমিয়াম page: a showcase of every premium recipe. */
 export default function PremiumScreen() {
-  const { recipes, loaded, error } = useData();
+  const { recipes, categories, loaded, error } = useData();
   const { user, adUnlocks } = useAuth();
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const [page, setPage] = useState(1);
   const [cat, setCat] = useState<string>('সব');
+  const [q, setQ] = useState('');
+  const [shuffleKey, setShuffleKey] = useState(0);
   const listRef = useRef<FlatList<Recipe[]>>(null);
+  const spotRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const spotIndex = useRef(0);
+  const spotTouched = useRef(0);
+
+  // A new random বিশেষ বাছাই each time the page is opened.
+  useFocusEffect(
+    useCallback(() => {
+      setShuffleKey((k) => k + 1);
+    }, [])
+  );
 
   const all = useMemo(() => recipes.filter((r) => r.isPremium), [recipes]);
   const cats = useMemo(() => {
@@ -194,12 +204,21 @@ export default function PremiumScreen() {
     return seen;
   }, [all]);
   const spotlight = useMemo(() => {
-    const featured = all.filter((r) => r.isFeatured);
-    const rest = [...all].filter((r) => !r.isFeatured).sort((a, b) => (b.rating || 0) - (a.rating || 0));
-    return [...featured, ...rest].slice(0, 5);
-  }, [all]);
+    const pool = [...all];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 6);
+    // shuffleKey: reshuffle on every visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, shuffleKey]);
 
-  const list = cat === 'সব' ? all : all.filter((r) => r.category === cat);
+  const query = q.trim().toLowerCase();
+  const byCat = cat === 'সব' ? all : all.filter((r) => r.category === cat);
+  const list = query
+    ? byCat.filter((r) => [r.title, r.subtitle, r.category].some((t) => (t || '').toLowerCase().includes(query)))
+    : byCat;
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const rows: Recipe[][] = [];
@@ -213,10 +232,13 @@ export default function PremiumScreen() {
     setCat(c);
     setPage(1);
   };
+  const onSearch = (t: string) => {
+    setQ(t);
+    setPage(1);
+  };
 
   const isAdmin = user?.role === 'admin';
   const unlocked = isAdmin || hasPremiumAccess(user);
-  const isOpen = (r: Recipe) => unlocked || adUnlocks.recipeIds.includes(r.id);
   const openCount = unlocked ? all.length : all.filter((r) => adUnlocks.recipeIds.includes(r.id)).length;
   const left = user ? adUnlocksLeftToday(adUnlocks) : 0;
   const note = unlocked
@@ -232,6 +254,20 @@ export default function PremiumScreen() {
   const contentW = Math.min(screenW, 640);
   const tileW = (contentW - 16 * 2 - 12) / 2;
   const spotW = Math.min(300, contentW * 0.74);
+  const showSpot = spotlight.length > 1 && cat === 'সব' && page === 1 && !query;
+
+  // The বিশেষ বাছাই row slides on by itself, and waits a while after the person swipes it.
+  useEffect(() => {
+    if (!showSpot) return;
+    spotIndex.current = 0;
+    spotRef.current?.scrollTo({ x: 0, animated: false });
+    const t = setInterval(() => {
+      if (Date.now() - spotTouched.current < 8000) return;
+      spotIndex.current = (spotIndex.current + 1) % spotlight.length;
+      spotRef.current?.scrollTo({ x: spotIndex.current * (spotW + 12), animated: true });
+    }, SLIDE_MS);
+    return () => clearInterval(t);
+  }, [showSpot, spotlight, spotW]);
 
   const header = (
     <View style={{ paddingBottom: 6 }}>
@@ -267,13 +303,31 @@ export default function PremiumScreen() {
         </View>
       </View>
 
+      {/* Search */}
+      <View style={{ marginHorizontal: 16, marginTop: 16 }}>
+        <SearchBox value={q} onChangeText={onSearch} placeholder="প্রিমিয়াম রেসিপি খুঁজুন..." />
+      </View>
+
       {/* Spotlight row */}
-      {spotlight.length > 1 && cat === 'সব' && page === 1 ? (
+      {showSpot ? (
         <View style={{ marginTop: 20 }}>
           <SectionHead title="বিশেষ বাছাই" icon="star-four-points" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>
+          <ScrollView
+            ref={spotRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={spotW + 12}
+            decelerationRate="fast"
+            onScrollBeginDrag={() => {
+              spotTouched.current = Date.now();
+            }}
+            onMomentumScrollEnd={(e) => {
+              spotIndex.current = Math.round(e.nativeEvent.contentOffset.x / (spotW + 12));
+            }}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingTop: 2, paddingBottom: 10 }}
+          >
             {spotlight.map((r) => (
-              <SpotlightCard key={r.id} recipe={r} width={spotW} open={isOpen(r)} />
+              <SpotlightCard key={r.id} recipe={r} width={spotW} />
             ))}
           </ScrollView>
         </View>
@@ -289,14 +343,30 @@ export default function PremiumScreen() {
                 key={c}
                 onPress={() => pickCat(c)}
                 style={{
-                  paddingHorizontal: 14,
-                  paddingVertical: 7,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingLeft: 6,
+                  paddingRight: 14,
+                  paddingVertical: 5,
                   borderRadius: 999,
                   backgroundColor: active ? INK_2 : '#FFF8E6',
                   borderWidth: 1,
                   borderColor: active ? GOLD : '#EED9A4',
                 }}
               >
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: active ? '#FFF8E6' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                  {c === 'সব' ? (
+                    <MaterialCommunityIcons name="crown" size={15} color={GOLD_DEEP} />
+                  ) : (
+                    <CategoryIcon
+                      iconKey={categories.find((x) => x.name === c)?.iconKey}
+                      iconImageUrl={categories.find((x) => x.name === c)?.iconImageUrl}
+                      name={c}
+                      size={22}
+                    />
+                  )}
+                </View>
                 <T bold={active} size={12.5} color={active ? GOLD_LIGHT : '#6B4E05'}>
                   {c === 'সব' ? 'সব রেসিপি' : c}
                 </T>
@@ -307,7 +377,10 @@ export default function PremiumScreen() {
       ) : null}
 
       <View style={{ marginTop: 16 }}>
-        <SectionHead title={cat === 'সব' ? 'সব প্রিমিয়াম রেসিপি' : cat} icon="silverware-fork-knife" />
+        <SectionHead
+          title={query ? `খোঁজার ফল: ${toBengaliDigits(list.length)}টি` : cat === 'সব' ? 'সব প্রিমিয়াম রেসিপি' : cat}
+          icon={query ? 'magnify' : 'silverware-fork-knife'}
+        />
       </View>
     </View>
   );
@@ -328,7 +401,7 @@ export default function PremiumScreen() {
             <>
               <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginBottom: 14 }}>
                 {item.map((r) => (
-                  <PremiumTile key={r.id} recipe={r} width={tileW} open={isOpen(r)} />
+                  <PremiumTile key={r.id} recipe={r} width={tileW} />
                 ))}
               </View>
               {/* One list ad after every few cards, counted by cards, not rows. */}

@@ -208,7 +208,7 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
               <View style={{ width: 104, height: 88, borderRadius: 12, overflow: 'hidden' }}>
                 <Pic uri={x.recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
                 <View style={{ position: 'absolute', top: 5, left: 5 }}>
-                  <AccessBadge premium={x.recipe.isPremium} size="sm" />
+                  <AccessBadge premium={x.recipe.isPremium} id={x.recipe.id} size="sm" />
                 </View>
               </View>
               <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
@@ -247,12 +247,11 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#E4DCC8' }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
-            <AccessBadge premium={recipe.isPremium} />
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
         </View>
         <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: '#FCF9F2', borderRadius: 16, borderWidth: 1, borderColor: '#E4DCC8', padding: 16, gap: 18 }}>
           <View style={{ gap: 6 }}>
-            <T bold size={12} color={colors.primary}>{recipe.category} · {recipe.cookTime}</T>
             <T recipe bold size={26} color="#1F1A14" style={{ lineHeight: 26 * s * 1.4 }}>{recipe.title}</T>
           </View>
           <View style={{ gap: 10 }}>

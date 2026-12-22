@@ -37,21 +37,35 @@ export function BrandMark({ compact, hideName, light }: { compact?: boolean; hid
   );
 }
 
-/** A soft two-colour gradient fill, drawn with SVG (no extra native module). */
+/**
+ * A soft two-colour gradient fill, drawn with SVG (no extra native module).
+ * Drawn at the box's measured size: on Android an SVG set to 100% keeps its first
+ * size and can leave part of a box that grows later uncovered.
+ */
 export function Gradient({ from, to, style, angle = 'diag', radius = 0 }: { from: string; to: string; style?: StyleProp<ViewStyle>; angle?: 'diag' | 'down' | 'right'; radius?: number }) {
   const id = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const [x2, y2] = angle === 'down' ? ['0', '1'] : angle === 'right' ? ['1', '0'] : ['1', '1'];
+  const [size, setSize] = React.useState({ w: 0, h: 0 });
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }, style]}>
-      <Svg width="100%" height="100%">
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
-            <Stop offset="0" stopColor={from} />
-            <Stop offset="1" stopColor={to} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-      </Svg>
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden', backgroundColor: from }, style]}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (Math.abs(width - size.w) > 0.5 || Math.abs(height - size.h) > 0.5) setSize({ w: width, h: height });
+      }}
+    >
+      {size.w > 0 && size.h > 0 ? (
+        <Svg width={size.w} height={size.h}>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
+              <Stop offset="0" stopColor={from} />
+              <Stop offset="1" stopColor={to} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={size.w} height={size.h} fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
