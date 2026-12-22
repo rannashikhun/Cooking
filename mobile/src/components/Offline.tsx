@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
-import { getOfflineRecipe, listOfflineRecipes, OFFLINE_MAX, tidyOfflineRecipes, useOfflineIds, type OfflineRecipe } from '../lib/offlineRecipes';
+import { getOfflineRecipe, listOfflineRecipes, OFFLINE_MAX, removeOfflineRecipe, tidyOfflineRecipes, useOfflineIds, type OfflineRecipe } from '../lib/offlineRecipes';
 import { CookingMotion } from './AnimatedSplash';
 import { BrandMark } from './Brand';
 import { AccessBadge } from './RecipeCard';
@@ -183,6 +183,7 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
   const { colors } = useAppTheme();
   const ids = useOfflineIds();
   const list = useMemo(() => listOfflineRecipes(), [ids.join(',')]);
+  const [askId, setAskId] = useState<string | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title="অফলাইন রেসিপি" onBack={onBack} back={back} onContinue={onContinue} />
@@ -197,28 +198,54 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
           </View>
         </View>
         {list.length ? (
-          list.map((x) => (
-            <Pressable
-              key={x.recipe.id}
-              onPress={() => onOpen(x.recipe.id)}
-              style={({ pressed }) => ({ flexDirection: 'row', marginHorizontal: 16, marginBottom: 12, padding: 9, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EFE9DF', opacity: pressed ? 0.9 : 1 })}
-            >
-              <View style={{ width: 104, height: 88, borderRadius: 12, overflow: 'hidden' }}>
-                <Pic uri={x.recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
-                <View style={{ position: 'absolute', top: 5, left: 5 }}>
-                  <AccessBadge premium={x.recipe.isPremium} id={x.recipe.id} size="sm" />
+          list.map((x) => {
+            const asking = askId === x.recipe.id;
+            return (
+            <View key={x.recipe.id} style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: asking ? '#F0C9BC' : '#EFE9DF', overflow: 'hidden' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Pressable
+                  onPress={() => onOpen(x.recipe.id)}
+                  style={({ pressed }) => ({ flex: 1, flexDirection: 'row', padding: 9, gap: 12, opacity: pressed ? 0.9 : 1 })}
+                >
+                  <View style={{ width: 104, height: 88, borderRadius: 12, overflow: 'hidden' }}>
+                    <Pic uri={x.recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
+                    <View style={{ position: 'absolute', top: 5, left: 5 }}>
+                      <AccessBadge premium={x.recipe.isPremium} id={x.recipe.id} size="sm" />
+                    </View>
+                  </View>
+                  <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
+                    <T bold size={11} color={colors.primary}>{x.recipe.category}</T>
+                    <T bold size={15} lines={2}>{x.recipe.title}</T>
+                    <T muted size={12}>{x.recipe.cookTime}</T>
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={() => setAskId(asking ? null : x.recipe.id)}
+                  hitSlop={8}
+                  accessibilityLabel="ফোন থেকে সরান"
+                  style={({ pressed }) => ({ width: 36, height: 36, marginRight: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: asking || pressed ? '#FBE3DA' : '#FBEFEA' })}
+                >
+                  <Ionicons name="trash-outline" size={17} color="#B5412A" />
+                </Pressable>
+              </View>
+              {asking ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: '#FDF4F0', borderTopWidth: 1, borderTopColor: '#F3DDD4' }}>
+                  <T size={12.5} color="#7A3322" style={{ flex: 1 }}>ফোন থেকে সরাবেন? পরে আবার ডাউনলোড করা যাবে।</T>
+                  <Pressable onPress={() => setAskId(null)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E7DCD5' }}>
+                    <T bold size={12} color="#6B645A">না</T>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => { removeOfflineRecipe(x.recipe.id); setAskId(null); }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#B5412A' }}
+                  >
+                    <Ionicons name="trash" size={12} color="#FFF" />
+                    <T bold size={12} color="#FFF">সরান</T>
+                  </Pressable>
                 </View>
-              </View>
-              <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
-                <T bold size={11} color={colors.primary}>{x.recipe.category}</T>
-                <T bold size={15} lines={2}>{x.recipe.title}</T>
-                <T muted size={12}>{x.recipe.cookTime}</T>
-              </View>
-              <View style={{ justifyContent: 'center' }}>
-                <Ionicons name="chevron-forward" size={16} color="#C9C2B6" />
-              </View>
-            </Pressable>
-          ))
+              ) : null}
+            </View>
+            );
+          })
         ) : (
           <View style={{ alignItems: 'center', padding: 30, gap: 10 }}>
             <Ionicons name="cloud-download-outline" size={46} color={colors.muted} />

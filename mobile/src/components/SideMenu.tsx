@@ -103,7 +103,7 @@ export function SideMenu() {
         <Ionicons name={it.icon} size={18} color={on ? '#FFF' : colors.accent} />
       </View>
       <View style={{ flex: 1 }}>
-        <T bold size={14.5} lines={1} color={on ? colors.primary : undefined}>
+        <T size={13.5} lines={1} color={on ? colors.primary : '#2B2722'}>
           {it.label}
         </T>
         <T muted size={11} lines={1}>
@@ -165,7 +165,7 @@ export function SideMenu() {
               </View>
             )}
             <View style={{ flex: 1 }}>
-              <T bold size={15} lines={1}>
+              <T bold size={14.5} lines={1}>
                 {user ? user.displayName || 'সদস্য' : 'লগইন / নতুন একাউন্ট'}
               </T>
               <T muted size={12} lines={1}>
@@ -191,7 +191,7 @@ export function SideMenu() {
                   style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: 11, backgroundColor: on ? '#FFF' : 'transparent', elevation: on ? 2 : 0, shadowColor: '#000', shadowOpacity: on ? 0.08 : 0, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}
                 >
                   <Ionicons name={icon} size={15} color={on ? colors.primary : '#8A8378'} />
-                  <T bold size={13} color={on ? colors.primary : '#6B645A'}>{label}</T>
+                  <T size={12.5} color={on ? colors.primary : '#6B645A'}>{label}</T>
                 </Pressable>
               );
             })}
@@ -222,7 +222,7 @@ export function SideMenu() {
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="restaurant" size={17} color="#FFF" />
                 </View>
-                <T bold size={14} style={{ flex: 1 }}>সব রেসিপি</T>
+                <T size={13.5} style={{ flex: 1 }} color="#2B2722">সব রেসিপি</T>
                 <T bold size={11} color={colors.primary}>{toBengaliDigits(recipes.length)}টি</T>
                 {onRecipes && filter === 'সব' ? <HereTag color={colors.primary} /> : <Ionicons name="chevron-forward" size={16} color={colors.primary} />}
               </Pressable>
@@ -257,7 +257,7 @@ export function SideMenu() {
                   <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: on ? colors.accent + '66' : '#ECEAE5', alignItems: 'center', justifyContent: 'center' }}>
                     <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={22} />
                   </View>
-                  <T bold size={14} lines={1} style={{ flex: 1 }} color={on ? colors.accent : undefined}>{c.name}</T>
+                  <T size={13.5} lines={1} style={{ flex: 1 }} color={on ? colors.accent : '#2B2722'}>{c.name}</T>
                   <View style={{ backgroundColor: on ? '#FFF' : '#F1EEE8', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
                     <T bold size={10.5} color={on ? colors.accent : '#6B645A'}>{toBengaliDigits(count(c.name))}টি</T>
                   </View>
@@ -272,7 +272,7 @@ export function SideMenu() {
           {user ? (
             <Pressable onPress={() => go(logout)} style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.accent + '40', backgroundColor: colors.accent + '0A' }}>
               <Ionicons name="log-out-outline" size={18} color={colors.accent} />
-              <T bold size={14} color={colors.accent}>
+              <T size={13.5} color={colors.accent}>
                 লগআউট
               </T>
             </Pressable>
