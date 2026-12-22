@@ -29,6 +29,20 @@ jobs:
           java-version: 17
       - run: npm ci
         working-directory: mobile
+      - name: Add inset logging (test build only)
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          p='src/components/ModalInsets.tsx'
+          s=open(p).read()
+          s=s.replace("  return <>{children(merged)}</>;", "  console.log('INSETS modal', JSON.stringify({ inner, outer }));\n  return <>{children(merged)}</>;")
+          open(p,'w').write(s)
+          p='src/components/BottomBar.tsx'
+          s=open(p).read()
+          s=s.replace("  return Math.max(insets.bottom, 8) + 8;", "  console.log('INSETS root', JSON.stringify(insets));\n  return Math.max(insets.bottom, 8) + 8;")
+          open(p,'w').write(s)
+          PY
+          grep -n "INSETS" src/components/ModalInsets.tsx src/components/BottomBar.tsx
       - run: npx expo prebuild --platform android --no-install --clean
         working-directory: mobile
       - name: Build release APK for x86_64
@@ -56,6 +70,9 @@ jobs:
           adb shell am start -a android.intent.action.VIEW -d "rannashikhun://recipe/egg-chilli" $P
           sleep 15
           python3 -u cookshot.py
+          adb logcat -d | grep "INSETS" | sed 's/.*INSETS/INSETS/' | sort | uniq | head -8 | sed 's/^/::notice title=insets::/'
+          adb shell dumpsys window | grep -iE "navigationBars|statusBars" | head -6 | sed 's/^ */::notice title=window::/'
+          adb shell wm density | sed 's/^/::notice title=density::/'
           C=$(adb logcat -d -b crash | grep -c "FATAL EXCEPTION" || true)
           echo "::notice title=crash log::$C crashes"
           SH
