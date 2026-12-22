@@ -4,6 +4,7 @@ import { router } from '../../lib/nav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Comments } from '../../components/Comments';
 import { CookMode, D, Dashed, Lined } from '../../components/RecipeDiary';
@@ -17,10 +18,10 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { useUi } from '../../context/UiContext';
 import { useRecipeAccess, type AccessCounts, type LockReason } from '../../hooks/useRecipeAccess';
-import { removeOfflineRecipe, saveOfflineRecipe } from '../../lib/offlineRecipes';
+import { listOfflineRecipes, OFFLINE_MAX, removeOfflineRecipe, saveOfflineRecipe, useOfflineIds } from '../../lib/offlineRecipes';
 import { useShowAds } from '../../hooks/useShowAds';
 import { noteRecipeOpenForAds, showRewardedForRecipe } from '../../lib/ads';
-import { adUnlocksLeftToday, offlineLimit } from '../../lib/access';
+import { adUnlocksLeftToday } from '../../lib/access';
 import { SITE_URL } from '../../lib/config';
 import { AdBanner } from '../../components/AdBanner';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
@@ -50,6 +51,8 @@ export default function RecipeDetail() {
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [favBusy, setFavBusy] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [offlineFull, setOfflineFull] = useState(false);
+  const offlineIds = useOfflineIds();
   const s = recipeScale;
 
   // Opening a recipe counts towards the categories shown above the bottom menu.
@@ -73,19 +76,6 @@ export default function RecipeDetail() {
     if (recipe && showAds) noteRecipeOpenForAds();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id]);
-
-  // Favourites are kept on the phone for reading without internet (members may keep more).
-  const favNow = Boolean(recipe && user?.favoriteRecipeIds?.includes(recipe.id));
-  useEffect(() => {
-    if (!recipe) return;
-    if (favNow && content) {
-      const limit = offlineLimit(user);
-      if (!saveOfflineRecipe(recipe, content, limit)) {
-        toast(`অফলাইনে সর্বোচ্চ ${toBengaliDigits(limit)}টি রেসিপি রাখা যায়। এটা অনলাইনে প্রিয় তালিকায় থাকবে।`);
-      }
-    } else if (!favNow) removeOfflineRecipe(recipe.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [favNow, content, recipe?.id]);
 
   const related = useMemo(() => {
     if (!recipe) return [];
@@ -111,6 +101,30 @@ export default function RecipeDetail() {
     } finally {
       setFavBusy(false);
     }
+  };
+
+  // Free recipes can be kept on the phone (at most OFFLINE_MAX) with the download button.
+  const isOffline = offlineIds.includes(recipe.id);
+  const keepOffline = () => {
+    if (isOffline) {
+      removeOfflineRecipe(recipe.id);
+      toast('অফলাইন থেকে সরানো হয়েছে');
+      return;
+    }
+    if (!content) {
+      toast('রেসিপিটি পুরো খুলে গেলে তারপর অফলাইনে রাখুন।');
+      return;
+    }
+    const res = saveOfflineRecipe(recipe, content);
+    if (res === 'saved') toast(`অফলাইনে রাখা হয়েছে (${toBengaliDigits(offlineIds.length + 1)}/${toBengaliDigits(OFFLINE_MAX)})`);
+    else if (res === 'full') setOfflineFull(true);
+    else if (res === 'too_big') toast('রেসিপিটি অনেক বড়, তাই ফোনে রাখা গেল না।');
+  };
+  const swapOffline = (oldId: string) => {
+    if (!content) return;
+    removeOfflineRecipe(oldId);
+    setOfflineFull(false);
+    if (saveOfflineRecipe(recipe, content) === 'saved') toast('আগেরটা সরিয়ে এটা অফলাইনে রাখা হয়েছে');
   };
 
   const share = () =>
@@ -149,7 +163,7 @@ export default function RecipeDetail() {
         {/* Big photo from edge to edge; the top bar sits over it until the page scrolls. */}
         <View style={{ height: heroH, backgroundColor: D.photoBg }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: heroH }} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topBarH + 40, backgroundColor: 'rgba(0,0,0,0.18)' }} />
+          <TopShade height={topBarH + 16} />
           <View style={{ position: 'absolute', left: 16, bottom: 24 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
@@ -306,6 +320,16 @@ export default function RecipeDetail() {
           <Animated.View style={{ flex: 1, opacity: solid }}>
             <T bold size={16} color="#1F2937" lines={1}>{recipe.title}</T>
           </Animated.View>
+          {!recipe.isPremium ? (
+            <TopBtn
+              icon={isOffline ? 'cloud-done' : 'cloud-download-outline'}
+              tint={isOffline ? '#7BD88F' : undefined}
+              tintSolid={isOffline ? '#1E7B34' : undefined}
+              solid={solid}
+              label={isOffline ? 'অফলাইন থেকে সরান' : 'অফলাইনে রাখুন'}
+              onPress={keepOffline}
+            />
+          ) : null}
           <TopBtn icon="share-social-outline" solid={solid} label="শেয়ার করুন" onPress={share} />
           <TopBtn icon={isFav ? 'heart' : 'heart-outline'} tint={isFav ? D.heart : undefined} solid={solid} label="প্রিয়তে রাখুন" onPress={toggleFav} disabled={favBusy} />
         </View>
@@ -337,6 +361,8 @@ export default function RecipeDetail() {
       ) : null}
 
       <FloatingBottomNav hidden={hidden} />
+
+      <OfflineFullSheet open={offlineFull} onClose={() => setOfflineFull(false)} onSwap={swapOffline} />
 
       {content && cooking ? (
         <CookMode title={recipe.title} ingredients={content.ingredients} steps={content.steps} images={stepImages} checked={checked} onToggle={(i) => setChecked((p) => ({ ...p, [i]: !p[i] }))} onClose={() => setCooking(false)} />
@@ -684,6 +710,7 @@ function TopBtn({
   onPress,
   label,
   tint,
+  tintSolid,
   disabled,
 }: {
   icon: string;
@@ -691,6 +718,7 @@ function TopBtn({
   onPress: () => void;
   label: string;
   tint?: string;
+  tintSolid?: string;
   disabled?: boolean;
 }) {
   const clear = solid.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
@@ -701,9 +729,66 @@ function TopBtn({
         <Ionicons name={icon as any} size={22} color={tint || '#FFFFFF'} />
       </Animated.View>
       <Animated.View style={{ opacity: solid }}>
-        <Ionicons name={icon as any} size={22} color={tint || '#1F2937'} />
+        <Ionicons name={icon as any} size={22} color={tintSolid || tint || '#1F2937'} />
       </Animated.View>
     </Pressable>
   );
 }
 
+
+/** A light fade at the very top of the photo, only behind the top bar's buttons. */
+function TopShade({ height }: { height: number }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height }}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <SvgGradient id="topShade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000" stopOpacity="0.22" />
+            <Stop offset="1" stopColor="#000" stopOpacity="0" />
+          </SvgGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#topShade)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Shown when five recipes are already kept: pick one to remove so this one fits. */
+function OfflineFullSheet({ open, onClose, onSwap }: { open: boolean; onClose: () => void; onSwap: (id: string) => void }) {
+  const insets = useSafeAreaInsets();
+  const ids = useOfflineIds();
+  const list = useMemo(() => (open ? listOfflineRecipes() : []), [open, ids.join(',')]);
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: D.sheet, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 18, paddingHorizontal: 16, paddingBottom: insets.bottom + 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#E9F6EC', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="cloud-download" size={20} color="#1E7B34" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T bold size={16.5} color={D.ink}>অফলাইনে {toBengaliDigits(OFFLINE_MAX)}টি রেসিপি রাখা আছে</T>
+              <T size={12.5} color={D.label}>একটা সরালে এই রেসিপিটা তার জায়গায় রাখা হবে</T>
+            </View>
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="বন্ধ করুন">
+              <Ionicons name="close" size={22} color={D.label} />
+            </Pressable>
+          </View>
+          {list.map((x) => (
+            <View key={x.recipe.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: D.border }}>
+              <Pic uri={x.recipe.imageUrl} style={{ width: 56, height: 44, borderRadius: 9 }} />
+              <T bold size={14} lines={2} color={D.ink} style={{ flex: 1 }}>{x.recipe.title}</T>
+              <Pressable
+                onPress={() => onSwap(x.recipe.id)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, height: 32, borderRadius: 16, backgroundColor: pressed ? '#F6DCD3' : '#FBEFEA' })}
+              >
+                <Ionicons name="trash-outline" size={14} color="#B5412A" />
+                <T bold size={12.5} color="#B5412A">সরান</T>
+              </Pressable>
+            </View>
+          ))}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}

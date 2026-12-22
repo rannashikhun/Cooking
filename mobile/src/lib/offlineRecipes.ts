@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
 import { resolveImageUrl } from './format';
 import { localStore } from './localStore';
 import type { Recipe, RecipeContent } from './types';
 
 /**
- * Favourite recipes are kept on the phone so they can be read without
- * internet. Only recipes the person has already opened (so already counted
- * in their limit) are kept.
+ * Recipes the person chose with the download button on a recipe page are kept
+ * on the phone so they can be read without internet. Only free recipes, and at
+ * most OFFLINE_MAX of them: the person removes one to keep another.
  */
 export interface OfflineRecipe {
   recipe: Recipe;
@@ -17,6 +18,28 @@ export interface OfflineRecipe {
 const KEY = (id: string) => `rs_offline_recipe_${id}`;
 const INDEX = 'rs_offline_index';
 const MAX_CHARS = 400_000;
+
+/** How many recipes anyone may keep on the phone. */
+export const OFFLINE_MAX = 5;
+
+const listeners = new Set<() => void>();
+function changed() {
+  listeners.forEach((f) => f());
+}
+
+/** The ids kept on the phone; the component re-renders when the list changes. */
+export function useOfflineIds(): string[] {
+  const [ids, setIds] = useState<string[]>(() => readIndex());
+  useEffect(() => {
+    const f = () => setIds(readIndex());
+    listeners.add(f);
+    f();
+    return () => {
+      listeners.delete(f);
+    };
+  }, []);
+  return ids;
+}
 
 function readIndex(): string[] {
   try {
@@ -36,12 +59,12 @@ export function offlineCount(): number {
   return readIndex().length;
 }
 
-/**
- * Keeps a recipe on the phone. `limit` is how many this person may keep
- * (more for members, see OFFLINE_LIMITS). Returns false when it was not kept.
- */
-export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent, limit = Infinity): boolean {
-  if (!hasOfflineRecipe(recipe.id) && readIndex().length >= limit) return false;
+export type SaveResult = 'saved' | 'full' | 'premium' | 'too_big';
+
+/** Keeps a free recipe on the phone, up to OFFLINE_MAX of them. */
+export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent): SaveResult {
+  if (recipe.isPremium) return 'premium';
+  if (!hasOfflineRecipe(recipe.id) && readIndex().length >= OFFLINE_MAX) return 'full';
   // Keep plain fields only (timestamps don't survive JSON).
   const { createdAt, updatedAt, ...r } = recipe;
   const c: RecipeContent = {
@@ -55,7 +78,7 @@ export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent, limit 
   if (json.length > MAX_CHARS) {
     data.content.stepImages = [];
     json = JSON.stringify(data);
-    if (json.length > MAX_CHARS) return false;
+    if (json.length > MAX_CHARS) return 'too_big';
   }
   localStore.setItem(KEY(recipe.id), json);
   const idx = readIndex();
@@ -64,12 +87,14 @@ export function saveOfflineRecipe(recipe: Recipe, content: RecipeContent, limit 
     .map((u) => resolveImageUrl(u))
     .filter((u): u is string => Boolean(u && /^https?:/i.test(u)));
   if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
-  return true;
+  changed();
+  return 'saved';
 }
 
 export function removeOfflineRecipe(id: string): void {
   localStore.removeItem(KEY(id));
   localStore.setItem(INDEX, JSON.stringify(readIndex().filter((x) => x !== id)));
+  changed();
 }
 
 export function getOfflineRecipe(id: string): OfflineRecipe | null {
@@ -81,13 +106,23 @@ export function getOfflineRecipe(id: string): OfflineRecipe | null {
   }
 }
 
-/** Saved favourites, in the order of the favourites list when given. */
-export function listOfflineRecipes(order?: string[]): OfflineRecipe[] {
-  const ids = order && order.length ? order.filter((id) => hasOfflineRecipe(id)) : readIndex();
-  return ids.map(getOfflineRecipe).filter((x): x is OfflineRecipe => Boolean(x));
+/** Kept recipes, in the order they were saved. */
+export function listOfflineRecipes(): OfflineRecipe[] {
+  return readIndex().map(getOfflineRecipe).filter((x): x is OfflineRecipe => Boolean(x));
 }
 
-/** Drop saved recipes that are no longer favourites. */
-export function pruneOfflineRecipes(favoriteIds: string[]): void {
-  for (const id of readIndex()) if (!favoriteIds.includes(id)) removeOfflineRecipe(id);
+/**
+ * Older app versions kept favourites (premium ones too, and more than five).
+ * Premium recipes are dropped, then the newest OFFLINE_MAX are kept.
+ */
+export function tidyOfflineRecipes(): void {
+  for (const id of readIndex()) {
+    const r = getOfflineRecipe(id);
+    if (!r || r.recipe.isPremium) removeOfflineRecipe(id);
+  }
+  const idx = readIndex();
+  if (idx.length > OFFLINE_MAX) {
+    const byTime = listOfflineRecipes().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    byTime.slice(OFFLINE_MAX).forEach((x) => removeOfflineRecipe(x.recipe.id));
+  }
 }

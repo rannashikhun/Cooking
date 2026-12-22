@@ -12,7 +12,7 @@ import { PremiumGateHost } from '../components/PremiumGate';
 import { AnimatedSplash } from '../components/AnimatedSplash';
 import { RouteLoader } from '../components/RouteLoader';
 import { MonetizationBridge } from '../components/Monetization';
-import { OfflineFavoritesSync, OfflineGate } from '../components/Offline';
+import { OfflineTidy, OfflineGate } from '../components/Offline';
 import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -59,7 +59,7 @@ export default function RootLayout() {
                 <RouteLoader />
                 <SessionNotice />
                 <SideMenu />
-                <OfflineFavoritesSync />
+                <OfflineTidy />
                 <OfflineGate />
                 <SplashGate />
               </UiProvider>

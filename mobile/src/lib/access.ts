@@ -12,14 +12,6 @@ import { getAdUnlocksPerDay } from './limits';
 export type PremiumLevel = 'standard' | 'pro';
 export type AccessTier = 'guest' | 'free' | PremiumLevel | 'admin';
 
-/** How many favourite recipes are kept on the phone for reading offline. */
-export const OFFLINE_LIMITS: Record<'guest' | 'free' | PremiumLevel, number> = {
-  guest: 5,
-  free: 10,
-  standard: 30,
-  pro: 100,
-};
-
 export function accessTier(user: UserProfile | null): AccessTier {
   if (!user) return 'guest';
   if (user.role === 'admin') return 'admin';
@@ -31,11 +23,6 @@ export function accessTier(user: UserProfile | null): AccessTier {
 export function hasPremiumAccess(user: UserProfile | null): boolean {
   const t = accessTier(user);
   return t !== 'guest' && t !== 'free';
-}
-
-export function offlineLimit(user: UserProfile | null): number {
-  const t = accessTier(user);
-  return t === 'admin' ? 9999 : OFFLINE_LIMITS[t];
 }
 
 export function levelLabel(t: PremiumLevel): string {

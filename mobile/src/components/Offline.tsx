@@ -3,14 +3,10 @@ import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '../context/AuthContext';
-import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
-import { offlineLimit } from '../lib/access';
-import { getOfflineRecipe, hasOfflineRecipe, listOfflineRecipes, pruneOfflineRecipes, saveOfflineRecipe, type OfflineRecipe } from '../lib/offlineRecipes';
-import { fetchRecipeContent, getUserFreeUnlockedIds, getUserPremiumUnlockedIds } from '../lib/service';
+import { getOfflineRecipe, listOfflineRecipes, OFFLINE_MAX, tidyOfflineRecipes, useOfflineIds, type OfflineRecipe } from '../lib/offlineRecipes';
 import { CookingMotion } from './AnimatedSplash';
 import { BrandMark } from './Brand';
 import { AccessBadge } from './RecipeCard';
@@ -33,7 +29,7 @@ const ON = { bg: '#E9F6EC', ring: '#CBE7D2', icon: '#1E7B34', title: '#145A26' }
 
 /**
  * When the internet goes, the offline page covers the app at once. From it the
- * person can open their favourite recipes, which are kept on the phone; nothing
+ * person can open the recipes they saved with the download button; nothing
  * else opens until the internet is back. When it comes back the page turns green
  * and closes by itself.
  */
@@ -92,9 +88,8 @@ export function OfflineGate() {
 
 function OfflinePage({ tint, back, onFavorites, onContinue }: { tint: Animated.Value; back: boolean; onFavorites: () => void; onContinue: () => void }) {
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const [checking, setChecking] = useState(false);
-  const saved = listOfflineRecipes(user?.favoriteRecipeIds).length;
+  const saved = useOfflineIds().length;
   const retry = async () => {
     setChecking(true);
     await NetInfo.refresh().catch(() => {});
@@ -133,12 +128,12 @@ function OfflinePage({ tint, back, onFavorites, onContinue }: { tint: Animated.V
               onPress={onFavorites}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: OFF.ring, padding: 14, opacity: pressed ? 0.9 : 1 })}
             >
-              <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: '#FDECF1', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="heart" size={21} color="#E0245E" />
+              <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: '#E9F6EC', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="cloud-download" size={21} color="#1E7B34" />
               </View>
               <View style={{ flex: 1 }}>
                 <T bold size={15}>অফলাইন রেসিপি দেখুন</T>
-                <T muted size={12}>{saved ? `প্রিয় তালিকার ${toBengaliDigits(saved)}টি রেসিপি ফোনে রাখা আছে` : 'প্রিয় রেসিপিগুলো নেট ছাড়াই পড়ুন'}</T>
+                <T muted size={12}>{saved ? `${toBengaliDigits(saved)}/${toBengaliDigits(OFFLINE_MAX)}টি রেসিপি ফোনে রাখা আছে` : 'অফলাইনে রাখা রেসিপি নেট ছাড়াই পড়ুন'}</T>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#C9C2B6" />
             </Pressable>
@@ -185,19 +180,21 @@ function TopBar({ title, onBack, back, onContinue }: { title: string; onBack: ()
 }
 
 function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBack: () => void; onOpen: (id: string) => void; onContinue: () => void }) {
-  const { user } = useAuth();
   const { colors } = useAppTheme();
-  const list = listOfflineRecipes(user?.favoriteRecipeIds);
+  const ids = useOfflineIds();
+  const list = useMemo(() => listOfflineRecipes(), [ids.join(',')]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title="অফলাইন রেসিপি" onBack={onBack} back={back} onContinue={onContinue} />
       <ScrollView contentContainerStyle={{ paddingVertical: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingBottom: 12 }}>
-          <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: '#FDECEC', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="heart" size={16} color="#E0245E" />
+          <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: '#E9F6EC', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="cloud-download" size={16} color="#1E7B34" />
           </View>
-          <T bold size={17} style={{ flex: 1 }}>প্রিয় রেসিপি</T>
-          <T muted size={12.5}>{toBengaliDigits(list.length)}টি</T>
+          <T bold size={17} style={{ flex: 1 }}>ফোনে রাখা রেসিপি</T>
+          <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: '#E9F6EC' }}>
+            <T bold size={12.5} color="#145A26">{toBengaliDigits(list.length)}/{toBengaliDigits(OFFLINE_MAX)} রেসিপি</T>
+          </View>
         </View>
         {list.length ? (
           list.map((x) => (
@@ -224,9 +221,9 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
           ))
         ) : (
           <View style={{ alignItems: 'center', padding: 30, gap: 10 }}>
-            <Ionicons name="heart-outline" size={46} color={colors.muted} />
-            <T bold size={16} center>ফোনে কোনো প্রিয় রেসিপি রাখা নেই</T>
-            <T muted center>ইন্টারনেট থাকা অবস্থায় রেসিপির পাতায় ‘প্রিয়তে রাখুন’ চাপলে সেটা নেট ছাড়াও পড়া যাবে।</T>
+            <Ionicons name="cloud-download-outline" size={46} color={colors.muted} />
+            <T bold size={16} center>ফোনে কোনো রেসিপি রাখা নেই</T>
+            <T muted center>ইন্টারনেট থাকা অবস্থায় ফ্রি রেসিপির পাতার ওপরে ডাউনলোড বোতাম চাপলে সেটা নেট ছাড়াও পড়া যাবে। সর্বোচ্চ ৫টি রাখা যায়।</T>
           </View>
         )}
       </ScrollView>
@@ -357,43 +354,10 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
   );
 }
 
-/**
- * Keeps the person's favourite recipes on the phone while online, so they can
- * be read offline. Only recipes they have already opened are fetched.
- */
-export function OfflineFavoritesSync() {
-  const offline = useOffline();
-  const { user, adUnlocks } = useAuth();
-  const { recipes } = useData();
-  const favKey = (user?.favoriteRecipeIds || []).join(',');
+/** Once per app start: drops premium recipes and anything past the limit kept by older versions. */
+export function OfflineTidy() {
   useEffect(() => {
-    if (offline || !user || !recipes.length) return;
-    const favs = user.favoriteRecipeIds || [];
-    pruneOfflineRecipes(favs);
-    const isAdmin = user.role === 'admin';
-    const free = new Set(getUserFreeUnlockedIds(user, recipes));
-    const premium = new Set([...getUserPremiumUnlockedIds(user, recipes), ...adUnlocks.recipeIds]);
-    let stop = false;
-    (async () => {
-      for (const id of favs) {
-        if (stop) return;
-        if (hasOfflineRecipe(id)) continue;
-        const r = recipes.find((x) => x.id === id);
-        if (!r) continue;
-        const allowed = isAdmin || (r.isPremium ? premium.has(id) : free.has(id));
-        if (!allowed) continue;
-        try {
-          const res = await fetchRecipeContent(id, r.isPremium, true);
-          if (res.content && !saveOfflineRecipe(r, res.content, offlineLimit(user))) return;
-        } catch {
-          // try again next time
-        }
-      }
-    })();
-    return () => {
-      stop = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offline, user?.uid, favKey, recipes.length]);
+    tidyOfflineRecipes();
+  }, []);
   return null;
 }

@@ -59,7 +59,7 @@ export default function Favorites() {
               </View>
               <View style={{ marginHorizontal: 16, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#EEF6F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
                 <Ionicons name="cloud-download-outline" size={16} color="#1E7B34" />
-                <T size={12} color="#1E5A2B" style={{ flex: 1 }}>খোলা প্রিয় রেসিপিগুলো ফোনে রাখা থাকে, ইন্টারনেট ছাড়াও দেখতে পারবেন।</T>
+                <T size={12} color="#1E5A2B" style={{ flex: 1 }}>নেট ছাড়া পড়তে ফ্রি রেসিপির পাতার ওপরের ডাউনলোড বোতাম চাপুন, সর্বোচ্চ ৫টি রাখা যায়।</T>
               </View>
               </View>
             ) : undefined
