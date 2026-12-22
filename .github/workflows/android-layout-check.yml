@@ -39,7 +39,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk && cp self/tools-ci/tabshot.py tabshot.py
+      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk && cp self/tools-ci/tabshot.py tabshot.py && cp self/tools-ci/cookshot.py cookshot.py
       - run: python3 -m pip install --user pillow
       - name: Write the check script
         run: |
@@ -49,8 +49,12 @@ jobs:
           adb install -r app.apk
           adb logcat -c || true
           adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
+          adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
           sleep 45
           python3 -u tabshot.py
+          adb shell am start -a android.intent.action.VIEW -d "rannashikhun://recipe/egg-chilli" $P
+          sleep 15
+          python3 -u cookshot.py
           C=$(adb logcat -d -b crash | grep -c "FATAL EXCEPTION" || true)
           echo "::notice title=crash log::$C crashes"
           SH
