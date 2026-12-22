@@ -6,6 +6,7 @@ import { Animated, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDim
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalInsets } from '../../components/ModalInsets';
 import { Comments } from '../../components/Comments';
 import { CookMode, D, Dashed, Lined } from '../../components/RecipeDiary';
 import { FloatingBottomNav, useHideOnScroll } from '../../components/BottomBar';
@@ -497,6 +498,8 @@ function StepViewer({
   const frameW = Math.min(width, 640) - 24 - 36;
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => onChange(null)} statusBarTranslucent navigationBarTranslucent>
+      <ModalInsets>
+      {(insets) => (
       <View style={{ flex: 1, backgroundColor: 'rgba(20,16,10,0.72)', justifyContent: 'center', paddingHorizontal: 12, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }}>
         <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => onChange(null)} />
         {open ? (
@@ -543,6 +546,8 @@ function StepViewer({
           </View>
         ) : null}
       </View>
+      )}
+      </ModalInsets>
     </Modal>
   );
 }
@@ -760,6 +765,8 @@ function OfflineFullSheet({ open, onClose, onSwap }: { open: boolean; onClose: (
   const list = useMemo(() => (open ? listOfflineRecipes() : []), [open, ids.join(',')]);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <ModalInsets>
+      {(insets) => (
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
         <Pressable onPress={() => {}} style={{ backgroundColor: D.sheet, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 18, paddingHorizontal: 16, paddingBottom: insets.bottom + 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -789,6 +796,8 @@ function OfflineFullSheet({ open, onClose, onSwap }: { open: boolean; onClose: (
           ))}
         </Pressable>
       </Pressable>
+      )}
+      </ModalInsets>
     </Modal>
   );
 }

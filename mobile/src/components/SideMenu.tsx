@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalInsets } from './ModalInsets';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
@@ -126,6 +127,9 @@ export function SideMenu() {
 
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeMenu}>
+      <ModalInsets>
+      {(insets) => (
+      <>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', opacity: fade }}>
         <Pressable style={{ flex: 1 }} onPress={closeMenu} accessibilityLabel="মেনু বন্ধ করুন" />
       </Animated.View>
@@ -279,6 +283,9 @@ export function SideMenu() {
           ) : null}
         </ScrollView>
       </Animated.View>
+      </>
+      )}
+      </ModalInsets>
     </Modal>
   );
 }

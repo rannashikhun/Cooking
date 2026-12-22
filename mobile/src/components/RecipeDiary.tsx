@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import React, { useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalInsets } from './ModalInsets';
 import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { splitStepTitle, toBengaliDigits } from '../lib/format';
@@ -86,7 +86,6 @@ export function CookMode({
   useKeepAwake('cook-mode');
   const { colors, recipeScale } = useAppTheme();
   const toast = useToast();
-  const insets = useSafeAreaInsets();
   const { width: winW, height } = useWindowDimensions();
   const [listW, setListW] = useState(0);
   const width = listW || winW;
@@ -180,6 +179,8 @@ export function CookMode({
     // Drawn under both system bars on Android, then padded by the safe-area
     // insets, so the bottom buttons sit above the phone's back/home buttons.
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <ModalInsets>
+      {(insets) => (
       <View style={{ flex: 1, backgroundColor: D.photoBg, paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
         {/* Top: close, recipe name, progress */}
         <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
@@ -244,6 +245,8 @@ export function CookMode({
           </Pressable>
         </View>
       </View>
+      )}
+      </ModalInsets>
     </Modal>
   );
 }
