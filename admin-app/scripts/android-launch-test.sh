@@ -22,3 +22,19 @@ if [ -z "$PID" ]; then
   exit 1
 fi
 echo "The admin app is running (pid $PID)."
+
+# Layout check: the side menu, an edit sheet and a question box, with gesture navigation and with
+# the 3-button bar, so the screenshots show whether anything sits under the system bars.
+for NAV in gestural threebutton; do
+  adb shell cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$NAV" >/dev/null 2>&1 \
+    || adb shell cmd overlay enable "com.android.internal.systemui.navbar.$NAV" || true
+  sleep 4
+  for SHOW in menu sheet dialog; do
+    adb shell am force-stop "$PKG"
+    adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null
+    sleep 12
+    adb exec-out screencap -p > "$OUT/layout-$NAV-$SHOW.png" || true
+  done
+done
+adb shell dumpsys window | grep -iE "navigationBar|InsetsSource" | head -40 > "$OUT/insets.txt" || true
+adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true

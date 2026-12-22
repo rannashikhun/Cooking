@@ -20,7 +20,7 @@ import {
 } from '../lib/data/recipeData';
 import { bnDate, errText, kbText, toBn } from '../lib/format';
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
-import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 import { BloggerPostSheet } from './BloggerPostSheet';
 import { PushToAppCard } from './PushToApp';
@@ -98,7 +98,7 @@ export function RecipesScreen(_: SectionProps) {
   return (
     <Page
       title="রেসিপি"
-      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি আর ফিচার্ড এখান থেকে।"
+      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি আর প্রিমিয়ামের ফিচার্ড এখান থেকে।"
       right={<Btn label="নতুন রেসিপি" icon="plus" onPress={() => setEditId('')} />}
     >
       <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" />
@@ -149,7 +149,7 @@ export function RecipesScreen(_: SectionProps) {
                     <Muted size={12}>{[r.category, r.cookTime].filter(Boolean).join(' · ') || '—'}</Muted>
                     <Row wrap gap={6} style={{ marginTop: 6 }}>
                       <Badge label={r.isPremium ? 'প্রিমিয়াম' : 'ফ্রি'} tone={r.isPremium ? 'gold' : 'green'} />
-                      {r.isFeatured ? <Badge label="ফিচার্ড" tone="blue" /> : null}
+                      {r.isFeatured && r.isPremium ? <Badge label="ফিচার্ড" tone="blue" /> : null}
                       {r.rating ? <Badge label={`★ ${toBn(r.rating.toFixed(1))}`} tone="gray" /> : null}
                     </Row>
                   </View>
@@ -159,7 +159,7 @@ export function RecipesScreen(_: SectionProps) {
                 <Muted size={11}>{bnDate(r.createdAt)}</Muted>
                 <Row gap={2}>
                   <IconBtn icon={r.isPremium ? 'lock' : 'unlock'} color={r.isPremium ? C.gold : C.primary} onPress={() => flip(r, 'isPremium')} label="প্রিমিয়াম/ফ্রি" />
-                  <IconBtn icon="star" color={r.isFeatured ? C.gold : C.faint} onPress={() => flip(r, 'isFeatured')} label="ফিচার্ড" />
+                  {r.isPremium ? <IconBtn icon="star" color={r.isFeatured ? C.gold : C.faint} onPress={() => flip(r, 'isFeatured')} label="ফিচার্ড" /> : null}
                   <IconBtn icon="edit-2" color={C.text} onPress={() => setEditId(r.id)} label="এডিট" />
                 </Row>
               </Row>
@@ -390,8 +390,9 @@ function RecipeEditor({
             </Row>
             <View style={{ height: 8 }} />
             <Toggle label="প্রিমিয়াম রেসিপি" hint="চালু থাকলে শুধু মেম্বার বা আনলক করা ইউজার পুরো রেসিপি দেখবে।" value={card.isPremium} onChange={(v) => upCard({ isPremium: v })} />
-            <Toggle label="ফিচার্ড (হোমে আলাদা দেখাবে)" value={card.isFeatured} onChange={(v) => upCard({ isFeatured: v })} />
-            <NumField label="সাজানোর ক্রম (ছোট সংখ্যা আগে)" value={card.orderIndex} onChange={(n) => upCard({ orderIndex: n })} max={100000} />
+            {card.isPremium ? (
+              <Toggle label="ফিচার্ড (হোমের বাছাই করা সারিতে দেখাবে)" value={card.isFeatured} onChange={(v) => upCard({ isFeatured: v })} />
+            ) : null}
             {card.id ? (
               <Row>
                 <Muted size={12}>আইডি: {card.id}</Muted>

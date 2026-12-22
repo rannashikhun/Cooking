@@ -1,0 +1,80 @@
+/**
+ * Only for the automatic phone test: opened with rannashikhunadmin://layout-check?show=menu|sheet|dialog,
+ * it shows the side menu, an edit sheet and a question box with made-up text, so the test can take
+ * screenshots and check that nothing sits under the status bar or the navigation buttons.
+ * It reads and writes nothing.
+ */
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
+import { SideDrawer } from './Shell';
+
+const ITEMS = ['ড্যাশবোর্ড', 'ভিজিটর', 'অ্যাপ কাস্টমাইজ', 'রেসিপি', 'ক্যাটাগরি', 'ইউজার', 'প্ল্যান', 'অর্ডার', 'আয় ও খরচ', 'সেটিংস'];
+
+export function LayoutCheck({ show }: { show: string }) {
+  const ui = useUi();
+  const [menu, setMenu] = useState(show === 'menu');
+  const [sheet, setSheet] = useState(show === 'sheet');
+  useEffect(() => {
+    if (show === 'dialog') void ui.confirm({ title: 'পরীক্ষার প্রশ্ন', message: 'বাটনগুলো ফোনের নিচের বারের উপরে থাকা উচিত।', ok: 'হ্যাঁ' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: C.sidebar }}>
+        <IconBtn icon="menu" color="#fff" onPress={() => setMenu(true)} label="মেনু" />
+        <T size={16} weight="bold" color="#fff" style={{ flex: 1 }}>
+          পরীক্ষা
+        </T>
+      </View>
+      <View style={{ flex: 1, padding: 14 }}>
+        <Note text="লেআউট পরীক্ষা: কিছু পড়া বা সেভ হয় না।" />
+      </View>
+      <View style={{ padding: 12, backgroundColor: C.surface }}>
+        <Btn label="নিচের বাটন" icon="check" onPress={() => setSheet(true)} />
+      </View>
+      <SideDrawer visible={menu} onClose={() => setMenu(false)}>
+        <View style={{ padding: 16 }}>
+          <T size={17} weight="bold" color="#fff">
+            রান্না শিখুন
+          </T>
+        </View>
+        <View style={{ flex: 1, paddingHorizontal: 10 }}>
+          {ITEMS.map((x) => (
+            <Row key={x} style={{ paddingHorizontal: 12, paddingVertical: 11 }}>
+              <Feather name="circle" size={18} color="#B9CFBE" />
+              <T size={14.5} color="#DDEADF">
+                {x}
+              </T>
+            </Row>
+          ))}
+        </View>
+        <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' }}>
+          <T size={12} color="#C8DCCB">
+            শেষ লাইন (নিচের বারের উপরে থাকা উচিত)
+          </T>
+        </View>
+      </SideDrawer>
+      <Sheet
+        visible={sheet}
+        title="পরীক্ষার শিট"
+        onClose={() => setSheet(false)}
+        footer={
+          <Row>
+            <Btn label="বাতিল" kind="secondary" onPress={() => setSheet(false)} />
+            <Btn label="সেভ করুন" icon="check" onPress={() => setSheet(false)} />
+          </Row>
+        }
+      >
+        {Array.from({ length: 6 }, (_, i) => (
+          <Card key={i} style={{ marginBottom: 12 }}>
+            <H2>অংশ {i + 1}</H2>
+            <Field label="লেখা" value="" onChange={() => undefined} />
+            <Muted>নিচের বাটন সারি ফোনের নিচের বারের উপরে থাকা উচিত।</Muted>
+          </Card>
+        ))}
+      </Sheet>
+    </View>
+  );
+}
