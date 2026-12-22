@@ -1,0 +1,73 @@
+# Temporary: builds the app for the emulator's CPU, opens a few screens on an
+# Android emulator and saves screenshots, to check the layout on real Android.
+name: Android layout check
+on:
+  push:
+    branches: [claude/project-thread-m49dy6]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+        working-directory: mobile
+      - run: npx expo prebuild --platform android --no-install --clean
+        working-directory: mobile
+      - name: Build release APK for x86_64
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk app.apk
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r app.apk
+            adb shell monkey -p com.rannashikhun.app -c android.intent.category.LAUNCHER 1
+            sleep 40
+            adb exec-out screencap -p > 1-home.png || true
+            adb shell am start -a android.intent.action.VIEW -d rannashikhun://premium com.rannashikhun.app
+            sleep 15
+            adb exec-out screencap -p > 2-premium-top.png || true
+            adb shell input swipe 540 1800 540 700 600
+            sleep 4
+            adb exec-out screencap -p > 3-premium-mid.png || true
+            adb shell input swipe 540 1800 540 600 600
+            sleep 4
+            adb exec-out screencap -p > 4-premium-low.png || true
+            adb shell am start -a android.intent.action.VIEW -d rannashikhun://profile com.rannashikhun.app
+            sleep 10
+            adb exec-out screencap -p > 5-profile.png || true
+            adb shell am start -a android.intent.action.VIEW -d rannashikhun://recipes com.rannashikhun.app
+            sleep 10
+            adb exec-out screencap -p > 6-recipes.png || true
+            adb logcat -d -b crash > crash.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout-check
+          path: |
+            *.png
+            crash.txt
+          retention-days: 3
