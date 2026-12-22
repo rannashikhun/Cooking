@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { router } from '../../lib/nav';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, FlatList, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Comments } from '../../components/Comments';
 import { FloatingBottomNav, useHideOnScroll } from '../../components/BottomBar';
@@ -63,7 +65,11 @@ export default function RecipeDetail() {
   const recipe = recipes.find((r) => r.id === id);
   const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds, retry } = useRecipeAccess(recipe, toast);
   const { hidden, onScroll } = useHideOnScroll();
-  const bottomInset = useSafeAreaInsets().bottom;
+  const insets = useSafeAreaInsets();
+  const bottomInset = insets.bottom;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [barSolid, setBarSolid] = useState(false);
+  const [cooking, setCooking] = useState(false);
   const [openedBefore, setOpenedBefore] = useState<boolean | null>(null);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [favBusy, setFavBusy] = useState(false);
@@ -142,35 +148,38 @@ export default function RecipeDetail() {
   const isAdmin = user?.role === 'admin';
   const cat = categories.find((c) => c.name === recipe.category);
   const pageW = width - 32;
+  const heroH = Math.min(Math.round(width * 0.8), 440);
+  const topBarH = insets.top + 56;
+  const solid = scrollY.interpolate({ inputRange: [heroH - topBarH - 70, heroH - topBarH - 10], outputRange: [0, 1], extrapolate: 'clamp' });
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: recipe.title,
-          headerRight: () => (
-            <View style={{ flexDirection: 'row', gap: 18 }}>
-              <Pressable onPress={share} hitSlop={10}>
-                <Ionicons name="share-social-outline" size={22} color="#1F2937" />
-              </Pressable>
-              <Pressable onPress={toggleFav} disabled={favBusy} hitSlop={10}>
-                <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={23} color={isFav ? D.heart : '#1F2937'} />
-              </Pressable>
-            </View>
-          ),
-        }}
-      />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 56 + Math.max(bottomInset, 6) + 40 }} onScroll={onScroll} scrollEventThrottle={32}>
-        {/* Thumbnail stays on top, sized like the site's (h-44). */}
-        <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
-          <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 * Math.max(1, Math.min(s, 1.15)) }} />
-          <View style={{ position: 'absolute', top: 10, left: 10 }}>
+      <Stack.Screen options={{ title: recipe.title, headerShown: false }} />
+      <StatusBar style={barSolid ? 'dark' : 'light'} />
+      <Animated.ScrollView
+        style={{ flex: 1, backgroundColor: colors.background }}
+        contentContainerStyle={{ paddingBottom: 60 + Math.max(bottomInset, 8) + 40 + (content ? 60 : 0) }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: false,
+          listener: (e: any) => {
+            onScroll(e);
+            const solidNow = e.nativeEvent.contentOffset.y > heroH - topBarH - 30;
+            if (solidNow !== barSolid) setBarSolid(solidNow);
+          },
+        })}
+        scrollEventThrottle={16}
+      >
+        {/* Big photo from edge to edge; the top bar sits over it until the page scrolls. */}
+        <View style={{ height: heroH, backgroundColor: D.photoBg }}>
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', height: heroH }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topBarH + 40, backgroundColor: 'rgba(0,0,0,0.18)' }} />
+          <View style={{ position: 'absolute', left: 16, bottom: 40 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
         </View>
 
         {/* Diary sheet */}
-        <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: D.sheet, borderRadius: 16, borderWidth: 1, borderColor: D.border, paddingHorizontal: 16, paddingVertical: 22, gap: 20 }}>
+        <View style={{ marginHorizontal: 12, marginTop: -26, backgroundColor: D.sheet, borderRadius: 20, borderWidth: 1, borderColor: D.border, paddingHorizontal: 16, paddingVertical: 22, gap: 20 }}>
           {/* Meta + title + subtitle */}
           <View style={{ gap: 8 }}>
             <T recipe bold size={28} color={D.ink} style={{ lineHeight: 28 * s * 1.4 }}>{recipe.title}</T>
@@ -179,14 +188,12 @@ export default function RecipeDetail() {
             ) : null}
           </View>
 
-          {/* Summary strip */}
-          <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: D.rule, paddingVertical: 12, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
-            <Summary icon={<Ionicons name="time-outline" size={17} color={colors.primary} />} label="রান্নার সময়" value={recipe.cookTime} />
-            <Summary icon={<Ionicons name="people-outline" size={17} color={colors.accent} />} label="পরিবেশন" value={recipe.servings || '৪ জন'} />
-            <Summary icon={<MaterialCommunityIcons name="chef-hat" size={17} color={D.gold} />} label="কঠিন্য" value={recipe.difficulty} />
-            <Summary
-              icon={<CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={18} />}
-              label="ক্যাটাগরি"
+          {/* Time, servings and category in one row of small chips */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <InfoChip icon={<Ionicons name="time-outline" size={15} color={colors.primary} />} value={recipe.cookTime} />
+            <InfoChip icon={<Ionicons name="people-outline" size={15} color={colors.accent} />} value={recipe.servings || '৪ জন'} />
+            <InfoChip
+              icon={<CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={16} />}
               value={recipe.category}
               onPress={() => {
                 setFilter(recipe.category);
@@ -251,10 +258,9 @@ export default function RecipeDetail() {
                           <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
                             <T bold size={17} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
                           </View>
-                          <View style={{ flex: 1 }}>
-                            <T size={11} color={D.label}>ধাপ {toBengaliDigits(i + 1)} / {toBengaliDigits(content.steps.length)}</T>
-                            <T recipe bold size={19} color="#161616" style={{ lineHeight: 19 * s * 1.35 }}>{title || `ধাপ ${toBengaliDigits(i + 1)}`}</T>
-                          </View>
+                          {title ? (
+                            <T recipe bold size={19} color="#161616" style={{ flex: 1, lineHeight: 19 * s * 1.35 }}>{title}</T>
+                          ) : null}
                         </View>
                         {img ? (
                           <Pressable onPress={() => setViewer(i)} style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
@@ -313,9 +319,51 @@ export default function RecipeDetail() {
             </ScrollView>
           </>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Top bar: clear over the photo, white with the title once the page scrolls. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: topBarH, paddingTop: insets.top }}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: solid, borderBottomWidth: 1, borderBottomColor: '#EEECE8' }]} />
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 8 }}>
+          <TopBtn icon="arrow-back" solid={solid} label="ফিরে যান" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))} />
+          <Animated.View style={{ flex: 1, opacity: solid }}>
+            <T bold size={16} color="#1F2937" lines={1}>{recipe.title}</T>
+          </Animated.View>
+          <TopBtn icon="share-social-outline" solid={solid} label="শেয়ার করুন" onPress={share} />
+          <TopBtn icon={isFav ? 'heart' : 'heart-outline'} tint={isFav ? D.heart : undefined} solid={solid} label="প্রিয়তে রাখুন" onPress={toggleFav} disabled={favBusy} />
+        </View>
+      </View>
+
+      {content && content.steps.length ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(bottomInset, 8) + 8 + 60 + 10, alignItems: 'center' }}>
+          <Pressable
+            onPress={() => setCooking(true)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 20,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: pressed ? colors.primaryDark : colors.primary,
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 10,
+            })}
+          >
+            <MaterialCommunityIcons name="chef-hat" size={19} color="#FFF" />
+            <T bold size={14.5} color="#FFF">রান্না শুরু করুন</T>
+          </Pressable>
+        </View>
+      ) : null}
 
       <FloatingBottomNav hidden={hidden} />
+
+      {content && cooking ? (
+        <CookMode title={recipe.title} ingredients={content.ingredients} steps={content.steps} images={stepImages} onClose={() => setCooking(false)} />
+      ) : null}
 
       {content ? (
         <StepViewer
@@ -656,5 +704,181 @@ function LockCard({
         ) : null}
       </View>
     </View>
+  );
+}
+
+
+function InfoChip({ icon, value, onPress }: { icon: React.ReactNode; value: string; onPress?: () => void }) {
+  if (!value) return null;
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, height: 32, borderRadius: 16, backgroundColor: D.chip, borderWidth: 1, borderColor: D.border }}
+    >
+      {icon}
+      <T bold size={12.5} color={D.ink} lines={1}>{value}</T>
+      {onPress ? <Ionicons name="chevron-forward" size={12} color={D.label} /> : null}
+    </Pressable>
+  );
+}
+
+/** A round button in the top bar: white on a dark circle over the photo, dark once the bar turns white. */
+function TopBtn({
+  icon,
+  solid,
+  onPress,
+  label,
+  tint,
+  disabled,
+}: {
+  icon: string;
+  solid: Animated.AnimatedInterpolation<number>;
+  onPress: () => void;
+  label: string;
+  tint?: string;
+  disabled?: boolean;
+}) {
+  const clear = solid.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={6} accessibilityLabel={label} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.38)', opacity: clear }]} />
+      <Animated.View style={{ position: 'absolute', opacity: clear }}>
+        <Ionicons name={icon as any} size={22} color={tint || '#FFFFFF'} />
+      </Animated.View>
+      <Animated.View style={{ opacity: solid }}>
+        <Ionicons name={icon as any} size={22} color={tint || '#1F2937'} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Cooking mode: the ingredients first, then one step per page, full screen.
+ * Swipe or use the buttons to move; the phone's screen stays on meanwhile.
+ */
+function CookMode({
+  title,
+  ingredients,
+  steps,
+  images,
+  onClose,
+}: {
+  title: string;
+  ingredients: string[];
+  steps: string[];
+  images: string[];
+  onClose: () => void;
+}) {
+  useKeepAwake('cook-mode');
+  const { colors } = useAppTheme();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const listRef = useRef<FlatList<number>>(null);
+  const [page, setPage] = useState(0);
+  const pages = useMemo(() => Array.from({ length: steps.length + 1 }, (_, i) => i), [steps.length]);
+  const last = pages.length - 1;
+  const go = (p: number) => {
+    const to = Math.max(0, Math.min(last, p));
+    setPage(to);
+    listRef.current?.scrollToOffset({ offset: to * width, animated: true });
+  };
+  const finish = () => {
+    onClose();
+    toast('রান্না শেষ! খাবার উপভোগ করুন।');
+  };
+  const pct = last > 0 ? page / last : 0;
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: D.sheet, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 10) }}>
+        {/* Top: close, recipe name, progress */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="বন্ধ করুন" style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: D.btnBorder, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="close" size={20} color="#3D352B" />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <T size={11.5} color={D.label}>রান্নার মোড · স্ক্রিন চালু থাকবে</T>
+              <T bold size={15} color={D.ink} lines={1}>{title}</T>
+            </View>
+            <T bold size={13} color={colors.primary}>
+              {page === 0 ? 'উপকরণ' : `ধাপ ${toBengaliDigits(page)} / ${toBengaliDigits(steps.length)}`}
+            </T>
+          </View>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: '#E9E0CB', overflow: 'hidden' }}>
+            <View style={{ width: `${Math.round(pct * 100)}%`, height: 6, borderRadius: 3, backgroundColor: colors.primary }} />
+          </View>
+        </View>
+
+        <FlatList
+          ref={listRef}
+          data={pages}
+          keyExtractor={(i) => String(i)}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={{ flex: 1 }}
+          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+          onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+          renderItem={({ item }) => {
+            if (item === 0) {
+              return (
+                <ScrollView style={{ width }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+                  <T recipe bold size={24} color={D.ink}>উপকরণ জোগাড় করুন</T>
+                  <T size={13} color={D.label}>সব হাতের কাছে রেখে পরের পাতায় যান।</T>
+                  {ingredients.map((ing, i) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginTop: 11 }} />
+                      <T recipe size={18} color={D.body} style={{ flex: 1, lineHeight: 30 }}>{ing}</T>
+                    </View>
+                  ))}
+                </ScrollView>
+              );
+            }
+            const i = item - 1;
+            const { title: stepTitle, text } = splitStepTitle(steps[i] || '');
+            const img = images[i] && String(images[i]).trim();
+            return (
+              <ScrollView style={{ width }} contentContainerStyle={{ padding: 20, gap: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#E8F5EA', borderWidth: 1, borderColor: '#CFE3D3', alignItems: 'center', justifyContent: 'center' }}>
+                    <T bold size={20} color="#1E7B34">{toBengaliDigits(i + 1)}</T>
+                  </View>
+                  {stepTitle ? (
+                    <T recipe bold size={22} color={D.ink} style={{ flex: 1, lineHeight: 30 }}>{stepTitle}</T>
+                  ) : null}
+                </View>
+                {img ? (
+                  <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: D.border, backgroundColor: D.photoBg }}>
+                    <Pic uri={img} style={{ width: '100%', height: Math.min((width - 40) * 0.5625, height * 0.32) }} />
+                  </View>
+                ) : null}
+                <T recipe size={21} color={D.body} style={{ lineHeight: 38 }}>{text}</T>
+              </ScrollView>
+            );
+          }}
+        />
+
+        {/* Bottom: previous / next */}
+        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8 }}>
+          <Pressable
+            onPress={() => go(page - 1)}
+            disabled={page === 0}
+            style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: 1, borderColor: D.btnBorder, backgroundColor: '#FFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, opacity: page === 0 ? 0.45 : 1 }}
+          >
+            <Ionicons name="chevron-back" size={18} color="#3D352B" />
+            <T bold size={15} color="#3D352B">আগের</T>
+          </Pressable>
+          <Pressable
+            onPress={() => (page >= last ? finish() : go(page + 1))}
+            style={({ pressed }) => ({ flex: 1.4, height: 50, borderRadius: 25, backgroundColor: pressed ? colors.primaryDark : colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 })}
+          >
+            <T bold size={15} color="#FFF">{page === 0 ? 'রান্না শুরু' : page >= last ? 'রান্না শেষ' : 'পরের ধাপ'}</T>
+            <Ionicons name={page >= last ? 'checkmark' : 'chevron-forward'} size={18} color="#FFF" />
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
