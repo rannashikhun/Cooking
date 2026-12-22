@@ -52,7 +52,7 @@ export function NotificationPopup({ open, onClose }: { open: boolean; onClose: (
   const panelW = Math.min(360, width - 20);
 
   return (
-    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.18)' }} onPress={onClose} accessibilityLabel="বন্ধ করুন" />
       <Animated.View
         style={{

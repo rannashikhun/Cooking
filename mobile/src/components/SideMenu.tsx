@@ -125,7 +125,7 @@ export function SideMenu() {
   if (!visible) return null;
 
   return (
-    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={closeMenu}>
+    <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeMenu}>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', opacity: fade }}>
         <Pressable style={{ flex: 1 }} onPress={closeMenu} accessibilityLabel="মেনু বন্ধ করুন" />
       </Animated.View>

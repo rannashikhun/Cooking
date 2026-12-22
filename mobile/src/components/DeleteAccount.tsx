@@ -70,7 +70,7 @@ export function DeleteAccountModal({ visible, onClose }: { visible: boolean; onC
   const needsPassword = method !== 'google' && !isRecentLogin(firebaseUser);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 22 }}>
         <View style={{ backgroundColor: '#FFF', borderRadius: 24, padding: 22, gap: 12 }}>
           <View style={{ alignItems: 'center', gap: 10 }}>

@@ -177,8 +177,10 @@ export function CookMode({
   };
   const pct = last > 0 ? page / last : 0;
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: D.photoBg, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 10) }}>
+    // Drawn under both system bars on Android, then padded by the safe-area
+    // insets, so the bottom buttons sit above the phone's back/home buttons.
+    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: D.photoBg, paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
         {/* Top: close, recipe name, progress */}
         <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

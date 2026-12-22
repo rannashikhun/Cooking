@@ -197,7 +197,7 @@ function ImageViewer({ uri, onClose }: { uri: string | null; onClose: () => void
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   return (
-    <Modal visible={Boolean(uri)} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={Boolean(uri)} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', alignItems: 'center', justifyContent: 'center' }}>
         {uri ? <Pic uri={uri} contentFit="contain" style={{ width, height: height * 0.8, backgroundColor: 'transparent' }} /> : null}
         <View style={{ position: 'absolute', top: insets.top + 12, right: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' }}>
