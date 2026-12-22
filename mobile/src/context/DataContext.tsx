@@ -47,21 +47,25 @@ const DataContext = createContext<DataState | null>(null);
  * many daily users (the free plan allows 50,000 document reads a day in all):
  * - Free recipes and the premium list: the Blogger site's public feed (no Firebase cost),
  *   read again at most every BLOGGER_EVERY_MS.
- * - appConfig/main and the website colours: 2 reads, at most once every CONFIG_EVERY_MS.
+ * - appConfig/main: 1 read, at most once every CONFIG_MAIN_EVERY_MS (so the admin app's changes show soon).
+ * - The website colours: 1 read, at most once every CONFIG_EVERY_MS.
  * - Categories, tips, blog posts, site settings and premium recipes not yet on the blog:
- *   read whole at most once every `catalogRefreshDays` days (set in appConfig, default 7).
+ *   read whole at most once every `catalogRefreshDays` days (set in appConfig, default 7), or sooner when
+ *   the admin app raises appConfig.catalogVersion ("অ্যাপে এখনই পাঠান").
  * - The text of a premium recipe: one read when someone who may open it opens it.
  * Everything is kept on the phone, so the app opens and works from that copy.
  */
 const BLOGGER_EVERY_MS = 30 * 60 * 1000;
 const CONFIG_EVERY_MS = 12 * 60 * 60 * 1000;
+const CONFIG_MAIN_EVERY_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RESYNC_AFTER_MS = 10 * 60 * 1000;
 const BUSY_RETRY_MS = 30 * 60 * 1000;
 
 const CATALOG_COLLECTIONS = ['categories', 'tips', 'blogPosts'] as const;
 const CATALOG_DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
-const CONFIG_DOCS = [`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`, 'siteSettings/siteTheme'] as const;
+const CONFIG_MAIN = `${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`;
+const THEME_DOC = 'siteSettings/siteTheme';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -205,13 +209,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const c0 = catRef.current;
     const raw = c0.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
     const cfg = normalizeAppConfig(raw || {});
-    const catalogEvery = cfg.catalogRefreshDays * DAY_MS;
 
     const blogDue = force || now - (c0.fullAt.blogger || 0) > BLOGGER_EVERY_MS || !(c0.lists.blogger || []).length;
-    const configDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || raw === undefined;
+    const mainDue = force || now - (c0.fullAt.configMain || 0) > CONFIG_MAIN_EVERY_MS || raw === undefined;
+    const themeDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || c0.docs[THEME_DOC] === undefined;
     // A pull to refresh reads the Firestore part too, but at most once a day.
-    const catalogDue =
-      now - (c0.fullAt.catalog || 0) > catalogEvery || (force && now - (c0.fullAt.catalog || 0) > DAY_MS) || !c0.fullAt.catalog;
+    const catalogDueBy = (c: ReturnType<typeof normalizeAppConfig>) =>
+      now - (c0.fullAt.catalog || 0) > c.catalogRefreshDays * DAY_MS ||
+      (force && now - (c0.fullAt.catalog || 0) > DAY_MS) ||
+      !c0.fullAt.catalog ||
+      c.catalogVersion > (c0.fullAt.catalogVersion || 0);
 
     const readBlog = async () => {
       if (!blogDue) return;
@@ -225,23 +232,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
 
     const readConfig = async () => {
-      if (!configDue) return;
+      const paths = [mainDue ? CONFIG_MAIN : '', themeDue ? THEME_DOC : ''].filter(Boolean);
+      if (!paths.length) return;
       const snaps = await Promise.all(
-        CONFIG_DOCS.map((p) => {
+        paths.map((p) => {
           const [c, id] = p.split('/');
           return getDocFromServer(doc(db, c, id));
         })
       );
       const cur = catRef.current;
       const docs = { ...cur.docs };
-      CONFIG_DOCS.forEach((p, i) => {
+      paths.forEach((p, i) => {
         docs[p] = snaps[i].exists() ? (snaps[i].data() as Record<string, unknown>) : null;
       });
-      commit({ ...cur, docs, fullAt: { ...cur.fullAt, config: Date.now() } });
+      const at = Date.now();
+      commit({
+        ...cur,
+        docs,
+        fullAt: { ...cur.fullAt, ...(mainDue ? { configMain: at } : {}), ...(themeDue ? { config: at } : {}) },
+      });
     };
 
     const readCatalog = async () => {
-      if (!catalogDue) return;
+      // Decided after appConfig is read, so a new catalogVersion takes effect in the same round.
+      const fresh = normalizeAppConfig(catRef.current.docs[CONFIG_MAIN] || {});
+      if (!catalogDueBy(fresh)) return;
       const [premium, ...rest] = await Promise.all([
         // Only premium recipes: free ones live on the blog.
         getDocsFromServer(query(collection(db, 'recipes'), where('isPremium', '==', true))),
@@ -262,11 +277,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       CATALOG_DOCS.forEach((p, i) => {
         docs[p] = docSnaps[i].exists() ? (docSnaps[i].data() as Record<string, unknown>) : null;
       });
-      commit({ ...cur, lists, docs, fullAt: { ...cur.fullAt, catalog: Date.now() } });
+      commit({ ...cur, lists, docs, fullAt: { ...cur.fullAt, catalog: Date.now(), catalogVersion: fresh.catalogVersion } });
     };
 
     (async () => {
-      const results = await Promise.allSettled([readBlog(), readConfig(), readCatalog()]);
+      const results = await Promise.allSettled([readBlog(), readConfig().then(readCatalog, (e) => readCatalog().then(() => Promise.reject(e)))]);
       if (!alive) return;
       lastSync.current = Date.now();
       const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
@@ -340,7 +355,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     () => (extrasRaw === undefined ? DEFAULT_SITE_EXTRAS : extrasFromDoc(extrasRaw)),
     [extrasRaw]
   );
-  const appConfigRaw = cat?.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
+  const appConfigRaw = cat?.docs[CONFIG_MAIN];
   const siteThemeDoc = cat?.docs['siteSettings/siteTheme'];
 
   const value = useMemo(

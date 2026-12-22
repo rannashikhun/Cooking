@@ -23,6 +23,7 @@ import { SITE_URL } from '../../lib/config';
 import { AdBanner } from '../../components/AdBanner';
 import { splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
+import { noteRecipeView } from '../../lib/visitStats';
 
 /** Colours of the site's recipe "diary page". */
 const D = {
@@ -74,6 +75,7 @@ export default function RecipeDetail() {
     if (!recipe) return;
     recordRecipeInterestSignal(user?.uid, recipe.id);
     bumpInterest();
+    noteRecipeView();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id, user?.uid]);
 

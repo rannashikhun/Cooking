@@ -70,7 +70,7 @@ service cloud.firestore {
           data.keys().hasOnly([
             'schemaVersion', 'appName', 'tagline', 'logoUrl', 'colors', 'darkModeAllowed', 'purchasesEnabled',
             'adsEnabled', 'recipeFont', 'recipeFontSize', 'showMembershipTab', 'showCategoryBar',
-            'guestFreeLimit', 'adUnlocksPerDay', 'showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'ads',
+            'guestFreeLimit', 'adUnlocksPerDay', 'showPremiumTab', 'bloggerUrl', 'catalogRefreshDays', 'catalogVersion', 'ads',
             'homeSections', 'banners', 'notices', 'maintenance', 'appUpdate',
             'updatedBy', 'updatedAt'
           ]) &&
@@ -92,6 +92,7 @@ service cloud.firestore {
           (!('showPremiumTab' in data) || data.showPremiumTab is bool) &&
           (!('bloggerUrl' in data) || (data.bloggerUrl is string && data.bloggerUrl.size() <= 200 && data.bloggerUrl.matches('^https://.*'))) &&
           (!('catalogRefreshDays' in data) || (data.catalogRefreshDays is int && data.catalogRefreshDays >= 1 && data.catalogRefreshDays <= 30)) &&
+          (!('catalogVersion' in data) || (data.catalogVersion is int && data.catalogVersion >= 0)) &&
           (!('ads' in data) || (data.ads is map && data.ads.keys().hasOnly(['useTestAds', 'bannerId', 'interstitialId', 'rewardedId', 'nativeId', 'nativeEvery', 'interstitialEvery']))) &&
           (!('maintenance' in data) || data.maintenance is map) &&
           (!('appUpdate' in data) || data.appUpdate is map) &&
@@ -102,6 +103,46 @@ service cloud.firestore {
       allow create, update: if configId.matches('^[a-zA-Z0-9_-]{1,64}$') && rsConfigAdmin() &&
         rsValidAppConfig(request.resource.data) &&
         request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 15. Visitor numbers (2026-12-22). One document per Bangladesh day, d-YYYY-MM-DD, that the app
+    // adds to once per visit (see mobile/src/lib/visitStats.ts); m-YYYY-MM month totals that the admin
+    // app writes. Nothing personal is stored. Only admins can read them.
+    match /appStats/{statId} {
+      function rsStatsAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true && (
+          request.auth.token.email == 'rannashikhun@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+      }
+      function rsStatKeys() {
+        return ['day', 'opens', 'users', 'newUsers', 'signedIn', 'minutes', 'views', 'h', 'hm', 'live'];
+      }
+      // How much one visit may add to a counter.
+      function rsStatStep(field, maxStep) {
+        return request.resource.data.get(field, 0) is int &&
+          request.resource.data.get(field, 0) - (resource == null ? 0 : resource.data.get(field, 0)) >= 0 &&
+          request.resource.data.get(field, 0) - (resource == null ? 0 : resource.data.get(field, 0)) <= maxStep;
+      }
+      function rsStatMap(field, maxKeys) {
+        return !(field in request.resource.data) || (
+          request.resource.data[field] is map &&
+          request.resource.data[field].size() <= maxKeys &&
+          request.resource.data[field].diff(resource == null ? {} : resource.data.get(field, {})).affectedKeys().size() <= 1
+        );
+      }
+      function rsValidVisit() {
+        return statId.matches('^d-[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+          request.resource.data.keys().hasOnly(rsStatKeys()) &&
+          request.resource.data.day is string && ('d-' + request.resource.data.day) == statId &&
+          request.resource.data.get('opens', 0) == (resource == null ? 0 : resource.data.get('opens', 0)) + 1 &&
+          rsStatStep('users', 1) && rsStatStep('newUsers', 1) && rsStatStep('signedIn', 1) &&
+          rsStatStep('minutes', 180) && rsStatStep('views', 200) &&
+          rsStatMap('h', 24) && rsStatMap('hm', 24) && rsStatMap('live', 288);
+      }
+      allow get, list: if rsStatsAdmin();
+      allow create, update: if rsValidVisit() || (statId.matches('^m-[0-9]{4}-[0-9]{2}$') && rsStatsAdmin());
       allow delete: if false;
     }
     // ---- End of desktop admin app block ---------------------------------------

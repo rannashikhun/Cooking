@@ -23,6 +23,7 @@ import { UiProvider } from '../context/UiContext';
 import { GOOGLE_WEB_CLIENT_ID } from '../lib/config';
 import { ensureFontLoaded, FONT_FACES } from '../lib/fonts';
 import { loadLocalStore } from '../lib/localStore';
+import { startVisitStats } from '../lib/visitStats';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -40,6 +41,7 @@ export default function RootLayout() {
       .catch(() => {})
       .finally(() => {
         setReady(true);
+        startVisitStats();
         SplashScreen.hideAsync().catch(() => {});
       });
   }, []);

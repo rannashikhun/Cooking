@@ -95,6 +95,8 @@ export interface AppConfig {
   bloggerUrl: string;
   /** Days between whole reads of categories, tips, blog posts and the premium list from Firestore. */
   catalogRefreshDays: number;
+  /** Raised by the admin app's "অ্যাপে এখনই পাঠান": phones read the catalog again when it is newer than their copy. */
+  catalogVersion: number;
   /** Google AdMob: ad unit ids and how often ads show. Empty ids = Google's test ads. */
   ads: AdSettings;
 }
@@ -186,6 +188,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   adUnlocksPerDay: 3,
   bloggerUrl: 'https://ranna-shikhun.blogspot.com',
   catalogRefreshDays: 7,
+  catalogVersion: 0,
   ads: DEFAULT_AD_SETTINGS,
 };
 
@@ -294,6 +297,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     adUnlocksPerDay: int(r.adUnlocksPerDay, 0, 20, d.adUnlocksPerDay),
     bloggerUrl: /^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(str(r.bloggerUrl, 200)) ? str(r.bloggerUrl, 200).replace(/\/+$/, '') : d.bloggerUrl,
     catalogRefreshDays: int(r.catalogRefreshDays, 1, 30, d.catalogRefreshDays),
+    catalogVersion: typeof r.catalogVersion === 'number' && Number.isInteger(r.catalogVersion) && r.catalogVersion > 0 ? r.catalogVersion : 0,
     ads: {
       useTestAds: bool(r.ads?.useTestAds, true),
       bannerId: adId(r.ads?.bannerId),
