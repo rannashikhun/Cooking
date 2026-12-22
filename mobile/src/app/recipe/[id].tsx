@@ -150,7 +150,8 @@ export default function RecipeDetail() {
   const isAdmin = user?.role === 'admin';
   const cat = categories.find((c) => c.name === recipe.category);
   const pageW = width - 32;
-  const heroH = Math.min(Math.round(width * 0.8), 440);
+  // The recipe photo keeps a 16:9 shape (their ask), edge to edge.
+  const heroH = Math.min(Math.round((width * 9) / 16), 440);
   const topBarH = insets.top + 56;
   const solid = scrollY.interpolate({ inputRange: [heroH - topBarH - 70, heroH - topBarH - 10], outputRange: [0, 1], extrapolate: 'clamp' });
 
@@ -175,13 +176,13 @@ export default function RecipeDetail() {
         <View style={{ height: heroH, backgroundColor: D.photoBg }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: heroH }} />
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topBarH + 40, backgroundColor: 'rgba(0,0,0,0.18)' }} />
-          <View style={{ position: 'absolute', left: 16, bottom: 40 }}>
+          <View style={{ position: 'absolute', left: 16, bottom: 24 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>
         </View>
 
         {/* Diary sheet */}
-        <View style={{ marginHorizontal: 12, marginTop: -26, backgroundColor: D.sheet, borderRadius: 20, borderWidth: 1, borderColor: D.border, paddingHorizontal: 16, paddingVertical: 22, gap: 20 }}>
+        <View style={{ marginHorizontal: 12, marginTop: -12, backgroundColor: D.sheet, borderRadius: 20, borderWidth: 1, borderColor: D.border, paddingHorizontal: 16, paddingVertical: 22, gap: 20 }}>
           {/* Meta + title + subtitle */}
           <View style={{ gap: 8 }}>
             <T recipe bold size={28} color={D.ink} style={{ lineHeight: 28 * s * 1.4 }}>{recipe.title}</T>
