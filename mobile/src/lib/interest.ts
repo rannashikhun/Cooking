@@ -77,3 +77,38 @@ export function searchRecipes(list: Recipe[], q: string): Recipe[] {
   }
   return scored.sort((a, b) => b.s - a.s).map((x) => x.r);
 }
+
+/** Cooking time in minutes, read from text like "২০ মিনিট", "১ ঘণ্টা ১০ মিনিট" or "২০-২৫ মিনিট" (the longer end). */
+export function cookMinutes(text?: string): number | null {
+  const s = (text || '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  if (!s.trim()) return null;
+  let total = 0;
+  let found = false;
+  const hour = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(ঘণ্টা|ঘন্টা|hour|hr|h\b)/i);
+  if (hour) {
+    total += Number(hour[2] || hour[1]) * 60;
+    found = true;
+  }
+  const min = s.match(/(\d+)\s*(?:-\s*(\d+))?\s*(মিনিট|মিঃ|min|m\b)/i);
+  if (min) {
+    total += Number(min[2] || min[1]);
+    found = true;
+  }
+  if (!found) {
+    const nums = s.match(/\d+/g);
+    if (!nums) return null;
+    total = Math.max(...nums.map(Number));
+  }
+  return total > 0 ? total : null;
+}
+
+export type RecipeSort = '' | 'new' | 'popular';
+
+/** Newest first, or most liked first (rating weighted by how many people rated). */
+export function sortRecipes(list: Recipe[], sort: RecipeSort, millis: (ts: unknown) => number | null): Recipe[] {
+  if (!sort) return list;
+  const copy = [...list];
+  if (sort === 'new') return copy.sort((a, b) => (millis(b.createdAt) || 0) - (millis(a.createdAt) || 0));
+  const score = (r: Recipe) => (r.rating || 0) * Math.log(2 + (r.ratingCount || 0)) + (r.isFeatured ? 0.5 : 0);
+  return copy.sort((a, b) => score(b) - score(a) || (b.rating || 0) - (a.rating || 0) || (millis(b.createdAt) || 0) - (millis(a.createdAt) || 0));
+}

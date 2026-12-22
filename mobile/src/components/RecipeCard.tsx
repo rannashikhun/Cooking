@@ -11,7 +11,7 @@ import type { Recipe, RecipeCategory } from '../lib/types';
 import { CategoryIcon } from './CategoryIcon';
 import { Pic, T } from './ui';
 
-export type RecipeCardLayout = 'grid' | 'list' | 'wide' | 'feature';
+export type RecipeCardLayout = 'grid' | 'list' | 'wide' | 'feature' | 'tile';
 
 /** True when this person can read a premium recipe now: a premium account, an admin, or unlocked with an ad. */
 export function usePremiumOpen() {
@@ -90,6 +90,7 @@ export function RecipeCard({
   width,
   note,
   category,
+  showSubtitle,
 }: {
   recipe: Recipe;
   layout?: RecipeCardLayout;
@@ -98,6 +99,8 @@ export function RecipeCard({
   note?: string;
   /** The recipe's category, to show its icon. */
   category?: Pick<RecipeCategory, 'iconKey' | 'iconImageUrl'>;
+  /** List layout: show the short description under the name. */
+  showSubtitle?: boolean;
 }) {
   const { colors } = useAppTheme();
   const { categories } = useData();
@@ -135,6 +138,26 @@ export function RecipeCard({
     );
   }
 
+  if (layout === 'tile') {
+    // Two to a row on the রেসিপি page: photo, name, time and rating only.
+    return (
+      <Pressable onPress={open} style={({ pressed }) => [{ flex: 1, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EFE9DF', transform: [{ scale: pressed ? 0.97 : 1 }] }, shadow]}>
+        <View style={{ borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' }}>
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 1.12 }} />
+          <View style={{ position: 'absolute', top: 7, left: 7 }}>
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: 10, paddingTop: 8, paddingBottom: 10, gap: 5 }}>
+          <T bold size={14} lines={2} color="#1F1A14" style={{ minHeight: 40, lineHeight: 20 }}>
+            {recipe.title}
+          </T>
+          <Meta recipe={recipe} />
+        </View>
+      </Pressable>
+    );
+  }
+
   if (layout === 'list') {
     return (
       <Pressable
@@ -160,6 +183,11 @@ export function RecipeCard({
           <T bold size={15} lines={2} color="#1F1A14">
             {recipe.title}
           </T>
+          {showSubtitle && recipe.subtitle ? (
+            <T muted size={12} lines={2} style={{ lineHeight: 18 }}>
+              {recipe.subtitle}
+            </T>
+          ) : null}
           <Meta recipe={recipe} />
           {note ? <Note text={note} /> : null}
         </View>

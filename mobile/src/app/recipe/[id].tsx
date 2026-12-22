@@ -364,7 +364,7 @@ export default function RecipeDetail() {
       <FloatingBottomNav hidden={hidden} />
 
       {content && cooking ? (
-        <CookMode title={recipe.title} ingredients={content.ingredients} steps={content.steps} images={stepImages} onClose={() => setCooking(false)} />
+        <CookMode title={recipe.title} ingredients={content.ingredients} steps={content.steps} images={stepImages} checked={checked} onToggle={(i) => setChecked((p) => ({ ...p, [i]: !p[i] }))} onClose={() => setCooking(false)} />
       ) : null}
 
       {content ? (
@@ -764,12 +764,17 @@ function CookMode({
   ingredients,
   steps,
   images,
+  checked,
+  onToggle,
   onClose,
 }: {
   title: string;
   ingredients: string[];
   steps: string[];
   images: string[];
+  /** Ticks are shared with the recipe page, so a tick made in either place shows in both. */
+  checked: Record<number, boolean>;
+  onToggle: (index: number) => void;
   onClose: () => void;
 }) {
   useKeepAwake('cook-mode');
@@ -794,13 +799,39 @@ function CookMode({
               return (
                 <ScrollView style={pageStyle} contentContainerStyle={{ padding: 20, gap: 12 }}>
                   <T recipe bold size={24} color={D.ink}>উপকরণ জোগাড় করুন</T>
-                  <T size={13} color={D.label}>সব হাতের কাছে রেখে পরের পাতায় যান।</T>
-                  {ingredients.map((ing, i) => (
-                    <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginTop: 11 }} />
-                      <T recipe size={18} color={D.body} style={{ flex: 1, lineHeight: 30 }}>{ing}</T>
-                    </View>
-                  ))}
+                  <T size={13} color={D.label}>
+                    যেটা হাতের কাছে নিলেন, সেটায় টিক দিন। জোগাড় হয়েছে {toBengaliDigits(ingredients.filter((_, i) => checked[i]).length)} / {toBengaliDigits(ingredients.length)}টি
+                  </T>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+                    {ingredients.map((ing, i) => {
+                      const on = Boolean(checked[i]);
+                      return (
+                        <Pressable
+                          key={i}
+                          onPress={() => onToggle(i)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: on }}
+                          style={{
+                            width: '48.5%',
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            paddingHorizontal: 10,
+                            paddingVertical: 11,
+                            borderRadius: 14,
+                            borderWidth: 1,
+                            backgroundColor: on ? D.chipOn : D.chip,
+                            borderColor: on ? colors.primary + '4D' : D.border,
+                          }}
+                        >
+                          <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? colors.primary : '#A89C88'} />
+                          <T recipe size={16.5} color={on ? '#8C8070' : D.body} style={{ flex: 1, lineHeight: 25, textDecorationLine: on ? 'line-through' : 'none' }}>
+                            {ing}
+                          </T>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </ScrollView>
               );
             }
