@@ -10,11 +10,14 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { toBengaliDigits } from '../../lib/format';
 import { AdBanner } from '../../components/AdBanner';
+import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 
 export default function Favorites() {
   const { user } = useAuth();
   const { recipes } = useData();
   const { colors } = useAppTheme();
+  const bottomSpace = useBottomSpace();
+  const onBarScroll = useTabBarScroll();
 
   const favs = (user?.favoriteRecipeIds || [])
     .map((id) => recipes.find((r) => r.id === id))
@@ -24,7 +27,7 @@ export default function Favorites() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader />
       {!user ? (
-        <View style={{ flex: 1, justifyContent: 'center' }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingBottom: bottomSpace }}>
           <Empty
             icon="heart-outline"
             title="প্রিয় রেসিপি সংরক্ষণ করুন"
@@ -36,7 +39,9 @@ export default function Favorites() {
         <FlatList
           data={favs}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: bottomSpace }}
+          onScroll={onBarScroll}
+          scrollEventThrottle={32}
           ListFooterComponent={favs.length ? <AdBanner /> : undefined}
           ListHeaderComponent={
             favs.length ? (

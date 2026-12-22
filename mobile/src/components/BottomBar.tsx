@@ -1,8 +1,9 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from '../lib/nav';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -21,74 +22,191 @@ const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
 ];
 
 /**
- * The bottom bar, like the website's: five tabs with a small line over the
- * active one, and above it a strip of filters sorted by what the person reads.
- * It sits above the phone's own home/back buttons (safe-area inset).
+ * The bottom menu floats a little above the bottom edge, with space on both
+ * sides. The open page's tab sits in a coloured pill with its name. While the
+ * person scrolls down it shrinks to icons only; scrolling up, or stopping,
+ * brings the names back. On the premium page it takes a light golden tint.
+ * It always stays above the phone's own home/back buttons (safe-area inset).
  */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
-  const { colors, theme } = useAppTheme();
-  const { tabBarHidden } = useUi();
+  const { theme } = useAppTheme();
+  const { tabBarHidden, tabBarCompact } = useUi();
   const active = state.routes[state.index]?.name;
-  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
-  // On the recipes page the menu floats and hides on scroll; the small
+  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab).filter((t) => state.routes.some((r) => r.name === t.name));
+  // On the recipes page the menu slides away on scroll and the small
   // category chips take its place only while it is hidden.
-  const floating = active === 'recipes';
-  const showStrip = theme.showCategoryBar && active === 'index';
-  const hidden = floating && tabBarHidden;
-  const barH = 56 + Math.max(insets.bottom, 6) + 4;
-  const y = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(y, { toValue: hidden ? barH : 0, duration: 220, useNativeDriver: true }).start();
-  }, [hidden, barH, y]);
-
+  const chipsPage = active === 'recipes';
+  const hidden = chipsPage && tabBarHidden;
+  const onPick = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    if (!route) return;
+    const focused = active === name;
+    const ev = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (!focused && !ev.defaultPrevented) navigateToTab(route.key);
+  };
   return (
     <>
-    {floating && theme.showCategoryBar ? <FloatingChips visible={hidden} /> : null}
-    <Animated.View
-      style={{
-        ...(floating ? { position: 'absolute' as const, left: 0, right: 0, bottom: 0, transform: [{ translateY: y }] } : null),
-        backgroundColor: colors.card,
-        borderTopWidth: 1,
-        borderTopColor: '#EEECE8',
-        paddingBottom: Math.max(insets.bottom, 6),
-        shadowColor: '#000',
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: -2 },
-        elevation: 12,
-      }}
-    >
-      {showStrip ? <FilterStrip /> : null}
-      <View style={{ flexDirection: 'row', height: 56 }}>
-        {tabs.map((t) => {
-          const route = state.routes.find((r) => r.name === t.name);
-          if (!route) return null;
-          const focused = active === t.name;
-          const isGold = t.name === 'premium';
-          const color = focused ? colors.primary : isGold ? '#C69214' : '#8A8F98';
-          const onPress = () => {
-            const ev = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !ev.defaultPrevented) navigateToTab(route.key);
-          };
-          return (
-            <Pressable key={t.name} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              {focused ? <View style={{ position: 'absolute', top: 0, width: 28, height: 2.5, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: colors.primary }} /> : null}
-              {t.family === 'mci' ? (
-                <MaterialCommunityIcons name={(focused ? t.icon : `${t.icon}-outline`) as any} size={23} color={color} />
-              ) : (
-                <Ionicons name={(focused ? t.icon : `${t.icon}-outline`) as any} size={22} color={color} />
-              )}
-              <T bold={focused} size={10.5} color={color} style={{ lineHeight: 14 }}>
-                {t.label}
-              </T>
-            </Pressable>
-          );
-        })}
-      </View>
-    </Animated.View>
+      {chipsPage && theme.showCategoryBar ? <FloatingChips visible={hidden} /> : null}
+      <FloatingBar
+        tabs={tabs}
+        active={active}
+        compact={tabBarCompact && !chipsPage}
+        hidden={hidden}
+        gold={active === 'premium'}
+        strip={theme.showCategoryBar && active === 'index' ? <FilterStrip /> : null}
+        onPick={onPick}
+      />
     </>
   );
+}
+
+const BAR_H = 60;
+const BAR_H_SMALL = 48;
+const STRIP_H = 40;
+const PILL_W = 46;
+
+/** How far above the screen's bottom edge the floating menu sits. */
+function useBarGap() {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, 8) + 8;
+}
+
+/**
+ * Empty space a page leaves at the end of its list, so the last item is not
+ * hidden behind the floating menu. Pass withStrip on the home page, where the
+ * category strip sits above the menu.
+ */
+export function useBottomSpace(withStrip = false) {
+  const { theme } = useAppTheme();
+  const gap = useBarGap();
+  return BAR_H + gap + 16 + (withStrip && theme.showCategoryBar ? STRIP_H : 0);
+}
+
+function FloatingBar({
+  tabs,
+  active,
+  compact,
+  hidden = false,
+  gold,
+  strip,
+  onPick,
+}: {
+  tabs: typeof TABS;
+  active: string | null;
+  compact: boolean;
+  hidden?: boolean;
+  gold: boolean;
+  strip?: React.ReactNode;
+  onPick: (name: string) => void;
+}) {
+  const { colors } = useAppTheme();
+  const { width: screenW } = useWindowDimensions();
+  const gap = useBarGap();
+  const fullW = Math.min(screenW - 24, 460);
+  const smallW = Math.min(fullW, tabs.length * (PILL_W + 8) + 20);
+  const p = useRef(new Animated.Value(compact ? 0 : 1)).current;
+  const y = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(p, { toValue: compact ? 0 : 1, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [compact, p]);
+  useEffect(() => {
+    Animated.timing(y, { toValue: hidden ? BAR_H + gap + 30 : 0, duration: 220, useNativeDriver: true }).start();
+  }, [hidden, gap, y]);
+
+  const labelH = p.interpolate({ inputRange: [0, 1], outputRange: [0, 14] });
+  return (
+    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: gap, alignItems: 'center', transform: [{ translateY: y }] }}>
+      <Animated.View
+        style={{
+          width: p.interpolate({ inputRange: [0, 1], outputRange: [smallW, fullW] }),
+          borderRadius: 30,
+          backgroundColor: gold ? '#FFF8E7' : colors.card,
+          borderWidth: 1,
+          borderColor: gold ? '#EBD39A' : '#ECE8E1',
+          shadowColor: gold ? '#7A5A00' : '#000',
+          shadowOpacity: 0.16,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 14,
+          overflow: 'hidden',
+        }}
+      >
+        {strip ? (
+          <Animated.View style={{ height: p.interpolate({ inputRange: [0, 1], outputRange: [0, STRIP_H] }), opacity: p, overflow: 'hidden' }}>{strip}</Animated.View>
+        ) : null}
+        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, height: p.interpolate({ inputRange: [0, 1], outputRange: [BAR_H_SMALL, BAR_H] }) }}>
+          {tabs.map((t) => {
+            const focused = active === t.name;
+            const isGold = t.name === 'premium';
+            const pill = isGold ? '#C69214' : colors.primary;
+            const color = focused ? '#FFFFFF' : isGold ? '#C69214' : '#7E848D';
+            return (
+              <Pressable
+                key={t.name}
+                onPress={() => onPick(t.name)}
+                accessibilityRole="tab"
+                accessibilityLabel={t.label}
+                accessibilityState={{ selected: focused }}
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <View
+                  style={{
+                    minWidth: PILL_W,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 18,
+                    backgroundColor: focused ? pill : 'transparent',
+                  }}
+                >
+                  {t.family === 'mci' ? (
+                    <MaterialCommunityIcons name={(focused ? t.icon : `${t.icon}-outline`) as any} size={22} color={color} />
+                  ) : (
+                    <Ionicons name={(focused ? t.icon : `${t.icon}-outline`) as any} size={21} color={color} />
+                  )}
+                  <Animated.View style={{ height: labelH, opacity: p, overflow: 'hidden' }}>
+                    <T bold={focused} size={10.5} color={color} style={{ lineHeight: 14 }}>
+                      {t.label}
+                    </T>
+                  </Animated.View>
+                </View>
+              </Pressable>
+            );
+          })}
+        </Animated.View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/**
+ * For the tab pages: shrinks the floating menu while the person scrolls down,
+ * and opens it again when they scroll up, reach the top, or stop scrolling.
+ */
+export function useTabBarScroll() {
+  const { setTabBarCompact } = useUi();
+  const last = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      setTabBarCompact(false);
+      return () => {
+        if (timer.current) clearTimeout(timer.current);
+        setTabBarCompact(false);
+      };
+    }, [setTabBarCompact])
+  );
+  return (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const yNow = e.nativeEvent.contentOffset.y;
+    const dy = yNow - last.current;
+    if (yNow < 40) setTabBarCompact(false);
+    else if (dy > 8) setTabBarCompact(true);
+    else if (dy < -8) setTabBarCompact(false);
+    if (Math.abs(dy) > 8 || yNow < 40) last.current = yNow;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setTabBarCompact(false), 1400);
+  };
 }
 
 function FilterStrip() {
@@ -122,8 +240,8 @@ function FilterStrip() {
       ref={ref}
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 6, gap: 6, alignItems: 'center' }}
-      style={{ borderBottomWidth: 1, borderBottomColor: '#F3F1ED' }}
+      contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8, gap: 6, alignItems: 'center' }}
+      style={{ height: STRIP_H }}
     >
       {filters.map((f) => {
         // Only the chosen filter is coloured; the ones the person likes are just placed first.
@@ -263,68 +381,27 @@ function FloatingChips({ visible }: { visible: boolean }) {
 }
 
 /**
- * The same bottom menu for pages outside the tabs (the recipe page). It slides
- * away while the person scrolls down and comes back when they scroll up.
- * The category strip is not shown here.
+ * The same floating menu for pages outside the tabs (the recipe page). No tab
+ * is marked there. It shrinks to icons while the person scrolls down.
  */
 export function FloatingBottomNav({ hidden }: { hidden: boolean }) {
-  const insets = useSafeAreaInsets();
-  const { colors, theme } = useAppTheme();
-  const y = useRef(new Animated.Value(0)).current;
-  const h = 56 + Math.max(insets.bottom, 6) + 4;
-  useEffect(() => {
-    Animated.timing(y, { toValue: hidden ? h : 0, duration: 220, useNativeDriver: true }).start();
-  }, [hidden, h, y]);
+  const { theme } = useAppTheme();
   const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
   const go = (name: string) => {
     const path = name === 'index' ? '/' : `/${name}`;
     router.navigate(path as any);
   };
-  return (
-    <Animated.View
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        transform: [{ translateY: y }],
-        backgroundColor: colors.card,
-        borderTopWidth: 1,
-        borderTopColor: '#EEECE8',
-        paddingBottom: Math.max(insets.bottom, 6),
-        shadowColor: '#000',
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: -2 },
-        elevation: 12,
-      }}
-    >
-      <View style={{ flexDirection: 'row', height: 56 }}>
-        {tabs.map((t) => {
-          const isGold = t.name === 'premium';
-          const color = isGold ? '#C69214' : '#8A8F98';
-          return (
-            <Pressable key={t.name} onPress={() => go(t.name)} accessibilityRole="tab" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              {t.family === 'mci' ? (
-                <MaterialCommunityIcons name={`${t.icon}-outline` as any} size={23} color={color} />
-              ) : (
-                <Ionicons name={`${t.icon}-outline` as any} size={22} color={color} />
-              )}
-              <T size={10.5} color={color} style={{ lineHeight: 14 }}>
-                {t.label}
-              </T>
-            </Pressable>
-          );
-        })}
-      </View>
-    </Animated.View>
-  );
+  return <FloatingBar tabs={tabs} active={null} compact={hidden} gold={false} onPick={go} />;
 }
 
 /** Tracks scroll direction: true while the person scrolls down (to hide bars). */
 export function useHideOnScroll() {
   const [hidden, setHidden] = useState(false);
   const last = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const yNow = contentOffset.y;
@@ -334,6 +411,8 @@ export function useHideOnScroll() {
     else if (dy > 8) setHidden(true);
     else if (dy < -8) setHidden(false);
     if (Math.abs(dy) > 8 || yNow < 40) last.current = yNow;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setHidden(false), 1400);
   };
   return { hidden, onScroll };
 }

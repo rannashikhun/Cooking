@@ -14,6 +14,9 @@ interface UiState {
   /** The recipes page hides the bottom menu while the person scrolls down. */
   tabBarHidden: boolean;
   setTabBarHidden: (v: boolean) => void;
+  /** The floating bottom menu shrinks to icons while the person scrolls down. */
+  tabBarCompact: boolean;
+  setTabBarCompact: (v: boolean) => void;
 }
 
 const UiContext = createContext<UiState | null>(null);
@@ -23,12 +26,13 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
   const [filter, setFilter] = useState('সব');
   const [interestVersion, setInterestVersion] = useState(0);
   const [tabBarHidden, setTabBarHidden] = useState(false);
+  const [tabBarCompact, setTabBarCompact] = useState(false);
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const bumpInterest = useCallback(() => setInterestVersion((v) => v + 1), []);
   const value = useMemo(
-    () => ({ menuOpen, openMenu, closeMenu, filter, setFilter, interestVersion, bumpInterest, tabBarHidden, setTabBarHidden }),
-    [menuOpen, openMenu, closeMenu, filter, interestVersion, bumpInterest, tabBarHidden]
+    () => ({ menuOpen, openMenu, closeMenu, filter, setFilter, interestVersion, bumpInterest, tabBarHidden, setTabBarHidden, tabBarCompact, setTabBarCompact }),
+    [menuOpen, openMenu, closeMenu, filter, interestVersion, bumpInterest, tabBarHidden, tabBarCompact]
   );
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;
 }

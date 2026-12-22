@@ -19,6 +19,7 @@ import { recordCategoryInterestClick } from '../../lib/service';
 import type { Recipe } from '../../lib/types';
 import { AdBanner } from '../../components/AdBanner';
 import { AdInList } from '../../components/AdInList';
+import { useBottomSpace } from '../../components/BottomBar';
 
 const PAGE_SIZE = 10;
 
@@ -27,6 +28,7 @@ const PAGE_SIZE = 10;
  * free / premium also come from the strip above the bottom menu.
  */
 export default function RecipesScreen() {
+  const bottomSpace = useBottomSpace();
   const params = useLocalSearchParams<{ q?: string; page?: string }>();
   const { recipes, categories, loaded, error } = useData();
   const { user } = useAuth();
@@ -143,7 +145,7 @@ export default function RecipesScreen() {
               <AdInList index={index} />
             </>
           )}
-          contentContainerStyle={{ paddingTop: 6, paddingBottom: 56 + Math.max(insets.bottom, 6) + 24 }}
+          contentContainerStyle={{ paddingTop: 6, paddingBottom: bottomSpace }}
           onScroll={onScroll}
           scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"

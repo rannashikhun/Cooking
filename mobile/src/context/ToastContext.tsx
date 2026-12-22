@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {message ? (
           <Animated.View
             pointerEvents="none"
-            style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 80, opacity, alignItems: 'center' }}
+            style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 96, opacity, alignItems: 'center' }}
           >
             <View style={{ backgroundColor: 'rgba(17,24,39,0.92)', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 }}>
               <T color="#FFF" size={14} center>

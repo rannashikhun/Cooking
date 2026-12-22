@@ -3,6 +3,7 @@ import { router } from '../../lib/nav';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
+import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { CategoryStrip } from '../../components/CategoryStrip';
 import { MoreCard, RecipeCard } from '../../components/RecipeCard';
 import { SearchBox } from '../../components/SearchBox';
@@ -22,6 +23,8 @@ const DISMISSED_KEY = 'dismissed-notices';
 
 export default function Home() {
   const { theme, colors, radius } = useAppTheme();
+  const bottomSpace = useBottomSpace(true);
+  const onBarScroll = useTabBarScroll();
   const { recipes, categories, tips, blogPosts, loaded, error, reload } = useData();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
@@ -135,7 +138,9 @@ export default function Home() {
       <AppHeader />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: bottomSpace }}
+        onScroll={onBarScroll}
+        scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload(); setTimeout(() => setRefreshing(false), 1200); }} />}
       >

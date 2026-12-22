@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
+import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { Gradient } from '../../components/Brand';
 import { DeleteAccountModal } from '../../components/DeleteAccount';
 import { AdminChatCard, CrownBadge, MenuGroup, MenuRow, QuotaBar } from '../../components/ProfileParts';
@@ -61,6 +62,8 @@ function viewedCounts(user: UserProfile, recipes: Recipe[], adIds: string[]): { 
 }
 
 export default function Profile() {
+  const bottomSpace = useBottomSpace();
+  const onBarScroll = useTabBarScroll();
   const { user, signOut, unreadMessages, adUnlocks } = useAuth();
   const { recipes } = useData();
   const { colors, theme } = useAppTheme();
@@ -84,7 +87,7 @@ export default function Profile() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <AppHeader />
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 28 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: bottomSpace }} onScroll={onBarScroll} scrollEventThrottle={32}>
           <View style={{ borderRadius: 24, overflow: 'hidden', padding: 22, alignItems: 'center', gap: 10 }}>
             <Gradient from={colors.primary} to="#2D6A3A" />
             <View style={{ position: 'absolute', right: -30, top: -30, width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.08)' }} />
@@ -156,7 +159,7 @@ export default function Profile() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 28 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: bottomSpace }} onScroll={onBarScroll} scrollEventThrottle={32}>
         {/* Profile card */}
         <View style={{ borderRadius: 24, overflow: 'hidden', padding: 18, gap: 16 }}>
           <Gradient from={colors.primary} to="#2D6A3A" />

@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { AdBanner } from '../../components/AdBanner';
 import { AdInList, adDueAfter } from '../../components/AdInList';
 import { AppHeader } from '../../components/AppHeader';
+import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { DataError } from '../../components/DataError';
 import { Pagination } from '../../components/Pagination';
@@ -176,6 +177,8 @@ function SectionHead({ title, icon }: { title: string; icon: keyof typeof Materi
 
 /** The footer menu's প্রিমিয়াম page: a showcase of every premium recipe. */
 export default function PremiumScreen() {
+  const bottomSpace = useBottomSpace();
+  const onBarScroll = useTabBarScroll();
   const { recipes, categories, loaded, error } = useData();
   const { user, adUnlocks } = useAuth();
   const { theme } = useAppTheme();
@@ -395,7 +398,9 @@ export default function PremiumScreen() {
           ref={listRef}
           data={rows}
           keyExtractor={(row) => row.map((r) => r.id).join('-')}
-          contentContainerStyle={{ paddingBottom: 24 + Math.max(insets.bottom, 6), width: '100%', maxWidth: 640, alignSelf: 'center' }}
+          contentContainerStyle={{ paddingBottom: bottomSpace, width: '100%', maxWidth: 640, alignSelf: 'center' }}
+          onScroll={onBarScroll}
+          scrollEventThrottle={32}
           ListHeaderComponent={all.length ? header : undefined}
           renderItem={({ item, index }) => (
             <>
