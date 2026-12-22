@@ -6,18 +6,24 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { sortByNewestCreatedAt } from '../../lib/service';
 import { AdBanner } from '../../components/AdBanner';
+import { FloatingBottomNav, useBottomSpace, useHideOnScroll } from '../../components/BottomBar';
 
 export default function Blog() {
   const { blogPosts, loaded } = useData();
   const { colors, radius } = useAppTheme();
+  const bottomSpace = useBottomSpace();
+  const { hidden, onScroll } = useHideOnScroll();
   if (!loaded) return <Loader />;
   return (
-    <FlatList
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList
       style={{ flex: 1, backgroundColor: colors.background }}
+      onScroll={onScroll}
+      scrollEventThrottle={32}
       data={sortByNewestCreatedAt(blogPosts)}
       keyExtractor={(p) => p.id}
       ListFooterComponent={<AdBanner style={{ marginHorizontal: 0 }} />}
-      contentContainerStyle={{ padding: 16, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: bottomSpace, gap: 14 }}
       renderItem={({ item }) => (
         <Card onPress={() => router.push(`/blog/${item.id}`)} style={{ padding: 0, overflow: 'hidden' }}>
           <Pic uri={item.imageUrl} style={{ width: '100%', height: 170, borderTopLeftRadius: radius, borderTopRightRadius: radius }} />
@@ -35,6 +41,8 @@ export default function Blog() {
         </Card>
       )}
       ListEmptyComponent={<Empty icon="newspaper-outline" title="এখনও কোনো লেখা নেই" />}
-    />
+      />
+      <FloatingBottomNav hidden={hidden} />
+    </View>
   );
 }

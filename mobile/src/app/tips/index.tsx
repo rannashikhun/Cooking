@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from '../../lib/nav';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Empty, Loader, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -10,6 +9,7 @@ import { toBengaliDigits } from '../../lib/format';
 import { sortByNewestCreatedAt } from '../../lib/service';
 import type { CookingTip } from '../../lib/types';
 import { AdBanner } from '../../components/AdBanner';
+import { FloatingBottomNav, useBottomSpace, useHideOnScroll } from '../../components/BottomBar';
 
 /** One colour per tip category, so the same kind of tip always looks the same. */
 const TONES = [
@@ -29,7 +29,8 @@ function toneFor(category: string, order: string[]) {
 export default function Tips() {
   const { tips, loaded } = useData();
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const bottomSpace = useBottomSpace();
+  const { hidden, onScroll } = useHideOnScroll();
   const [cat, setCat] = useState('সব');
   const sorted = useMemo(() => sortByNewestCreatedAt(tips), [tips]);
   const cats = useMemo(() => [...new Set(sorted.map((t) => t.category).filter(Boolean))], [sorted]);
@@ -37,12 +38,15 @@ export default function Tips() {
   if (!loaded) return <Loader />;
 
   return (
-    <FlatList
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList
       style={{ flex: 1, backgroundColor: colors.background }}
+      onScroll={onScroll}
+      scrollEventThrottle={32}
       data={list}
       keyExtractor={(t) => t.id}
       ListFooterComponent={<AdBanner style={{ marginHorizontal: 0 }} />}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: insets.bottom + 24, gap: 12 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: bottomSpace, gap: 12 }}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 2 }}>
           <View style={{ borderRadius: 20, backgroundColor: colors.primary, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden' }}>
@@ -93,7 +97,9 @@ export default function Tips() {
       }
       renderItem={({ item, index }) => <TipCard tip={item} index={index} tone={toneFor(item.category, cats)} />}
       ListEmptyComponent={<Empty icon="bulb-outline" title="এখনও কোনো টিপস নেই" />}
-    />
+      />
+      <FloatingBottomNav hidden={hidden} />
+    </View>
   );
 }
 

@@ -172,13 +172,14 @@ export default function RecipesScreen() {
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 4, height: 22, borderRadius: 2, backgroundColor: colors.accent }} />
-          <T bold size={17} style={{ flex: 1 }}>
+          <T bold size={17} lines={1} style={{ flexShrink: 1 }}>
             {heading}
             <T muted size={12.5}>
               {'  '}
               {toBengaliDigits(list.length)}টি
             </T>
           </T>
+          <View style={{ flex: 1, minWidth: 12, height: 1, backgroundColor: '#E4DED4', marginLeft: 2 }} />
           {filter !== 'সব' || anyOption ? (
             <Pressable
               onPress={clearAll}

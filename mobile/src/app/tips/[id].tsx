@@ -5,16 +5,20 @@ import { Badge, Empty, Loader, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { formatBengaliDate } from '../../lib/format';
+import { FloatingBottomNav, useBottomSpace, useHideOnScroll } from '../../components/BottomBar';
 
 export default function TipDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tips, loaded } = useData();
   const { colors } = useAppTheme();
+  const bottomSpace = useBottomSpace();
+  const { hidden, onScroll } = useHideOnScroll();
   if (!loaded) return <Loader />;
   const tip = tips.find((t) => t.id === id);
   if (!tip) return <Empty icon="bulb-outline" title="টিপসটি পাওয়া যায়নি" />;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.card }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <View style={{ flex: 1, backgroundColor: colors.card }}>
+      <ScrollView style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{ padding: 20, paddingBottom: bottomSpace, gap: 12 }}>
       <Stack.Screen options={{ title: tip.title }} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {tip.category ? <Badge label={tip.category} color={colors.primary} /> : null}
@@ -33,6 +37,8 @@ export default function TipDetail() {
       <T recipe size={16} selectable>
         {tip.content}
       </T>
-    </ScrollView>
+      </ScrollView>
+      <FloatingBottomNav hidden={hidden} />
+    </View>
   );
 }
