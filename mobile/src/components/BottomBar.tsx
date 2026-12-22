@@ -123,7 +123,11 @@ function FloatingBar({
                 accessibilityState={{ selected: focused }}
                 style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
               >
+                {/* Android drops the round corners when a view's colour changes
+                    from transparent after it is drawn, so the pill showed as a
+                    square there. A new key draws the view afresh on each change. */}
                 <View
+                  key={focused ? 'on' : 'off'}
                   style={{
                     minWidth: PILL_W,
                     alignItems: 'center',
