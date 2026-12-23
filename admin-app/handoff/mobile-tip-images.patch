@@ -1,0 +1,80 @@
+diff --git a/mobile/firebase/firestore.rules b/mobile/firebase/firestore.rules
+index 81e18b0..cc30ceb 100644
+--- a/mobile/firebase/firestore.rules
++++ b/mobile/firebase/firestore.rules
+@@ -478,7 +478,8 @@ service cloud.firestore {
+ 
+     function isValidTip(data) {
+       return data.keys().hasAll(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdAt', 'updatedAt']) &&
+-        data.keys().hasOnly(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
++        data.keys().hasOnly(['title', 'category', 'summary', 'content', 'readTime', 'imageUrl', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
++        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000)) &&
+         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+         data.category is string && data.category.size() <= 50 &&
+         data.summary is string && data.summary.size() <= 300 &&
+diff --git a/mobile/src/app/tips/[id].tsx b/mobile/src/app/tips/[id].tsx
+index 2394a89..bd08590 100644
+--- a/mobile/src/app/tips/[id].tsx
++++ b/mobile/src/app/tips/[id].tsx
+@@ -1,7 +1,7 @@
+ import { Stack, useLocalSearchParams } from 'expo-router';
+ import React from 'react';
+ import { ScrollView, View } from 'react-native';
+-import { Badge, Empty, Loader, T } from '../../components/ui';
++import { Badge, Empty, Loader, Pic, T } from '../../components/ui';
+ import { useData } from '../../context/DataContext';
+ import { useAppTheme } from '../../context/ThemeContext';
+ import { formatBengaliDate } from '../../lib/format';
+@@ -20,6 +20,7 @@ export default function TipDetail() {
+     <View style={{ flex: 1, backgroundColor: colors.card }}>
+       <ScrollView style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{ padding: 20, paddingBottom: bottomSpace, gap: 12 }}>
+       <Stack.Screen options={{ title: tip.title }} />
++      {tip.imageUrl ? <Pic uri={tip.imageUrl} style={{ width: '100%', aspectRatio: 12 / 7, borderRadius: 16 }} /> : null}
+       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+         {tip.category ? <Badge label={tip.category} color={colors.primary} /> : null}
+         <T muted size={12}>
+diff --git a/mobile/src/app/tips/index.tsx b/mobile/src/app/tips/index.tsx
+index aa12942..38e54c9 100644
+--- a/mobile/src/app/tips/index.tsx
++++ b/mobile/src/app/tips/index.tsx
+@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
+ import { router } from '../../lib/nav';
+ import React, { useMemo, useState } from 'react';
+ import { FlatList, Pressable, ScrollView, View } from 'react-native';
+-import { Empty, Loader, T } from '../../components/ui';
++import { Empty, Loader, Pic, T } from '../../components/ui';
+ import { useData } from '../../context/DataContext';
+ import { useAppTheme } from '../../context/ThemeContext';
+ import { toBengaliDigits } from '../../lib/format';
+@@ -123,10 +123,14 @@ function TipCard({ tip, index, tone }: { tip: CookingTip; index: number; tone: (
+         elevation: 2,
+       })}
+     >
+-      <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
+-        <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: tone.soft, alignItems: 'center', justifyContent: 'center' }}>
+-          <Ionicons name={tone.icon} size={23} color={tone.main} />
+-        </View>
++      <View style={{ width: tip.imageUrl ? 78 : 52, alignItems: 'center', gap: 6 }}>
++        {tip.imageUrl ? (
++          <Pic uri={tip.imageUrl} style={{ width: 78, height: 78, borderRadius: 14 }} />
++        ) : (
++          <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: tone.soft, alignItems: 'center', justifyContent: 'center' }}>
++            <Ionicons name={tone.icon} size={23} color={tone.main} />
++          </View>
++        )}
+         <T bold size={11} color={tone.main} style={{ lineHeight: 14 }}>
+           #{toBengaliDigits(String(index + 1).padStart(2, '0'))}
+         </T>
+diff --git a/mobile/src/lib/types.ts b/mobile/src/lib/types.ts
+index 2b08852..b2c5638 100644
+--- a/mobile/src/lib/types.ts
++++ b/mobile/src/lib/types.ts
+@@ -180,6 +180,8 @@ export interface CookingTip {
+   summary: string;
+   content: string;
+   readTime: string;
++  /** Optional picture (data: URL or https link), set by the admin app from a tip draft. */
++  imageUrl?: string;
+   isPublished: boolean;
+   createdByUid?: string;
+   createdByName?: string;

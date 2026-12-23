@@ -5,7 +5,7 @@ name: App admin test builds
 # The APK is signed with the debug key, so it is for testing only.
 on:
   push:
-    branches: [claude/project-thread-tu0zve, claude/project-thread-65r3ro, claude/project-thread-hrr47z, claude/project-thread-is2l75]
+    branches: [claude/project-thread-tu0zve, claude/project-thread-65r3ro, claude/project-thread-hrr47z, claude/project-thread-is2l75, claude/project-thread-018nqu]
     paths:
       - "admin-app/**"
       - ".github/workflows/admin-app.yml"
@@ -49,6 +49,9 @@ jobs:
 
       - name: Build release APK
         working-directory: admin-app/android
+        env:
+          # The phone test reads its made-up drafts (admin-app/test-fixtures) from this commit.
+          EXPO_PUBLIC_BUILD_REF: ${{ github.sha }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
       - name: Name the APK
@@ -132,6 +135,8 @@ jobs:
 
   publish:
     needs: [android, android-launch-test, windows]
+    # Pushes to the tips-and-blog drafts branch only build and test; the test release is updated by hand (Run workflow).
+    if: github.event_name == 'workflow_dispatch' || github.ref_name != 'claude/project-thread-018nqu'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
