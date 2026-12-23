@@ -5,7 +5,6 @@ import { router } from '../lib/nav';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
@@ -21,7 +20,7 @@ import { useToast } from '../context/ToastContext';
 import { PRIVACY_URL } from '../lib/config';
 import { auth } from '../lib/firebase';
 import { friendlyAuthError } from '../lib/format';
-import { isValidRecoveryEmail, requestRecoveryEmail, sendPhonePasswordReset, signInWithPhone } from '../lib/recoveryEmail';
+import { sendPhonePasswordReset, signInWithPhone } from '../lib/recoveryEmail';
 import { resolveAuthIdentifier, syncUserProfile } from '../lib/service';
 
 export default function Login() {
@@ -32,7 +31,6 @@ export default function Login() {
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,22 +55,15 @@ export default function Login() {
     if (password.length < 6) return setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
     if (mode === 'signup' && name.trim().length < 2) return setError('আপনার নাম লিখুন।');
     const { authEmail, isPhone, phoneNumber } = resolveAuthIdentifier(raw);
-    const extraEmail = mode === 'signup' && isPhone ? recoveryEmail.trim() : '';
-    if (extraEmail && !isValidRecoveryEmail(extraEmail)) return setError('ইমেইলটি সঠিক নয়। না দিতে চাইলে ঘরটা খালি রাখুন।');
+
     setBusy('form');
     try {
       if (mode === 'signup') {
         const cleanName = name.trim();
         const cred = await createUserWithEmailAndPassword(auth, authEmail, password);
         await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
-        if (!isPhone) sendEmailVerification(cred.user).catch(() => {});
-        const profile = await syncUserProfile(cred.user, { displayName: cleanName, phoneNumber });
-        if (extraEmail) {
-          // Fresh sign-in, so no password check is needed before the email change.
-          await requestRecoveryEmail(profile, extraEmail, '')
-            .then(() => toast(`${extraEmail} ঠিকানায় একটা লিংক গেছে। লিংকে চাপলে ইমেইলটি একাউন্টে যুক্ত হবে।`))
-            .catch(() => toast('ইমেইলটি এখন যুক্ত করা যায়নি। পরে প্রোফাইল সম্পাদনা থেকে যোগ করতে পারবেন।'));
-        }
+        // No verification email at sign-up (owner's wish, 12-23). A mobile-number account adds an email later from its profile.
+        await syncUserProfile(cred.user, { displayName: cleanName, phoneNumber });
       } else {
         const cred = isPhone ? await signInWithPhone(authEmail, password) : await signInWithEmailAndPassword(auth, authEmail, password);
         await syncUserProfile(cred.user, { phoneNumber });
@@ -195,22 +186,6 @@ export default function Login() {
             autoCapitalize="none"
             keyboardType="email-address"
           />
-          {mode === 'signup' && identifier.trim() && !identifier.includes('@') ? (
-            <View style={{ gap: 4 }}>
-              <Input
-                label="ইমেইল (ঐচ্ছিক)"
-                icon="at-outline"
-                value={recoveryEmail}
-                onChangeText={setRecoveryEmail}
-                placeholder="example@gmail.com"
-                autoCapitalize="none"
-                keyboardType="email-address"
-              />
-              <T muted size={12} style={{ lineHeight: 18 }}>
-                পাসওয়ার্ড ভুলে গেলে এই ইমেইলে রিসেট লিংক যাবে। পরে প্রোফাইল থেকেও যোগ করা যায়।
-              </T>
-            </View>
-          ) : null}
           <View>
             <Input label="পাসওয়ার্ড" icon="lock-closed-outline" value={password} onChangeText={setPassword} placeholder="কমপক্ষে ৬ অক্ষর" secureTextEntry={!showPass} autoCapitalize="none" />
             <Pressable onPress={() => setShowPass((v) => !v)} style={{ position: 'absolute', right: 12, bottom: 12 }} hitSlop={10}>

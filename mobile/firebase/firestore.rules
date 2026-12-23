@@ -753,6 +753,7 @@ service cloud.firestore {
     // Mobile-number accounts: phoneLogins/{digits} points the number to the real
     // email the person added, so sign-in by number and password reset by email work.
     // Anyone may read one entry by its number (sign-in happens before login), nobody may list.
+    // (matches() checks the whole string, so the patterns need no ^ or $.)
     function isValidPhoneLogin(data) {
       return data.keys().hasAll(['uid', 'updatedAt']) &&
         data.keys().hasOnly(['uid', 'email', 'pendingEmail', 'updatedAt']) &&
@@ -764,15 +765,15 @@ service cloud.firestore {
 
     function isValidRecoveryEmail(e) {
       return e is string && e.size() >= 6 && e.size() <= 160 &&
-        e.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$') &&
-        !e.matches('.*@phone[.]rannashikhun[.]app$');
+        e.matches('[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}') &&
+        !e.matches('.*@phone[.]rannashikhun[.]app');
     }
 
     match /phoneLogins/{phoneId} {
-      allow get: if phoneId.matches('^[0-9]{7,15}$');
+      allow get: if phoneId.matches('[0-9]{7,15}');
       allow list: if false;
       // Only the number's own account can make its entry, while it still signs in with the number.
-      allow create: if isSignedIn() && phoneId.matches('^[0-9]{7,15}$') &&
+      allow create: if isSignedIn() && phoneId.matches('[0-9]{7,15}') &&
         request.auth.token.email == 'p' + phoneId + '@phone.rannashikhun.app' &&
         isValidPhoneLogin(incoming()) &&
         incoming().uid == request.auth.uid &&
