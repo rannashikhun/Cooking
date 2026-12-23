@@ -785,7 +785,7 @@ service cloud.firestore {
             getAfter(/databases/$(database)/documents/subscriptionOrders/$(incoming().lastOrderId)).data.status == 'active'
           )
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
 
       match /notifications/{notificationId} {
         allow list: if isOwner(userId) || isAdmin();
