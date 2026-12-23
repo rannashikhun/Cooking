@@ -16,12 +16,12 @@ export const firebaseConfig = {
 export const FIRESTORE_DATABASE_ID = '(default)';
 
 /**
- * Web client id used for Google sign-in. Still the old project's client (the
- * site uses it too); the new project trusts it. Switch to the new project's
- * own client once the old project is retired.
+ * Web client id used for Google sign-in: the new project's own web client.
+ * Its Android client (com.rannashikhun.app, preview keystore SHA-1) is in the
+ * same project, so native sign-in works only in APKs built after 2026-12-23.
  */
 export const GOOGLE_WEB_CLIENT_ID =
-  '521802958923-lhp8fc2fpopkag8mv3p88rcvbljon7uc.apps.googleusercontent.com';
+  '236481050131-a3eg2gkh8gkgkmm3fjq36t69o00neh6c.apps.googleusercontent.com';
 
 /** Where the site lives; pictures saved as "/Cooking/..." are loaded from here. */
 export const SITE_ORIGIN = 'https://rannashikhun.github.io';
