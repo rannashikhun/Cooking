@@ -61,5 +61,12 @@
     "isPremium": false,
     "coverImage": "00-cover.jpg",
     "addedAt": "2026-12-23T16:47:08Z"
+  },
+  {
+    "slug": "potato-egg-cheese-bake",
+    "title": "আলু-ডিমের চিজি বেক",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-23T16:54:10Z"
   }
 ]
