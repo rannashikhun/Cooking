@@ -10,9 +10,12 @@ export interface SiteExtras {
   social: { facebook: string; youtube: string; instagram: string; tiktok: string };
 }
 
+/** The owner's Facebook page (রান্না শিখুন), shown when the database gives none. */
+export const FACEBOOK_PAGE_URL = 'https://www.facebook.com/rannapage';
+
 export const DEFAULT_SITE_EXTRAS: SiteExtras = {
   whatsappNumber: '',
-  social: { facebook: '', youtube: '', instagram: '', tiktok: '' },
+  social: { facebook: FACEBOOK_PAGE_URL, youtube: '', instagram: '', tiktok: '' },
 };
 
 const cleanStr = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -39,7 +42,7 @@ export function extrasFromDoc(data: Record<string, unknown> | undefined | null):
   return {
     whatsappNumber: cleanStr(data.paymentNagadNumber, 40),
     social: {
-      facebook: cleanLink(s.fb),
+      facebook: cleanLink(s.fb) || FACEBOOK_PAGE_URL,
       youtube: cleanLink(s.yt),
       instagram: cleanLink(s.ig),
       tiktok: cleanLink(s.tt),

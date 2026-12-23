@@ -22,7 +22,7 @@ export default function About() {
   if (wa) rows.push({ icon: 'logo-whatsapp', label: `WhatsApp: ${siteExtras.whatsappNumber}`, onPress: () => Linking.openURL(wa) });
   if (address) rows.push({ icon: 'location-outline', label: address });
   const social: [keyof typeof siteExtras.social, keyof typeof Ionicons.glyphMap, string][] = [
-    ['facebook', 'logo-facebook', 'Facebook পেজ'],
+    ['facebook', 'logo-facebook', 'ফেসবুক পেজ: রান্না শিখুন'],
     ['youtube', 'logo-youtube', 'YouTube চ্যানেল'],
     ['instagram', 'logo-instagram', 'Instagram'],
     ['tiktok', 'logo-tiktok', 'TikTok'],
