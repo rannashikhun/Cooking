@@ -9,7 +9,7 @@
 5. **রিলিজ জমা দেওয়া:** AAB আপলোড করে রিভিউতে পাঠানো।
 
 যা তৈরি হয়ে গেছে:
-- গোপনীয়তা নীতির পাতা: https://ranna-shikhun.blogspot.com/p/privacy-policy.html (একাউন্ট মোছার অংশ `#delete-account`)
+- গোপনীয়তা নীতির পাতা: https://www.rannashikhun.com/p/privacy-policy.html (একাউন্ট মোছার অংশ `#delete-account`)
 - অ্যাপ আইকন, ফিচার গ্রাফিক আর ৭টি স্ক্রিনশট (`store/screenshots/`, ১০৮০×১৯২০)
 - Expo একাউন্ট `rannashikhun` আর প্রজেক্ট (app.json এ বসানো)
 
@@ -63,7 +63,8 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 **ক্যাটাগরি:** Food & Drink
 **ট্যাগ:** Cooking, Recipes
 **যোগাযোগের ইমেইল:** rannashikhun@gmail.com
-**ওয়েবসাইট:** https://ranna-shikhun.blogspot.com
+**ওয়েবসাইট:** https://www.rannashikhun.com
+(AdMob-এর app-ads.txt আছে https://rannashikhun.com/app-ads.txt -এ, তাই Play-তে ওয়েবসাইট এটাই রাখতে হবে।)
 
 **গ্রাফিক্স (তৈরি আছে):**
 - অ্যাপ আইকন ৫১২×৫১২: `store/play-icon-512.png`
@@ -92,7 +93,7 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 
 Contacts, precise location: **Not collected**। "Does your app share data?" এর উত্তর এখন **Yes** (বিজ্ঞাপনের জন্য Google AdMob)।
 
-**Account deletion URL:** https://ranna-shikhun.blogspot.com/p/privacy-policy.html#delete-account
+**Account deletion URL:** https://www.rannashikhun.com/p/privacy-policy.html#delete-account
 
 ## ৬. Content rating ও অন্যান্য
 

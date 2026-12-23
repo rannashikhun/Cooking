@@ -187,7 +187,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   showCategoryBar: true,
   guestFreeLimit: 10,
   adUnlocksPerDay: 3,
-  bloggerUrl: 'https://ranna-shikhun.blogspot.com',
+  bloggerUrl: 'https://www.rannashikhun.com',
   catalogRefreshDays: 7,
   catalogVersion: 0,
   ads: DEFAULT_AD_SETTINGS,

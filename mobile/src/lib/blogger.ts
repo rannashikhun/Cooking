@@ -9,7 +9,7 @@
 import { Platform } from 'react-native';
 import type { DietType, DifficultyLevel, RecipeContent } from './types';
 
-export const DEFAULT_BLOGGER_URL = 'https://ranna-shikhun.blogspot.com';
+export const DEFAULT_BLOGGER_URL = 'https://www.rannashikhun.com';
 export const PREMIUM_LABEL = 'প্রিমিয়াম';
 
 export interface BloggerRecipe {
