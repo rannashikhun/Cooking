@@ -42,7 +42,8 @@ body.is-home .rs-main>.rs-ad-box~.rs-side{grid-row:3 / span 30}
 @media (max-width:1023px){.rs-side .rs-side-cats,.rs-side .rs-side-app,.rs-side #rs-side-ad{display:none}}
 /* home intro (small banner) */
 .rs-v-intro{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:26px;align-items:center;background:#fff;border:1px solid var(--v-line);border-radius:24px;padding:22px 26px;margin-bottom:30px;position:relative;overflow:hidden;box-shadow:0 8px 26px rgba(120,80,30,.07)}
-.rs-v-intro::after{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,var(--v-orange-soft),transparent 70%);pointer-events:none}
+.rs-v-intro>*{position:relative;z-index:1}
+.rs-v-intro::after{z-index:0;content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,var(--v-orange-soft),transparent 70%);pointer-events:none}
 .rs-v-kicker{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--v-orange);background:var(--v-orange-soft);border-radius:999px;padding:3px 12px}
 .rs-v-intro h1{font-family:var(--rs-display);font-size:28px;line-height:1.35;margin:8px 0 4px;color:var(--v-ink)}
 .rs-v-intro p{margin:0 0 14px;color:var(--v-muted);font-size:15px}
