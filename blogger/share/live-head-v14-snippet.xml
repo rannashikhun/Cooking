@@ -1,0 +1,15 @@
+<!-- 2026-12-23 v14: lines now in the LIVE Blogger theme head (Theme > Edit HTML), placed around all-head-content.
+     Added in v14 (share image): the b:if block with og:image / twitter:image and the twitter:card line.
+     Also live (added by the Analytics task the same evening): the google-analytics include right after all-head-content.
+     The full live theme text was not copied into this repo; the user's Blogger "Backup" download (taken just before this change) is the full copy.
+     Undo for v14: delete the 8 lines from <b:if cond='!data:view.isPost or !data:view.featuredImage'> to the twitter:card line. -->
+<b:if cond='!data:view.isPost or !data:view.featuredImage'>
+<meta content='https://cdn.jsdelivr.net/gh/rannashikhun/Cooking@cf038311ef13863672572f4aff289ee069982134/blogger/share/rannashikhun-share-1200x630.jpg' property='og:image'/>
+<meta content='1200' property='og:image:width'/>
+<meta content='630' property='og:image:height'/>
+<meta content='রান্না শিখুন — সহজে বাংলায় রান্না শেখার প্ল্যাটফর্ম' property='og:image:alt'/>
+<meta content='https://cdn.jsdelivr.net/gh/rannashikhun/Cooking@cf038311ef13863672572f4aff289ee069982134/blogger/share/rannashikhun-share-1200x630.jpg' name='twitter:image'/>
+</b:if>
+<meta content='summary_large_image' name='twitter:card'/>
+<b:include data='blog' name='all-head-content'/>
+<b:include data='blog' name='google-analytics'/>
