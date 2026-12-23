@@ -253,6 +253,8 @@ export function RecipeEditor({
   // A draft isn't a recipe yet until it is saved once.
   const [dirty, setDirty] = useState(!!seed);
   const [origin, setOrigin] = useState<DraftOrigin | null>(seed?.origin ?? null);
+  // A draft's English folder name, kept after saving, as the first guess for the blog post's English link.
+  const [draftSlug] = useState(seed?.origin.kind === 'repo' ? seed.origin.slug : '');
   const [bulk, setBulk] = useState('');
   const [posting, setPosting] = useState(false);
   // After a plain save: the recipe is in the database but not yet on the blog, so not on the site or the app.
@@ -547,6 +549,7 @@ export function RecipeEditor({
         <BloggerPostSheet
           card={card}
           body={body}
+          slugHint={draftSlug}
           onClose={(outcome) => {
             setPosting(false);
             setSavedOnly(outcome !== 'LIVE');

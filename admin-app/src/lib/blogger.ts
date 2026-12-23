@@ -13,6 +13,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RecipeBody, RecipeCard } from './data/recipeData';
+import { slugProblem, slugTitle } from './blogSlug';
 import { googleFetch } from './googleAccess';
 
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.rannashikhun.app';
@@ -190,9 +191,21 @@ export interface PostResult {
   url?: string;
 }
 
+/** The post went up, but the Bangla title couldn't be put back; it still shows the English link name as its title. */
+export class TitleNotRestoredError extends Error {
+  constructor(public post: PostResult, public cause: unknown) {
+    super('পোস্টটি প্রকাশ হয়েছে, কিন্তু বাংলা নাম বসানো যায়নি।');
+  }
+}
+
 /**
  * Create or update the post. publish=false keeps a new post (or an existing draft) as a draft that only the
  * blog's owner can see. An existing published post is updated in place and stays published.
+ *
+ * Blogger makes the address from the title the first time a post is published and keeps it after that. So when
+ * `slug` is given and this call publishes a post that isn't live yet, the post is published under the English
+ * title made from the slug (aloo-kachori → "aloo kachori" → /2026/12/aloo-kachori.html), and the real title is
+ * put back straight after. A post that is already live keeps its address.
  */
 export async function savePost(opts: {
   blogId: string;
@@ -202,17 +215,25 @@ export async function savePost(opts: {
   content: string;
   labels: string[];
   publish: boolean;
+  slug?: string;
 }): Promise<PostResult> {
-  const payload = { kind: 'blogger#post', title: opts.title.trim(), content: opts.content, labels: opts.labels };
+  const realTitle = opts.title.trim();
+  const useSlug = !!opts.slug && opts.publish && opts.existing?.status !== 'LIVE';
+  if (useSlug && slugProblem(opts.slug!)) throw new Error(slugProblem(opts.slug!));
+  const firstTitle = useSlug ? slugTitle(opts.slug!) : realTitle;
+  const payload = (title: string) => ({ kind: 'blogger#post', title, content: opts.content, labels: opts.labels });
   const json = { 'Content-Type': 'application/json' };
-  let post: PostResult;
-  if (opts.existing) {
-    const res = await googleFetch(`${API}/blogs/${opts.blogId}/posts/${opts.existing.id}`, {
+  const put = async (id: string, title: string) => {
+    const res = await googleFetch(`${API}/blogs/${opts.blogId}/posts/${id}`, {
       method: 'PUT',
       headers: json,
-      body: JSON.stringify({ ...payload, id: opts.existing.id }),
+      body: JSON.stringify({ ...payload(title), id }),
     });
-    post = (await res.json()) as PostResult;
+    return (await res.json()) as PostResult;
+  };
+  let post: PostResult;
+  if (opts.existing) {
+    post = await put(opts.existing.id, firstTitle);
     if (opts.publish && opts.existing.status === 'DRAFT') {
       const pub = await googleFetch(`${API}/blogs/${opts.blogId}/posts/${opts.existing.id}/publish`, { method: 'POST' });
       post = (await pub.json()) as PostResult;
@@ -221,11 +242,25 @@ export async function savePost(opts: {
     const res = await googleFetch(`${API}/blogs/${opts.blogId}/posts/?isDraft=${opts.publish ? 'false' : 'true'}`, {
       method: 'POST',
       headers: json,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payload(firstTitle)),
     });
     post = (await res.json()) as PostResult;
   }
   await writeHint(opts.blogId, opts.rsId, post.id);
+  if (firstTitle !== realTitle) {
+    // The address is fixed now; put the Bangla title back. One retry, since a short network drop shouldn't
+    // leave an English title on the site.
+    let lastErr: unknown;
+    for (let i = 0; i < 2; i++) {
+      try {
+        const fixed = await put(post.id, realTitle);
+        return { ...fixed, url: fixed.url || post.url };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw new TitleNotRestoredError(post, lastErr);
+  }
   return post;
 }
 

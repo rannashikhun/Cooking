@@ -12,9 +12,11 @@ import {
   resolveImages,
   rsIdFor,
   savePost,
+  TitleNotRestoredError,
   type ExistingPost,
   type PostResult,
 } from '../lib/blogger';
+import { expectedPostUrl, normalizeSlug, SLUG_MAX, slugFromTitle, slugProblem, urlUsesSlug } from '../lib/blogSlug';
 import { readAppConfig } from '../lib/data/appConfigData';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
@@ -23,7 +25,11 @@ import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
 
-type Phase = { k: 'idle' } | { k: 'looking' } | { k: 'found'; blogId: string; existing: ExistingPost | null } | { k: 'done'; post: PostResult };
+type Phase =
+  | { k: 'idle' }
+  | { k: 'looking' }
+  | { k: 'found'; blogId: string; existing: ExistingPost | null }
+  | { k: 'done'; post: PostResult; slug?: string };
 
 const STATUS: Record<string, string> = { LIVE: 'প্রকাশিত', DRAFT: 'খসড়া', SCHEDULED: 'সময় ঠিক করা' };
 
@@ -35,13 +41,36 @@ function open(url: string) {
 
 export type PostOutcome = 'LIVE' | 'DRAFT' | null;
 
-export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; body: RecipeBody; onClose: (outcome: PostOutcome) => void }) {
+/** While typing: small letters, digits and single dashes only (a dash at the end is allowed until posting). */
+const typedSlug = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, SLUG_MAX);
+
+export function BloggerPostSheet({
+  card,
+  body,
+  slugHint,
+  onClose,
+}: {
+  card: RecipeCard;
+  body: RecipeBody;
+  /** An English name the recipe already has (a draft's folder name), used as the first guess for the link. */
+  slugHint?: string;
+  onClose: (outcome: PostOutcome) => void;
+}) {
   const ui = useUi();
   const [bloggerUrl, setBloggerUrl] = useState('');
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [cover, setCover] = useState('');
+  const [slug, setSlug] = useState(() => {
+    const hint = normalizeSlug(slugHint || '');
+    return hint && !slugProblem(hint) && !/^r-/.test(hint) ? hint : slugFromTitle(card.title);
+  });
 
   const rsId = rsIdFor(card.id);
   const labels = postLabels(card);
@@ -110,12 +139,19 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
       if (!ok) return;
     }
     const live = phase.existing?.status === 'LIVE';
+    // A post gets its address the first time it is published, from the English link name.
+    const finalSlug = publish && !live ? normalizeSlug(slug) : '';
+    if (publish && !live) {
+      const bad = slugProblem(finalSlug);
+      if (bad) return ui.toast(bad, 'error');
+      setSlug(finalSlug);
+    }
     if (publish || live) {
       const ok = await ui.confirm({
         title: live ? 'প্রকাশিত পোস্টটি বদলাবেন?' : 'ব্লগে সবার জন্য প্রকাশ করবেন?',
         message: live
           ? `"${card.title}" পোস্টটি ব্লগে এখনই নতুন লেখা দিয়ে বদলে যাবে। যারা ব্লগ দেখে, তারা নতুনটা দেখবে।`
-          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে। সাইটে এখনই দেখা যাবে, অ্যাপে ৩০ মিনিটের মধ্যে।`,
+          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে। সাইটে এখনই দেখা যাবে, অ্যাপে ৩০ মিনিটের মধ্যে।\n\nলিংক হবে: ${expectedPostUrl(bloggerUrl, finalSlug)}\nপ্রকাশের পর লিংক আর বদলাবে না।`,
         ok: live ? 'হ্যাঁ, বদলান' : 'প্রকাশ করুন',
       });
       if (!ok) return;
@@ -133,14 +169,29 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
     try {
       setBusy('Blogger-এ পাঠানো হচ্ছে…');
       const content = buildPostHtml(card, body, rsId, images);
-      const res = await savePost({ blogId: phase.blogId, rsId, existing: phase.existing, title: card.title, content, labels, publish });
-      setPhase({ k: 'done', post: res });
+      const res = await savePost({
+        blogId: phase.blogId,
+        rsId,
+        existing: phase.existing,
+        title: card.title,
+        content,
+        labels,
+        publish,
+        slug: finalSlug || undefined,
+      });
+      setPhase({ k: 'done', post: res, slug: finalSlug || undefined });
       if (publish && res.status !== 'LIVE') {
         setErr(`Blogger পোস্টটি নিয়েছে, কিন্তু প্রকাশ হয়নি (অবস্থা: ${STATUS[res.status] || res.status})। Blogger-এ গিয়ে পোস্টটি দেখে "Publish" চাপুন, তারপর এখানে "আবার খুঁজে দেখুন" চাপুন।`);
       }
       ui.toast(res.status === 'LIVE' ? 'ব্লগে প্রকাশ হয়েছে' : 'খসড়া হিসেবে রাখা হয়েছে (সাইট ও অ্যাপে যায়নি)', res.status === 'LIVE' ? 'ok' : 'error');
     } catch (e) {
-      setErr(googleErrorText(e, 'Blogger API'));
+      if (e instanceof TitleNotRestoredError) {
+        setPhase({ k: 'done', post: e.post, slug: finalSlug || undefined });
+        setErr(
+          `পোস্টটি ইংরেজি লিংকে প্রকাশ হয়েছে, কিন্তু বাংলা নাম বসানো যায়নি, তাই ব্লগে এখন নাম হিসেবে "${finalSlug}" দেখাচ্ছে। ` +
+            `"আবার খুঁজে দেখুন" চাপুন, তারপর "প্রকাশিত পোস্ট আপডেট করুন" চাপলে বাংলা নাম বসবে, লিংক একই থাকবে। (${googleErrorText(e.cause, 'Blogger API')})`
+        );
+      } else setErr(googleErrorText(e, 'Blogger API'));
     } finally {
       setBusy('');
     }
@@ -233,6 +284,27 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
         </Card>
       ) : null}
 
+      {phase.k === 'found' && existing?.status !== 'LIVE' ? (
+        <Card>
+          <H2>ইংরেজি লিংক</H2>
+          <Field
+            label="পোস্টের লিংকের নাম"
+            value={slug}
+            onChange={(v) => setSlug(typedSlug(v))}
+            placeholder="যেমন aloo-kachori"
+            hint={
+              slugProblem(normalizeSlug(slug)) ||
+              'রেসিপির নাম থেকে নিজে থেকে বসানো হয়েছে, দরকার হলে বদলান। শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা আর ড্যাশ (-)। প্রথমবার প্রকাশের পর লিংক আর বদলাবে না। ব্লগে নাম বাংলাই দেখাবে।'
+            }
+          />
+          {!slugProblem(normalizeSlug(slug)) ? (
+            <Muted size={12} style={{ marginTop: 6 }}>
+              লিংক হবে: {expectedPostUrl(bloggerUrl, normalizeSlug(slug))}
+            </Muted>
+          ) : null}
+        </Card>
+      ) : null}
+
       {phase.k === 'done' ? (
         <Card>
           <Note
@@ -245,6 +317,13 @@ export function BloggerPostSheet({ card, body, onClose }: { card: RecipeCard; bo
                 : 'শুধু খসড়া হিসেবে রাখা হয়েছে, তাই সাইটে আর অ্যাপে এখনো দেখা যাবে না। প্রকাশ করতে "আবার খুঁজে দেখুন" চাপুন, তারপর "Blogger-এ প্রকাশ করুন"।'
             }
           />
+          {phase.post.url ? <Muted size={12}>লিংক: {phase.post.url}</Muted> : null}
+          {phase.slug && phase.post.status === 'LIVE' && phase.post.url && !urlUsesSlug(phase.post.url, phase.slug) ? (
+            <Note
+              tone="warn"
+              text={`Blogger লিংকটা "${phase.slug}" থেকে একটু ছোট বা অন্যভাবে বানিয়েছে, ওপরে আসল লিংক দেখুন। পোস্ট ঠিক আছে।`}
+            />
+          ) : null}
           {phase.post.url ? <Btn small kind="ghost" icon="external-link" label="পোস্টটি খুলুন" onPress={() => open(phase.post.url!)} style={{ alignSelf: 'flex-start' }} /> : null}
           <Btn small kind="secondary" label="আবার খুঁজে দেখুন" onPress={look} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
         </Card>
