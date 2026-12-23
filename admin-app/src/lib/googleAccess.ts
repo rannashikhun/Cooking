@@ -33,7 +33,14 @@ const ALL: ScopeKey[] = ['blogger', 'drive', 'monitoring'];
  * "Desktop app" OAuth clients (Google Cloud → APIs & Services → Credentials), by Firebase project id. Google treats
  * a desktop app's client secret as not secret (it ships inside the app), so it can live here.
  */
-const DESKTOP_CLIENTS: Record<string, { id: string; secret: string }> = {};
+const DESKTOP_SECRET = process.env.EXPO_PUBLIC_GOOGLE_DESKTOP_CLIENT_SECRET || '';
+const DESKTOP_CLIENTS: Record<string, { id: string; secret: string }> = DESKTOP_SECRET
+  ? {
+      // "Ranna Shikhun Admin PC software" (Desktop app) in Google Cloud project ranna-shikhun-app.
+      // The secret comes from the build (GitHub secret GOOGLE_DESKTOP_CLIENT_SECRET), never from this code.
+      'ranna-shikhun-app': { id: '236481050131-77i9hc24h10d43j5a87linh367gbrc39.apps.googleusercontent.com', secret: DESKTOP_SECRET },
+    }
+  : {};
 
 interface Held {
   token: string;

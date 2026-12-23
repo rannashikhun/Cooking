@@ -131,6 +131,11 @@ jobs:
 
       - name: Build the Windows installer
         working-directory: admin-app/windows
+        env:
+          # The PC software's own Google sign-in key (Desktop OAuth client in ranna-shikhun-app).
+          # Kept as a repository secret so it is not in this public code; empty means the PC falls
+          # back to asking in the browser each hour.
+          EXPO_PUBLIC_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: node scripts/build-win.mjs
 
       - uses: actions/upload-artifact@v4
