@@ -9,3 +9,7 @@ coverage/
 
 # Desktop app icons are needed to build the installer
 !desktop/build/
+
+# The app preview ships its own font files (icons, Bangla fonts) under assets/node_modules and its build/ folders
+!public/app-preview/assets/node_modules/
+!public/app-preview/assets/node_modules/**/build/
