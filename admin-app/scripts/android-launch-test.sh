@@ -93,7 +93,7 @@ esac
 adb shell am force-stop "$PKG"
 adb logcat -c
 adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=posts' $PKG" >/dev/null
-for i in $(seq 1 30); do
+for i in $(seq 1 40); do
   sleep 3
   adb logcat -d | grep -q "POSTSCHECK" && break
 done
@@ -103,7 +103,9 @@ SLINE=$(adb logcat -d | grep "POSTSCHECK" | tail -1)
 echo "Tips and blog page check: $SLINE"
 case "$SLINE" in
   *"POSTSCHECK OK"*) ;;
-  *) echo "::error::The tips and blog page did not work on the phone: $SLINE"; exit 1 ;;
+  *)
+    adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|POSTSSTEP" | tail -40 || true
+    echo "::error::The tips and blog page did not work on the phone: $SLINE"; exit 1 ;;
 esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 

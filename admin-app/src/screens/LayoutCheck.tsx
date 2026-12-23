@@ -137,10 +137,15 @@ function PostsCheck() {
   const [open, setOpen] = useState<PostRow | null>(null);
   useEffect(() => {
     (async () => {
+      const t0 = Date.now();
+      const late = setTimeout(() => console.log('POSTSCHECK ERR no answer from the database after 100 s'), 100_000);
       connectFirebase(await loadConnection());
-      const [tips, blogs] = await Promise.all([listPosts('tip'), listPosts('blog')]);
       if (!postRowProblem(emptyPost('tip'))) throw new Error('empty tip passed the checks');
-      const line = `POSTSCHECK OK tips=${tips.length} blogs=${blogs.length}`;
+      const tips = await listPosts('tip');
+      console.log(`POSTSSTEP tips=${tips.length} in ${Date.now() - t0} ms`);
+      const blogs = await listPosts('blog');
+      clearTimeout(late);
+      const line = `POSTSCHECK OK tips=${tips.length} blogs=${blogs.length} ms=${Date.now() - t0}`;
       console.log(line);
       setText(line);
       setOpen(blogs[0] || tips[0] || emptyPost('blog'));
