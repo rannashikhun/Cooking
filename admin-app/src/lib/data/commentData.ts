@@ -201,8 +201,17 @@ function jsonp(url: string): Promise<unknown> {
   });
 }
 
+// The blog's blogspot address now forwards to its own domain over plain http, which phones refuse.
+// Read the feed straight from the own domain over https (the main app does the same).
+const FEED_HOSTS: Record<string, string> = { 'ranna-shikhun.blogspot.com': 'https://www.rannashikhun.com' };
+function feedBase(base: string): string {
+  const b = base.trim().replace(/\/+$/, '');
+  const host = /^https?:\/\/([^/]+)/i.exec(b)?.[1]?.toLowerCase() || '';
+  return FEED_HOSTS[host] || b.replace(/^http:\/\//i, 'https://');
+}
+
 async function feedPage(base: string, start: number, size: number): Promise<FeedEntry[]> {
-  const url = `${base.replace(/\/+$/, '')}/feeds/posts/default?max-results=${size}&start-index=${start}`;
+  const url = `${feedBase(base)}/feeds/posts/default?max-results=${size}&start-index=${start}`;
   let data: unknown;
   if (Platform.OS === 'web') data = await jsonp(url);
   else {
