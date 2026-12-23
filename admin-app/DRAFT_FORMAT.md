@@ -109,3 +109,72 @@ the same id, and "সাইট ও অ্যাপে পাঠান" publishes
 
 **মুছুন** on a recipe deletes it for good and moves its blog post to Blogger's trash, after a confirmation.
 Dismissed GitHub drafts are remembered as `recycleBin/skip-<slug>`.
+
+# Draft tips and blog posts ("খসড়া টিপস ও ব্লগ")
+
+Same branch (`recipe-drafts`), next to the recipe drafts. The admin opens **খসড়া টিপস ও ব্লগ**, looks at one
+(**দেখুন**, where every field can be changed) or presses **প্রকাশ করুন** straight from the list; after one
+question it is published in the app. The phones get it at the next catalog refresh, or at once after
+**অ্যাপে এখনই পাঠান**. Nothing goes to Blogger.
+
+```
+drafts/tips/index.json            [{ "slug", "title", "category", "coverImage", "addedAt" }]
+drafts/tips/<slug>/tip.json
+drafts/tips/<slug>/cover.jpg
+drafts/blog/index.json            [{ "slug", "title", "category", "coverImage", "addedAt" }]
+drafts/blog/<slug>/post.json
+drafts/blog/<slug>/cover.jpg
+```
+
+- `slug`: the same rule as recipe slugs; start tips with `tip-` and blog posts with `blog-`. The slug becomes the
+  Firestore id (`tips/<slug>`, `blogPosts/<slug>`), so a published draft leaves the list by itself and can't be
+  published twice. Never reuse a slug.
+- A draft that is not in its `index.json` is not shown. `title` in the index is only for the list.
+- `addedAt`: ISO time, newest first.
+
+### `tip.json`
+
+```json
+{
+  "title": "ডাল তাড়াতাড়ি সেদ্ধ করার কৌশল",
+  "category": "রান্নার কৌশল",
+  "summary": "এক-দুই লাইনের সারাংশ।",
+  "content": "১. প্রথম কথা।\n\n২. দ্বিতীয় কথা।",
+  "readTime": "২ মিনিট পাঠ",
+  "coverImage": "cover.jpg"
+}
+```
+
+### `post.json`
+
+```json
+{
+  "title": "শীতের পিঠা",
+  "excerpt": "তালিকায় দেখানো ছোট বিবরণ।",
+  "content": "প্রথম অনুচ্ছেদ।\n\nদ্বিতীয় অনুচ্ছেদ।",
+  "coverImage": "cover.jpg",
+  "authorName": "রান্না শিখুন",
+  "category": "উৎসবের রান্না",
+  "readTime": "৩ মিনিট পাঠ"
+}
+```
+
+| Field | Tip | Blog |
+|---|---|---|
+| `title` | required, 2 to 140 characters | required, 2 to 160 |
+| `summary` / `excerpt` | up to 300 | up to 320 |
+| `content` | required, up to 5,000; plain text, a blank line between paragraphs | required, up to 8,000 |
+| `category` | up to 50 (free text; the app makes its filter chips from these) | up to 50 |
+| `readTime` | up to 30, e.g. `"২ মিনিট পাঠ"` | up to 30 |
+| `authorName` | not used | up to 80 (default `"রান্না শিখুন"`) |
+| `coverImage` | file name in the folder (or `https://` link) | same; needed for the blog card |
+
+Longer text is cut to the limit when opened (the admin is told). `isPublished` in the files is ignored: publishing
+always makes it visible.
+
+Pictures: JPEG, about 1200x700, 200 KB or less (bigger ones are shrunk when opened). A blog picture shows in the
+app now. A tip picture is saved only after the phone app's patch `handoff/mobile-tip-images.patch` and its rule are
+in; before that, tips are published without the picture.
+
+**মুছুন** (admin) hides a draft from the list (remembered as `recycleBin/skiptip-<slug>` or `skipblog-<slug>`).
+The files stay on GitHub.

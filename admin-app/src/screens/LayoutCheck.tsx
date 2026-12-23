@@ -14,6 +14,8 @@ import { RecipeCommentsSheet } from './CommentsScreen';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { SideDrawer } from './Shell';
+import { listPostDrafts, loadPostDraft, type PostDraft } from '../lib/data/postDraftData';
+import { PostEditor } from './PostDraftsScreen';
 
 const ITEMS = ['ড্যাশবোর্ড', 'ভিজিটর', 'অ্যাপ কাস্টমাইজ', 'রেসিপি', 'ক্যাটাগরি', 'ইউজার', 'প্ল্যান', 'অর্ডার', 'আয় ও খরচ', 'সেটিংস'];
 
@@ -87,8 +89,46 @@ function CommentsCheck() {
   );
 }
 
+/**
+ * show=postdraft: opens the made-up tip and blog drafts in admin-app/test-fixtures (same layout as the real ones)
+ * the way "খসড়া টিপস ও ব্লগ" does, lists them (a public read of tips/), and shows the editor. Publishes nothing.
+ */
+const POST_TEST_BASE = `https://raw.githubusercontent.com/rannashikhun/cooking/${process.env.EXPO_PUBLIC_BUILD_REF || 'main'}/admin-app/test-fixtures/drafts`;
+
+function PostDraftCheck() {
+  const [text, setText] = useState('টিপস ও ব্লগের খসড়া পরীক্ষা চলছে…');
+  const [blog, setBlog] = useState<PostDraft | null>(null);
+  useEffect(() => {
+    (async () => {
+      connectFirebase(await loadConnection());
+      const tip = await loadPostDraft('tip', 'tip-test-sample', undefined, POST_TEST_BASE);
+      const b = await loadPostDraft('blog', 'blog-test-sample', undefined, POST_TEST_BASE);
+      const list = await listPostDrafts('tip', false, POST_TEST_BASE);
+      if (!tip.draft.title || !tip.draft.content || !tip.draft.summary) throw new Error('tip text');
+      if (!b.draft.title || !b.draft.summary || !b.draft.authorName) throw new Error('blog text');
+      if (!tip.draft.imageUrl.startsWith('data:image/') || !b.draft.imageUrl.startsWith('data:image/')) throw new Error('images');
+      if (list.error || list.items.length !== 1) throw new Error(`list ${list.items.length} ${list.error}`);
+      const line = `POSTDRAFTCHECK OK tipImg=${tip.draft.imageUrl.length} blogImg=${b.draft.imageUrl.length} list=${list.items.length} warnings=${[...tip.warnings, ...b.warnings].join('|') || 'none'}`;
+      console.log(line);
+      setText(line);
+      setBlog(b.draft);
+    })().catch((e) => {
+      const line = `POSTDRAFTCHECK ERR ${e instanceof Error ? e.message : String(e)}`;
+      console.log(line);
+      setText(line);
+    });
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
+      <T size={13}>{text}</T>
+      {blog ? <PostEditor initial={blog} warnings={[]} onClose={() => undefined} onPublish={async () => undefined} /> : null}
+    </View>
+  );
+}
+
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'draft') return <DraftCheck />;
+  if (show === 'postdraft') return <PostDraftCheck />;
   if (show === 'comments') return <CommentsCheck />;
   return <LayoutScreens show={show} />;
 }

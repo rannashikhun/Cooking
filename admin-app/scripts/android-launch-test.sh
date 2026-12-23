@@ -71,6 +71,23 @@ case "$CLINE" in
   *"COMMENTSCHECK OK"*) ;;
   *) echo "::error::The comments page check did not work on the phone: $CLINE"; exit 1 ;;
 esac
+
+# Tips and blog drafts check: opens two made-up drafts from admin-app/test-fixtures the way "খসড়া টিপস ও ব্লগ" does.
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=postdraft' $PKG" >/dev/null
+for i in $(seq 1 30); do
+  sleep 3
+  adb logcat -d | grep -q "POSTDRAFTCHECK" && break
+done
+sleep 4
+adb exec-out screencap -p > "$OUT/layout-postdraft.png" || true
+PLINE=$(adb logcat -d | grep "POSTDRAFTCHECK" | tail -1)
+echo "Tips and blog drafts check: $PLINE"
+case "$PLINE" in
+  *"POSTDRAFTCHECK OK"*) ;;
+  *) echo "::error::Opening a tip or blog draft on the phone did not work: $PLINE"; exit 1 ;;
+esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).

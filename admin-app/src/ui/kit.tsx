@@ -230,6 +230,7 @@ export function Field({
   secure,
   style,
   autoCapitalize = 'none',
+  minHeight = 86,
 }: {
   label?: string;
   value: string;
@@ -242,6 +243,8 @@ export function Field({
   secure?: boolean;
   style?: StyleProp<ViewStyle>;
   autoCapitalize?: 'none' | 'sentences';
+  /** Height of a multiline box. */
+  minHeight?: number;
 }) {
   return (
     <View style={[{ marginBottom: 12 }, style]}>
@@ -267,7 +270,7 @@ export function Field({
         secureTextEntry={secure}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
-        style={[s.input, multiline && { minHeight: 86, textAlignVertical: 'top', paddingTop: 10 }]}
+        style={[s.input, multiline && { minHeight, textAlignVertical: 'top', paddingTop: 10 }]}
       />
       {hint ? <Muted size={12}>{hint}</Muted> : null}
     </View>
