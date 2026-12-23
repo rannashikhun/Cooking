@@ -118,7 +118,7 @@ body.is-list .rs-list-head .rs-sec-title{font-size:26px}
 /* more recipes inside a post */
 .rs-related{background:#fff;border:1px solid var(--v-line);border-radius:22px;padding:22px 22px 24px;margin-top:44px}
 .rs-related .rs-sec-title::before{width:auto;height:auto;background:none !important;content:'🍽️';font-size:20px}
-.rs-related .rs-sec-title .rs-more{color:var(--v-orange);background:var(--v-orange-soft);padding:4px 14px;border-radius:999px;font-size:13.5px}
+.rs-related .rs-sec-title .rs-more{display:none}
 .rs-v-relsub{margin:-10px 0 16px;color:var(--v-muted);font-size:14.5px}
 .rs-v-relmore{display:flex;justify-content:center;margin-top:20px}
 .rs-v-relmore a{display:inline-flex;align-items:center;gap:6px;background:var(--v-orange);color:#fff;font-weight:700;border-radius:999px;padding:10px 24px;font-size:15px;box-shadow:0 6px 16px rgba(232,89,12,.25)}
