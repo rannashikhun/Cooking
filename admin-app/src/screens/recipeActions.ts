@@ -7,6 +7,7 @@
  */
 import { blogIdFor, findPost, revertPost, rsIdFor, trashPost, type ExistingPost } from '../lib/blogger';
 import { readAppConfig } from '../lib/data/appConfigData';
+import { signalApp } from '../lib/data/appPulse';
 import { deleteHidden, dismissRepoDraft, hideRecipe } from '../lib/data/draftData';
 import { deleteRecipe } from '../lib/data/recipeData';
 import { errText } from '../lib/format';
@@ -71,10 +72,11 @@ export async function hideFlow(ui: UiApi, r: Target): Promise<boolean> {
     ui.toast(errText(e), 'error');
     return false;
   }
+  const sent = await signalApp({ catalog: r.isPremium });
   ui.toast(
-    r.isPremium
+    r.isPremium && !sent
       ? `খসড়া করা হলো। ${blog.note} অ্যাপের তালিকা থেকে এখনই সরাতে রেসিপি পাতার "অ্যাপে এখনই পাঠান" চাপুন।`
-      : `খসড়া করা হলো। ${blog.note || 'ব্লগে এর পোস্ট ছিল না।'}`
+      : `খসড়া করা হলো। ${blog.note || 'ব্লগে এর পোস্ট ছিল না।'}${sent ? ' খোলা অ্যাপ থেকেও কয়েক সেকেন্ডে সরে যাবে।' : ''}`
   );
   return true;
 }
@@ -107,6 +109,7 @@ export async function deleteFlow(ui: UiApi, r: Target): Promise<boolean> {
     ui.toast(errText(e), 'error');
     return false;
   }
+  await signalApp({ catalog: r.isPremium });
   ui.toast(`রেসিপি মুছে ফেলা হয়েছে। ${blog.note}`);
   return true;
 }

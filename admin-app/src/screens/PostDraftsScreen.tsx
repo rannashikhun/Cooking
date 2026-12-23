@@ -16,15 +16,15 @@ import {
 import { bnDate, errText, toBn } from '../lib/format';
 import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, useUi, useWide } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
+import { appNote, signalApp } from '../lib/data/appPulse';
 import type { SectionProps } from './Shell';
 
 const NAME: Record<PostKind, string> = { tip: 'টিপস', blog: 'ব্লগ' };
 
-function publishedText(kind: PostKind, withImage: boolean) {
-  if (kind === 'blog') return 'ব্লগ অ্যাপে প্রকাশ হয়েছে। ফোনে দেখাতে উপরের "অ্যাপে এখনই পাঠান" চাপুন।';
-  return withImage
-    ? 'টিপস ছবিসহ অ্যাপে প্রকাশ হয়েছে। ফোনে দেখাতে উপরের "অ্যাপে এখনই পাঠান" চাপুন।'
-    : 'টিপস অ্যাপে প্রকাশ হয়েছে (অ্যাপের টিপস পাতায় এখনো ছবির জায়গা নেই, তাই ছবি ছাড়া)। ফোনে দেখাতে "অ্যাপে এখনই পাঠান" চাপুন।';
+function publishedText(kind: PostKind, withImage: boolean, sent: boolean) {
+  const app = sent ? appNote(true) : 'ফোনে এখনই দেখাতে উপরের "অ্যাপে এখনই পাঠান" চাপুন।';
+  if (kind === 'blog') return `ব্লগ অ্যাপে প্রকাশ হয়েছে। ${app}`;
+  return withImage ? `টিপস ছবিসহ অ্যাপে প্রকাশ হয়েছে। ${app}` : `টিপস অ্যাপে প্রকাশ হয়েছে (ছবি ছাড়া)। ${app}`;
 }
 
 export function PostDraftsScreen(_: SectionProps) {
@@ -61,7 +61,8 @@ export function PostDraftsScreen(_: SectionProps) {
     const r = await publishPostDraft(d);
     drop(d);
     setLastPublished(Date.now());
-    ui.toast(publishedText(d.kind, r.withImage));
+    const sent = await signalApp({ catalog: true });
+    ui.toast(publishedText(d.kind, r.withImage, sent));
   };
 
   const openDraft = async (row: PostDraftRow) => {

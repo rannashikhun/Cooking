@@ -18,6 +18,7 @@ import {
 } from '../lib/blogger';
 import { expectedPostUrl, normalizeSlug, SLUG_MAX, slugFromTitle, slugProblem, urlUsesSlug } from '../lib/blogSlug';
 import { readAppConfig } from '../lib/data/appConfigData';
+import { appNote, signalApp } from '../lib/data/appPulse';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
 import { disconnectGoogle, GoogleApiError, googleErrorText, tryQuietGoogleAccess, useGoogleAccount, useGoogleBrowserWait, cancelGoogleBrowserWait } from '../lib/googleAccess';
@@ -29,7 +30,7 @@ type Phase =
   | { k: 'idle' }
   | { k: 'looking' }
   | { k: 'found'; blogId: string; existing: ExistingPost | null }
-  | { k: 'done'; post: PostResult; slug?: string };
+  | { k: 'done'; post: PostResult; slug?: string; appSent?: boolean };
 
 const STATUS: Record<string, string> = { LIVE: 'প্রকাশিত', DRAFT: 'খসড়া', SCHEDULED: 'সময় ঠিক করা' };
 
@@ -173,7 +174,7 @@ export function BloggerPostSheet({
         title: live ? 'প্রকাশিত পোস্টটি বদলাবেন?' : 'ব্লগে সবার জন্য প্রকাশ করবেন?',
         message: live
           ? `"${card.title}" পোস্টটি ব্লগে এখনই নতুন লেখা দিয়ে বদলে যাবে। যারা ব্লগ দেখে, তারা নতুনটা দেখবে।`
-          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে। সাইটে এখনই দেখা যাবে, অ্যাপে ৩০ মিনিটের মধ্যে।\n\nলিংক হবে: ${expectedPostUrl(bloggerUrl, finalSlug)}\nপ্রকাশের পর লিংক আর বদলাবে না।`,
+          : `"${card.title}" ${card.isPremium ? '(প্রিমিয়াম টিজার)' : ''} ${bloggerUrl} ব্লগে সবার জন্য প্রকাশ হবে। সাইটে আর অ্যাপে সাথে সাথে দেখা যাবে।\n\nলিংক হবে: ${expectedPostUrl(bloggerUrl, finalSlug)}\nপ্রকাশের পর লিংক আর বদলাবে না।`,
         ok: live ? 'হ্যাঁ, বদলান' : 'প্রকাশ করুন',
       });
       if (!ok) return;
@@ -201,14 +202,17 @@ export function BloggerPostSheet({
         publish,
         slug: finalSlug || undefined,
       });
-      setPhase({ k: 'done', post: res, slug: finalSlug || undefined });
+      // Live on the blog (new or updated): tell open apps to look now. Premium also needs the Firebase list.
+      const appSent = res.status === 'LIVE' ? await signalApp({ catalog: card.isPremium }) : undefined;
+      setPhase({ k: 'done', post: res, slug: finalSlug || undefined, appSent });
       if (publish && res.status !== 'LIVE') {
         setErr(`Blogger পোস্টটি নিয়েছে, কিন্তু প্রকাশ হয়নি (অবস্থা: ${STATUS[res.status] || res.status})। Blogger-এ গিয়ে পোস্টটি দেখে "Publish" চাপুন, তারপর এখানে "আবার খুঁজে দেখুন" চাপুন।`);
       }
       ui.toast(res.status === 'LIVE' ? 'ব্লগে প্রকাশ হয়েছে' : 'খসড়া হিসেবে রাখা হয়েছে (সাইট ও অ্যাপে যায়নি)', res.status === 'LIVE' ? 'ok' : 'error');
     } catch (e) {
       if (e instanceof TitleNotRestoredError) {
-        setPhase({ k: 'done', post: e.post, slug: finalSlug || undefined });
+        const appSent = await signalApp({ catalog: card.isPremium });
+        setPhase({ k: 'done', post: e.post, slug: finalSlug || undefined, appSent });
         setErr(
           `পোস্টটি ইংরেজি লিংকে প্রকাশ হয়েছে, কিন্তু বাংলা নাম বসানো যায়নি, তাই ব্লগে এখন নাম হিসেবে "${finalSlug}" দেখাচ্ছে। ` +
             `"আবার খুঁজে দেখুন" চাপুন, তারপর "প্রকাশিত পোস্ট আপডেট করুন" চাপলে বাংলা নাম বসবে, লিংক একই থাকবে। (${googleErrorText(e.cause, 'Blogger API')})`
@@ -340,9 +344,7 @@ export function BloggerPostSheet({
             tone={phase.post.status === 'LIVE' ? 'ok' : 'warn'}
             text={
               phase.post.status === 'LIVE'
-                ? card.isPremium
-                  ? 'ব্লগে টিজার প্রকাশ হয়েছে, সাইটে এখনই দেখা যাবে। পুরো রেসিপি অ্যাপে আসে ক্যাটালগ নতুন করে পড়লে, তাই নিচের "অ্যাপে এখনই পাঠান" চাপুন।'
-                  : 'ব্লগে প্রকাশ হয়েছে, সাইটে এখনই দেখা যাবে। অ্যাপ প্রতি ৩০ মিনিটে ব্লগ দেখে, তাই অ্যাপে আসতে ৩০ মিনিট পর্যন্ত লাগতে পারে।'
+                ? `${card.isPremium ? 'ব্লগে টিজার প্রকাশ হয়েছে' : 'ব্লগে প্রকাশ হয়েছে'}, সাইটে এখনই দেখা যাবে। ${appNote(!!phase.appSent)}`
                 : 'শুধু খসড়া হিসেবে রাখা হয়েছে, তাই সাইটে আর অ্যাপে এখনো দেখা যাবে না। প্রকাশ করতে "আবার খুঁজে দেখুন" চাপুন, তারপর "Blogger-এ প্রকাশ করুন"।'
             }
           />
@@ -357,7 +359,7 @@ export function BloggerPostSheet({
           <Btn small kind="secondary" label="আবার খুঁজে দেখুন" onPress={look} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
         </Card>
       ) : null}
-      {phase.k === 'done' && phase.post.status === 'LIVE' && card.isPremium ? <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" /> : null}
+      {phase.k === 'done' && phase.post.status === 'LIVE' && card.isPremium && !phase.appSent ? <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" /> : null}
     </Sheet>
   );
 }

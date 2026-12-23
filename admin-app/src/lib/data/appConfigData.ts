@@ -1,6 +1,7 @@
 import { collection, doc, getCountFromServer, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { fb } from '../firebase';
 import { normalizeAppConfig, type AppConfig } from '../appConfig';
+import { signalApp } from './appPulse';
 
 export type ConfigState =
   | { kind: 'loading' }
@@ -52,8 +53,9 @@ export async function saveAppConfig(config: AppConfig): Promise<'saved' | 'witho
 }
 
 /**
- * "অ্যাপে এখনই পাঠান": phones read categories, tips, blog posts and the premium recipe list again the next time
- * they check the settings (about every 15 minutes while open), instead of waiting catalogRefreshDays days.
+ * "অ্যাপে এখনই পাঠান": phones read categories, tips, blog posts and the premium recipe list again, instead of
+ * waiting catalogRefreshDays days. Open apps hear it at once through appConfig/pulse (appPulse.ts); older app
+ * builds see it the next time they check the settings (about every 15 minutes while open).
  */
 export async function pushCatalogToApp(): Promise<number> {
   const { db, paths, auth } = fb();
@@ -63,6 +65,7 @@ export async function pushCatalogToApp(): Promise<number> {
     updatedBy: auth.currentUser?.uid || '',
     updatedAt: serverTimestamp(),
   });
+  await signalApp();
   return version;
 }
 

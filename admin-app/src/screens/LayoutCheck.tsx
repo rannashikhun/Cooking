@@ -16,6 +16,8 @@ import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } f
 import { SideDrawer } from './Shell';
 import { listPostDrafts, loadPostDraft, type PostDraft } from '../lib/data/postDraftData';
 import { PostEditor } from './PostDraftsScreen';
+import { emptyPost, listPosts, postRowProblem, type PostRow } from '../lib/data/postData';
+import { PostRowEditor } from './PostsScreen';
 
 const ITEMS = ['ড্যাশবোর্ড', 'ভিজিটর', 'অ্যাপ কাস্টমাইজ', 'রেসিপি', 'ক্যাটাগরি', 'ইউজার', 'প্ল্যান', 'অর্ডার', 'আয় ও খরচ', 'সেটিংস'];
 
@@ -126,8 +128,39 @@ function PostDraftCheck() {
   );
 }
 
+/**
+ * show=posts: lists the tips and blog posts the way "টিপস ও ব্লগ" does (public reads) and opens the editor on the
+ * first blog post, so the test can take a screenshot. Saves nothing.
+ */
+function PostsCheck() {
+  const [text, setText] = useState('টিপস ও ব্লগ পরীক্ষা চলছে…');
+  const [open, setOpen] = useState<PostRow | null>(null);
+  useEffect(() => {
+    (async () => {
+      connectFirebase(await loadConnection());
+      const [tips, blogs] = await Promise.all([listPosts('tip'), listPosts('blog')]);
+      if (!postRowProblem(emptyPost('tip'))) throw new Error('empty tip passed the checks');
+      const line = `POSTSCHECK OK tips=${tips.length} blogs=${blogs.length}`;
+      console.log(line);
+      setText(line);
+      setOpen(blogs[0] || tips[0] || emptyPost('blog'));
+    })().catch((e) => {
+      const line = `POSTSCHECK ERR ${e instanceof Error ? e.message : String(e)}`;
+      console.log(line);
+      setText(line);
+    });
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
+      <T size={13}>{text}</T>
+      {open ? <PostRowEditor initial={open} onClose={() => undefined} onSaved={() => undefined} /> : null}
+    </View>
+  );
+}
+
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'draft') return <DraftCheck />;
+  if (show === 'posts') return <PostsCheck />;
   if (show === 'postdraft') return <PostDraftCheck />;
   if (show === 'comments') return <CommentsCheck />;
   return <LayoutScreens show={show} />;
