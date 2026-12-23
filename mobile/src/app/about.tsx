@@ -12,13 +12,12 @@ export default function About() {
   const { theme, colors } = useAppTheme();
   const { siteSettings, siteExtras } = useData();
   const email = siteSettings?.contactEmail || '';
-  const phone = siteSettings?.contactPhone || '';
   const address = siteSettings?.contactAddress || '';
   const about = siteSettings?.footerNote || '';
   const wa = whatsappLink(siteExtras.whatsappNumber);
 
   const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress?: () => void }[] = [];
-  if (phone) rows.push({ icon: 'call-outline', label: phone, onPress: () => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`) });
+  // No phone row: the owner asked not to show a phone number in the app (2026-12-23).
   if (email) rows.push({ icon: 'mail-outline', label: email, onPress: () => Linking.openURL(`mailto:${email}`) });
   if (wa) rows.push({ icon: 'logo-whatsapp', label: `WhatsApp: ${siteExtras.whatsappNumber}`, onPress: () => Linking.openURL(wa) });
   if (address) rows.push({ icon: 'location-outline', label: address });
