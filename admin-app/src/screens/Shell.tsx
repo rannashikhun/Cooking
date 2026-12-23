@@ -12,13 +12,15 @@ import { CustomizeScreen } from './CustomizeScreen';
 import { RecipesScreen } from './RecipesScreen';
 import { DraftsScreen } from './DraftsScreen';
 import { CategoriesScreen } from './CategoriesScreen';
+import { ReportsScreen } from './ReportsScreen';
+import { CommentsScreen } from './CommentsScreen';
 import { PeopleScreen } from './PeopleScreen';
 import { PlansScreen } from './PlansScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 
-export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'categories' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'categories' | 'reports' | 'comments' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -31,6 +33,8 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
   { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, Comp: RecipesScreen },
   { key: 'drafts', label: 'খসড়া রেসিপি', icon: 'file-text', adminOnly: false, Comp: DraftsScreen },
   { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
+  { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, Comp: ReportsScreen },
+  { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, Comp: CommentsScreen },
   { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
   { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
   { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },

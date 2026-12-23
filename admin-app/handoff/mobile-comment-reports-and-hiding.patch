@@ -1,0 +1,292 @@
+diff --git a/mobile/firebase/firestore.rules b/mobile/firebase/firestore.rules
+index bae4a64..81e18b0 100644
+--- a/mobile/firebase/firestore.rules
++++ b/mobile/firebase/firestore.rules
+@@ -419,6 +419,25 @@ service cloud.firestore {
+         data.updatedAt is timestamp;
+     }
+ 
++    function isValidCommentReport(data) {
++      return data.keys().hasAll([
++          'recipeId', 'recipeTitle', 'commentId', 'commentAuthorUid', 'commentAuthorName', 'commentText',
++          'reporterUid', 'reporterName', 'reason', 'status', 'createdAt'
++        ]) &&
++        data.keys().hasOnly([
++          'recipeId', 'recipeTitle', 'commentId', 'commentAuthorUid', 'commentAuthorName', 'commentText', 'hasImage',
++          'reporterUid', 'reporterName', 'reason', 'note', 'status', 'createdAt'
++        ]) &&
++        isValidId(data.recipeId) && isValidId(data.commentId) && isValidId(data.commentAuthorUid) && isValidId(data.reporterUid) &&
++        isStrMax(data.recipeTitle, 160) && isStrMax(data.commentAuthorName, 100) && isStrMax(data.commentText, 400) &&
++        isStrMax(data.reporterName, 100) &&
++        data.reason in ['rude', 'hate', 'spam', 'wrong', 'other'] &&
++        isStrMax(data.get('note', ''), 300) &&
++        (!('hasImage' in data) || data.hasImage is bool) &&
++        data.status == 'open' &&
++        data.createdAt is timestamp;
++    }
++
+     function isValidDirectMessage(data) {
+       return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+         data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+@@ -698,7 +717,12 @@ service cloud.firestore {
+           isValidRecipeComment(incoming()) &&
+           incoming().authorUid == request.auth.uid &&
+           incoming().createdAt == request.time;
+-        allow update: if false;
++        // Admin can hide a comment (hidden: true) or show it again; nothing else about a comment can change.
++        allow update: if isValidId(commentId) && isAdmin() &&
++          incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'hiddenAt', 'hiddenBy']) &&
++          (!('hidden' in incoming()) || incoming().hidden is bool) &&
++          (!('hiddenAt' in incoming()) || incoming().hiddenAt == request.time) &&
++          (!('hiddenBy' in incoming()) || incoming().hiddenBy == request.auth.uid);
+         allow delete: if isValidId(commentId) && (
+           isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid)
+         );
+@@ -917,6 +941,24 @@ service cloud.firestore {
+       allow delete: if isValidId(userId) && isAdmin();
+     }
+ 
++    // 10b. Comment reports from the app (admin reads them in the admin app's "রিপোর্ট ইনবক্স")
++    match /commentReports/{reportId} {
++      allow list: if isAdmin();
++      allow get: if isValidId(reportId) && isAdmin();
++      allow create: if isValidId(reportId) && isSignedIn() &&
++        isValidCommentReport(incoming()) &&
++        incoming().reporterUid == request.auth.uid &&
++        incoming().commentAuthorUid != request.auth.uid &&
++        incoming().createdAt == request.time;
++      allow update: if isValidId(reportId) && isAdmin() &&
++        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'action', 'handledAt', 'handledBy']) &&
++        incoming().status in ['open', 'done'] &&
++        (!('action' in incoming()) || incoming().action in ['kept', 'hidden', 'deleted']) &&
++        (!('handledAt' in incoming()) || incoming().handledAt == request.time) &&
++        (!('handledBy' in incoming()) || incoming().handledBy == request.auth.uid);
++      allow delete: if isValidId(reportId) && isAdmin();
++    }
++
+     // 11. 30-Day Recycle Bin (Admin only)
+     match /recycleBin/{itemId} {
+       allow list: if isAdmin();
+diff --git a/mobile/src/components/Comments.tsx b/mobile/src/components/Comments.tsx
+index 7f15183..82e6647 100644
+--- a/mobile/src/components/Comments.tsx
++++ b/mobile/src/components/Comments.tsx
+@@ -11,7 +11,7 @@ import { pickCommentImage } from '../lib/commentImage';
+ import { db } from '../lib/firebase';
+ import { timeAgo, toBengaliDigits } from '../lib/format';
+ import { localStore } from '../lib/localStore';
+-import { addRecipeComment, deleteRecipeComment, sendDirectMessageAsUser } from '../lib/service';
++import { COMMENT_REPORT_REASONS, addRecipeComment, deleteRecipeComment, reportComment, type CommentReportReason } from '../lib/service';
+ import type { RecipeComment } from '../lib/types';
+ import { Avatar, Pic, T } from './ui';
+ 
+@@ -52,9 +52,10 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+     return unsub;
+   }, [recipeId]);
+ 
+-  // Comments from people this phone has blocked stay hidden (only here, on this phone).
+-  const shown = useMemo(() => comments.filter((c) => !blocked.includes(c.authorUid)), [comments, blocked]);
+-  const hiddenCount = comments.length - shown.length;
++  // Comments the admin hid never show. Comments from people this phone has blocked stay hidden (only here, on this phone).
++  const visible = useMemo(() => comments.filter((c) => c.hidden !== true), [comments]);
++  const shown = useMemo(() => visible.filter((c) => !blocked.includes(c.authorUid)), [visible, blocked]);
++  const hiddenCount = visible.length - shown.length;
+   const roots = useMemo(() => shown.filter((c) => !c.parentCommentId), [shown]);
+   const repliesOf = (id: string) =>
+     shown.filter((c) => c.parentCommentId === id).sort((a, b) => ((a.createdAt as any)?.seconds || 0) - ((b.createdAt as any)?.seconds || 0));
+@@ -109,7 +110,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+     localStore.setItem(BLOCKED_KEY, JSON.stringify(list));
+   };
+ 
+-  const confirmAsk = async () => {
++  const confirmAsk = async (reason: CommentReportReason, note: string) => {
+     if (!ask) return;
+     if (ask.kind === 'block') {
+       saveBlocked(Array.from(new Set([...blocked, ask.c.authorUid])));
+@@ -124,10 +125,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+     setAsking(true);
+     try {
+       const c = ask.c;
+-      await sendDirectMessageAsUser({
+-        user,
+-        text: `[মন্তব্য রিপোর্ট] রেসিপি: ${recipeTitle} (${recipeId}) · মন্তব্য: ${c.id} · লিখেছেন: ${c.authorName} (${c.authorUid}) · লেখা: "${(c.text || '').slice(0, 300)}"${c.imageUrl ? ' (ছবিসহ)' : ''}`,
+-      });
++      await reportComment({ user, recipeId, recipeTitle, comment: c, reason, note });
+       setAsk(null);
+       toast('ধন্যবাদ, রিপোর্টটি এডমিনের কাছে পাঠানো হয়েছে।');
+     } catch {
+@@ -186,7 +184,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+         </View>
+         <T bold size={17}>মন্তব্য</T>
+         <View style={{ backgroundColor: '#F1EEE6', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+-          <T bold size={11} color="#6D6254">{toBengaliDigits(comments.length)}</T>
++          <T bold size={11} color="#6D6254">{toBengaliDigits(visible.length)}</T>
+         </View>
+       </View>
+ 
+@@ -252,7 +250,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+           ))}
+         </View>
+       ))}
+-      {comments.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
++      {visible.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
+       {hiddenCount > 0 ? (
+         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+           <T muted size={12}>ব্লক করা ব্যক্তিদের {toBengaliDigits(hiddenCount)}টি মন্তব্য লুকানো আছে।</T>
+@@ -283,11 +281,18 @@ function ImageViewer({ uri, onClose }: { uri: string | null; onClose: () => void
+   );
+ }
+ 
+-/** Asks before a report or a block. Built as a sheet (not Alert) so it works everywhere. */
+-function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+-  const { colors } = useAppTheme();
++/** Asks before a report (with a reason) or a block. Built as a sheet (not Alert) so it works everywhere. */
++function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean; onCancel: () => void; onConfirm: (reason: CommentReportReason, note: string) => void }) {
++  const { colors, font, scale } = useAppTheme();
+   const insets = useSafeAreaInsets();
+   const report = ask?.kind === 'report';
++  const [reason, setReason] = useState<CommentReportReason | null>(null);
++  const [note, setNote] = useState('');
++  useEffect(() => {
++    setReason(null);
++    setNote('');
++  }, [ask]);
++  const canSend = !report || Boolean(reason);
+   return (
+     <Modal visible={Boolean(ask)} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
+       <Pressable onPress={onCancel} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+@@ -295,17 +300,45 @@ function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean;
+           <T bold size={17}>{report ? 'মন্তব্যটি রিপোর্ট করবেন?' : `${ask?.c.authorName || ''}-কে ব্লক করবেন?`}</T>
+           <T muted size={13.5}>
+             {report
+-              ? 'এডমিনের কাছে মন্তব্যটি পাঠানো হবে। এডমিন দেখে প্রয়োজন হলে মুছে দেবেন।'
++              ? 'কেন রিপোর্ট করছেন বেছে নিন। এডমিন দেখে প্রয়োজন হলে লুকিয়ে বা মুছে দেবেন।'
+               : 'এই ফোনে তাঁর কোনো মন্তব্য আর দেখাবে না। পরে চাইলে আনব্লক করতে পারবেন।'}
+           </T>
++          {report ? (
++            <View style={{ gap: 6 }}>
++              {COMMENT_REPORT_REASONS.map((r) => {
++                const on = reason === r.key;
++                return (
++                  <Pressable
++                    key={r.key}
++                    onPress={() => setReason(r.key)}
++                    accessibilityRole="radio"
++                    accessibilityState={{ checked: on }}
++                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.primary : '#E3DDD0', backgroundColor: on ? colors.primary + '10' : '#FFFFFF' }}
++                  >
++                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.primary : '#9C9385'} />
++                    <T size={14}>{r.label}</T>
++                  </Pressable>
++                );
++              })}
++              <TextInput
++                placeholder="আরও কিছু বলতে চাইলে লিখুন (ইচ্ছা হলে)"
++                placeholderTextColor="#9C9385"
++                value={note}
++                onChangeText={setNote}
++                maxLength={300}
++                multiline
++                style={{ minHeight: 44, borderWidth: 1, borderColor: '#E3DDD0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 14 * scale, color: colors.text, textAlignVertical: 'top' }}
++              />
++            </View>
++          ) : null}
+           <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+             <Pressable onPress={onCancel} style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#E3DDD0', alignItems: 'center', justifyContent: 'center' }}>
+               <T bold size={14}>না</T>
+             </Pressable>
+             <Pressable
+-              onPress={onConfirm}
+-              disabled={busy}
+-              style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: report ? colors.primary : colors.accent, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
++              onPress={() => onConfirm(reason || 'other', note)}
++              disabled={busy || !canSend}
++              style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: report ? colors.primary : colors.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !canSend ? 0.5 : 1 }}
+             >
+               {busy ? <ActivityIndicator size="small" color="#FFF" /> : <T bold size={14} color="#FFF">{report ? 'রিপোর্ট করুন' : 'ব্লক করুন'}</T>}
+             </Pressable>
+diff --git a/mobile/src/lib/service.ts b/mobile/src/lib/service.ts
+index b7acb9a..8a18a98 100644
+--- a/mobile/src/lib/service.ts
++++ b/mobile/src/lib/service.ts
+@@ -23,6 +23,7 @@ import { formatBengaliDate } from './format';
+ import type {
+   PlanTier,
+   Recipe,
++  RecipeComment,
+   RecipeContent,
+   RecipeHistoryEntry,
+   UserProfile,
+@@ -1149,6 +1150,59 @@ export async function deleteRecipeComment(recipeId: string, commentId: string):
+   }
+ }
+ 
++/** Reasons a person can pick when reporting a comment. The admin app shows the same labels. */
++export const COMMENT_REPORT_REASONS = [
++  { key: 'rude', label: 'অশালীন বা গালিগালাজ' },
++  { key: 'hate', label: 'ঘৃণা ছড়ানো বা কাউকে আঘাত' },
++  { key: 'spam', label: 'স্প্যাম বা বিজ্ঞাপন' },
++  { key: 'wrong', label: 'ভুল বা বিভ্রান্তিকর তথ্য' },
++  { key: 'other', label: 'অন্য কারণ' },
++] as const;
++export type CommentReportReason = (typeof COMMENT_REPORT_REASONS)[number]['key'];
++
++/**
++ * Sends a comment report to the admin. It goes to commentReports (read in the admin app's রিপোর্ট ইনবক্স).
++ * If that is refused (database rules not updated yet), it goes as a message to the admin, the older way.
++ */
++export async function reportComment(params: {
++  user: Pick<UserProfile, 'uid' | 'displayName' | 'email' | 'phoneNumber' | 'photoURL'>;
++  recipeId: string;
++  recipeTitle: string;
++  comment: RecipeComment;
++  reason: CommentReportReason;
++  note?: string;
++}): Promise<void> {
++  const { user, comment: c } = params;
++  const note = (params.note || '').trim().slice(0, 300);
++  const reportId = `rpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
++  const payload: Record<string, unknown> = {
++    recipeId: params.recipeId,
++    recipeTitle: (params.recipeTitle || '').slice(0, 160),
++    commentId: c.id,
++    commentAuthorUid: c.authorUid,
++    commentAuthorName: (c.authorName || 'সদস্য').slice(0, 100),
++    commentText: (c.text || '').slice(0, 400),
++    hasImage: Boolean(c.imageUrl),
++    reporterUid: user.uid,
++    reporterName: (user.displayName || 'সদস্য').slice(0, 100),
++    reason: params.reason,
++    status: 'open',
++    createdAt: serverTimestamp(),
++  };
++  if (note) payload.note = note;
++  try {
++    await setDoc(doc(db, 'commentReports', reportId), payload);
++    return;
++  } catch {
++    // Fall back to the older way below.
++  }
++  const label = COMMENT_REPORT_REASONS.find((r) => r.key === params.reason)?.label || '';
++  await sendDirectMessageAsUser({
++    user,
++    text: `[মন্তব্য রিপোর্ট] রেসিপি: ${params.recipeTitle} (${params.recipeId}) · মন্তব্য: ${c.id} · লিখেছেন: ${c.authorName} (${c.authorUid}) · লেখা: "${(c.text || '').slice(0, 300)}"${c.imageUrl ? ' (ছবিসহ)' : ''}\nকারণ: ${label}${note ? ` · ${note}` : ''}`,
++  });
++}
++
+ export async function markNotificationRead(uid: string, notificationId: string): Promise<void> {
+   try {
+     await updateDoc(doc(db, 'users', uid, 'notifications', notificationId), {
+diff --git a/mobile/src/lib/types.ts b/mobile/src/lib/types.ts
+index 3942e2c..2b08852 100644
+--- a/mobile/src/lib/types.ts
++++ b/mobile/src/lib/types.ts
+@@ -93,6 +93,8 @@ export interface RecipeComment {
+   /** Optional photo the commenter attached (compressed data URL). */
+   imageUrl?: string;
+   createdAt?: unknown;
++  /** Set by the admin app: the comment stays in the database but the app doesn't show it. */
++  hidden?: boolean;
+ }
+ 
+ export interface RecipeHistoryEntry {

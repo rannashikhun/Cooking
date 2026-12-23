@@ -7,6 +7,10 @@
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { loadRepoDraft } from '../lib/data/draftData';
+import { blogRecipes, countComments, parseReportMessage } from '../lib/data/commentData';
+import { loadConnection } from '../lib/connection';
+import { connectFirebase } from '../lib/firebase';
+import { RecipeCommentsSheet } from './CommentsScreen';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { SideDrawer } from './Shell';
@@ -43,8 +47,49 @@ function DraftCheck() {
   );
 }
 
+/**
+ * show=comments: reads the blog's recipe list and counts comments on the first recipes (both public reads,
+ * nothing is changed), checks the report-message reader, then opens the comments sheet for the recipe
+ * with the most comments, so the test can take a screenshot.
+ */
+const SAMPLE_REPORT =
+  '[মন্তব্য রিপোর্ট] রেসিপি: পরীক্ষা (ঝাল) রেসিপি (test-recipe) · মন্তব্য: cmt_1_abcde · লিখেছেন: রহিম (uid_1) · লেখা: "নমুনা "লেখা"" (ছবিসহ)\nকারণ: স্প্যাম বা বিজ্ঞাপন · লিংক দিয়েছে';
+
+function CommentsCheck() {
+  const [text, setText] = useState('মন্তব্য পরীক্ষা চলছে…');
+  const [pick, setPick] = useState<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    (async () => {
+      connectFirebase(await loadConnection());
+      const p = parseReportMessage(SAMPLE_REPORT);
+      if (!p || p.recipeId !== 'test-recipe' || p.reason !== 'spam' || p.note !== 'লিংক দিয়েছে' || !p.hasImage) throw new Error('report parse');
+      const list = await blogRecipes('https://ranna-shikhun.blogspot.com');
+      const counts = await Promise.all(list.slice(0, 8).map((r) => countComments(r.id)));
+      let best = 0;
+      counts.forEach((n, i) => {
+        if (n > counts[best]) best = i;
+      });
+      const line = `COMMENTSCHECK OK recipes=${list.length} counts=${counts.join(',')}`;
+      console.log(line);
+      setText(line);
+      if (list[best]) setPick({ id: list[best].id, title: list[best].title });
+    })().catch((e) => {
+      const line = `COMMENTSCHECK ERR ${e instanceof Error ? e.message : String(e)}`;
+      console.log(line);
+      setText(line);
+    });
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
+      <T size={13}>{text}</T>
+      {pick ? <RecipeCommentsSheet recipeId={pick.id} title={pick.title} onClose={() => undefined} /> : null}
+    </View>
+  );
+}
+
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'draft') return <DraftCheck />;
+  if (show === 'comments') return <CommentsCheck />;
   return <LayoutScreens show={show} />;
 }
 

@@ -54,6 +54,23 @@ case "$DRAFTLINE" in
   *"DRAFTCHECK OK"*) ;;
   *) echo "::error::Opening a draft on the phone did not work: $DRAFTLINE"; exit 1 ;;
 esac
+
+# Comments check: reads the blog's recipe list and counts comments (public reads only), then shows the comments sheet.
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=comments' $PKG" >/dev/null
+for i in $(seq 1 30); do
+  sleep 3
+  adb logcat -d | grep -q "COMMENTSCHECK" && break
+done
+sleep 6
+adb exec-out screencap -p > "$OUT/layout-comments.png" || true
+CLINE=$(adb logcat -d | grep "COMMENTSCHECK" | tail -1)
+echo "Comments check: $CLINE"
+case "$CLINE" in
+  *"COMMENTSCHECK OK"*) ;;
+  *) echo "::error::The comments page check did not work on the phone: $CLINE"; exit 1 ;;
+esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).
