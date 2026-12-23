@@ -478,7 +478,8 @@ service cloud.firestore {
 
     function isValidTip(data) {
       return data.keys().hasAll(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['title', 'category', 'summary', 'content', 'readTime', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'category', 'summary', 'content', 'readTime', 'imageUrl', 'isPublished', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000)) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.category is string && data.category.size() <= 50 &&
         data.summary is string && data.summary.size() <= 300 &&

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from '../../lib/nav';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { Empty, Loader, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
@@ -10,21 +10,10 @@ import { sortByNewestCreatedAt } from '../../lib/service';
 import type { CookingTip } from '../../lib/types';
 import { AdBanner } from '../../components/AdBanner';
 import { FloatingBottomNav, useBottomSpace, useHideOnScroll } from '../../components/BottomBar';
+import { Pagination } from '../../components/Pagination';
+import { TipThumb, tipToneFor as toneFor, type TipTone } from '../../components/TipLook';
 
-/** One colour per tip category, so the same kind of tip always looks the same. */
-const TONES = [
-  { main: '#E0A21B', soft: '#FDF5E2', icon: 'bulb' },
-  { main: '#1E9E4A', soft: '#E8F6ED', icon: 'leaf' },
-  { main: '#2E86DE', soft: '#E8F1FB', icon: 'water' },
-  { main: '#F26B1D', soft: '#FEEFE5', icon: 'flame' },
-  { main: '#8E44AD', soft: '#F3EAF8', icon: 'sparkles' },
-  { main: '#C2185B', soft: '#FBE8EF', icon: 'heart' },
-] as const;
-
-function toneFor(category: string, order: string[]) {
-  const i = Math.max(0, order.indexOf(category));
-  return TONES[i % TONES.length];
-}
+const PAGE_SIZE = 8;
 
 export default function Tips() {
   const { tips, loaded } = useData();
@@ -35,17 +24,39 @@ export default function Tips() {
   const sorted = useMemo(() => sortByNewestCreatedAt(tips), [tips]);
   const cats = useMemo(() => [...new Set(sorted.map((t) => t.category).filter(Boolean))], [sorted]);
   const list = cat === 'সব' ? sorted : sorted.filter((t) => t.category === cat);
+  const [page, setPage] = useState(1);
+  const listRef = useRef<FlatList<CookingTip>>(null);
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  useEffect(() => setPage(1), [cat]);
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+  const goPage = (p: number) => {
+    setPage(p);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
   if (!loaded) return <Loader />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlatList
+      ref={listRef}
       style={{ flex: 1, backgroundColor: colors.background }}
       onScroll={onScroll}
       scrollEventThrottle={32}
-      data={list}
+      data={shown}
       keyExtractor={(t) => t.id}
-      ListFooterComponent={<AdBanner style={{ marginHorizontal: 0 }} />}
+      ListFooterComponent={
+        <>
+          {list.length > 0 ? (
+            <View style={{ marginHorizontal: -16 }}>
+              <Pagination page={page} totalPages={totalPages} onChange={goPage} />
+            </View>
+          ) : null}
+          <AdBanner style={{ marginHorizontal: 0 }} />
+        </>
+      }
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: bottomSpace, gap: 12 }}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 2 }}>
@@ -95,7 +106,7 @@ export default function Tips() {
           ) : null}
         </View>
       }
-      renderItem={({ item, index }) => <TipCard tip={item} index={index} tone={toneFor(item.category, cats)} />}
+      renderItem={({ item, index }) => <TipCard tip={item} index={(page - 1) * PAGE_SIZE + index} tone={toneFor(item.category, cats)} />}
       ListEmptyComponent={<Empty icon="bulb-outline" title="এখনও কোনো টিপস নেই" />}
       />
       <FloatingBottomNav hidden={hidden} />
@@ -103,7 +114,7 @@ export default function Tips() {
   );
 }
 
-function TipCard({ tip, index, tone }: { tip: CookingTip; index: number; tone: (typeof TONES)[number] }) {
+function TipCard({ tip, index, tone }: { tip: CookingTip; index: number; tone: TipTone }) {
   return (
     <Pressable
       onPress={() => router.push(`/tips/${tip.id}`)}
@@ -123,10 +134,8 @@ function TipCard({ tip, index, tone }: { tip: CookingTip; index: number; tone: (
         elevation: 2,
       })}
     >
-      <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
-        <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: tone.soft, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={tone.icon} size={23} color={tone.main} />
-        </View>
+      <View style={{ width: 76, alignItems: 'center', gap: 6 }}>
+        <TipThumb tip={tip} tone={tone} style={{ width: 76, height: 76, borderRadius: 16 }} iconSize={26} />
         <T bold size={11} color={tone.main} style={{ lineHeight: 14 }}>
           #{toBengaliDigits(String(index + 1).padStart(2, '0'))}
         </T>

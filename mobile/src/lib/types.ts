@@ -180,6 +180,8 @@ export interface CookingTip {
   summary: string;
   content: string;
   readTime: string;
+  /** Thumbnail (a data: picture or a web address); optional. */
+  imageUrl?: string;
   isPublished: boolean;
   createdByUid?: string;
   createdByName?: string;
