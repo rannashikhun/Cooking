@@ -26,4 +26,8 @@ export const GOOGLE_WEB_CLIENT_ID =
 /** Where the site lives; pictures saved as "/Cooking/..." are loaded from here. */
 export const SITE_ORIGIN = 'https://rannashikhun.github.io';
 export const SITE_URL = 'https://rannashikhun.github.io/Cooking/';
-export const PRIVACY_URL = 'https://rannashikhun.github.io/Cooking/privacy.html';
+
+/** The public website (Google Blogger). appConfig.bloggerUrl can override it from the admin app. */
+export const BLOGGER_URL = 'https://ranna-shikhun.blogspot.com';
+/** Privacy policy for the site and the app, on the Blogger site; account deletion is #delete-account. */
+export const PRIVACY_URL = `${BLOGGER_URL}/p/privacy-policy.html`;

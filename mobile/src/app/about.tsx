@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Card, Pic, T } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
-import { PRIVACY_URL, SITE_URL } from '../lib/config';
+import { BLOGGER_URL, PRIVACY_URL } from '../lib/config';
 import { whatsappLink } from '../lib/siteExtras';
 
 export default function About() {
@@ -32,7 +32,7 @@ export default function About() {
     const url = siteExtras.social[k];
     if (url) rows.push({ icon, label, onPress: () => Linking.openURL(url) });
   }
-  rows.push({ icon: 'globe-outline', label: 'ওয়েবসাইট দেখুন', onPress: () => WebBrowser.openBrowserAsync(SITE_URL) });
+  rows.push({ icon: 'globe-outline', label: 'ওয়েবসাইট দেখুন', onPress: () => WebBrowser.openBrowserAsync(theme.bloggerUrl || BLOGGER_URL) });
   rows.push({ icon: 'shield-checkmark-outline', label: 'গোপনীয়তা নীতি', onPress: () => WebBrowser.openBrowserAsync(PRIVACY_URL) });
 
   return (
