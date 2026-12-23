@@ -6,8 +6,8 @@
 <meta content='width=device-width, initial-scale=1' name='viewport'/>
 <title><b:if cond='data:view.isHomepage'><data:blog.title.escaped/> | ঘরে বসে সহজে রান্না শিখুন<b:else/><data:view.title.escaped/> | <data:blog.title.escaped/></b:if></title>
 <b:if cond='data:view.isHomepage'>
-<meta content='রান্না শিখুন: সহজে বাংলায় রান্না শেখার প্ল্যাটফর্ম। নাস্তা, তরকারি, মিষ্টি সহ ঘরোয়া রান্নার রেসিপি, প্রতিটি ধাপ ছবি সহ।' name='description'/>
-<meta content='রান্না শিখুন: সহজে বাংলায় রান্না শেখার প্ল্যাটফর্ম। নাস্তা, তরকারি, মিষ্টি সহ ঘরোয়া রান্নার রেসিপি, প্রতিটি ধাপ ছবি সহ।' property='og:description'/>
+<meta content='সহজ বাংলায় ঘরোয়া রান্নার রেসিপি, প্রতিটি ধাপ ছবি সহ। নাস্তা, তরকারি, মিষ্টি সহ রোজকার রান্না সহজে শিখুন।' name='description'/>
+<meta content='সহজ বাংলায় ঘরোয়া রান্নার রেসিপি, প্রতিটি ধাপ ছবি সহ। নাস্তা, তরকারি, মিষ্টি সহ রোজকার রান্না সহজে শিখুন।' property='og:description'/>
 </b:if>
 <b:include data='blog' name='all-head-content'/>
 <meta content='#1B4D24' name='theme-color'/>
