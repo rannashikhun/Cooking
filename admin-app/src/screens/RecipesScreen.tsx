@@ -400,7 +400,7 @@ export function RecipeEditor({
         />
       ) : null}
       {origin?.kind === 'repo' && origin.warnings.length ? <Note tone="warn" text={origin.warnings.join(' ')} /> : null}
-      {card?.category && cats.length && !cats.some((c) => c.name === card.category) ? (
+      {card?.category && cats.length > 0 && !cats.some((c) => c.name === card.category) ? (
         <Note tone="warn" text={`ক্যাটাগরি "${card.category}" অ্যাপের ক্যাটাগরি তালিকায় নেই। নিচে একটা ক্যাটাগরি বেছে নিন, নয়তো ক্যাটাগরি পাতায় এই নামে একটা বানান।`} />
       ) : null}
       {savedOnly && card && !dirty ? (
