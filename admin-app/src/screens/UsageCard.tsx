@@ -1,7 +1,7 @@
 /** Dashboard card: how much of today's free Firestore quota is used. */
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { currentGoogleAccount, googleErrorText } from '../lib/googleAccess';
+import { googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
 import { SPARK_LIMITS, usageLastDays, usageToday, type UsageDay, type UsageKind, type UsageToday } from '../lib/data/usageData';
 import { bnDate, bnNum, toBn } from '../lib/format';
 import { Btn, C, Card, H2, Loading, Muted, Note, Row, T } from '../ui/kit';
@@ -48,7 +48,13 @@ export function UsageCard() {
 
   // Look by itself only when Google permission is already there, so opening the dashboard never pops up a Google window.
   useEffect(() => {
-    if (currentGoogleAccount()) void load();
+    let gone = false;
+    void tryQuietGoogleAccess().then((ok) => {
+      if (ok && !gone) void load();
+    });
+    return () => {
+      gone = true;
+    };
   }, [load]);
 
   const maxDay = days ? Math.max(1, ...days.map((d) => d.reads)) : 1;

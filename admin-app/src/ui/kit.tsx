@@ -490,6 +490,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </View>
         </View>
       ) : null}
+      {/* On the web (the Windows app) a Modal's layer is added to the page when the Modal is first drawn, and a later
+          layer covers an earlier one. Kept drawn from the start, this question box sat under any sheet opened after it
+          (the recipe editor, "সাইট ও অ্যাপে পাঠান"): it was invisible but still caught every click, so the window
+          looked frozen. Drawing it only while a question is open puts it on top. */}
+      {dlg || Platform.OS !== 'web' ? (
       <Modal visible={!!dlg} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close(false)}>
         <View style={[s.backdrop, { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]}>
           <View style={[s.card, { padding: 20, width: '100%', maxWidth: 420 }]}>
@@ -504,6 +509,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </View>
         </View>
       </Modal>
+      ) : null}
     </UiCtx.Provider>
   );
 }
@@ -520,6 +526,11 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
   // A Modal draws over the whole screen on Android (edge to edge), so keep its content clear of the
   // status bar at the top and the navigation buttons or gesture bar at the bottom.
   const insets = useSafeAreaInsets();
+  // On the PC (web) a Modal's layer joins the page when it is first drawn, even while hidden, and
+  // later layers cover earlier ones. A sheet drawn early but opened later would then open behind
+  // whatever sheet is open now, unseen, and the window would seem stuck. So on the PC a sheet is
+  // only drawn while it is open, which puts it on top.
+  if (!visible && Platform.OS === 'web') return null;
   return (
     <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent={wide} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View

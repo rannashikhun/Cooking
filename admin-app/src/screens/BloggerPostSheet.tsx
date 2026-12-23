@@ -20,7 +20,7 @@ import { expectedPostUrl, normalizeSlug, SLUG_MAX, slugFromTitle, slugProblem, u
 import { readAppConfig } from '../lib/data/appConfigData';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
-import { currentGoogleAccount, GoogleApiError, googleErrorText } from '../lib/googleAccess';
+import { disconnectGoogle, GoogleApiError, googleErrorText, tryQuietGoogleAccess, useGoogleAccount, useGoogleBrowserWait, cancelGoogleBrowserWait } from '../lib/googleAccess';
 import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
@@ -62,6 +62,7 @@ export function BloggerPostSheet({
   onClose: (outcome: PostOutcome) => void;
 }) {
   const ui = useUi();
+  const account = useGoogleAccount();
   const [bloggerUrl, setBloggerUrl] = useState('');
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
   const [busy, setBusy] = useState('');
@@ -83,11 +84,32 @@ export function BloggerPostSheet({
       .catch(() => setBloggerUrl('https://ranna-shikhun.blogspot.com'));
   }, []);
 
-  // When Google is already connected, look on the blog straight away (one less button to press).
+  // When Google is already connected (saved from before), look on the blog straight away without showing Google's page.
   useEffect(() => {
-    if (bloggerUrl && !problems.length && currentGoogleAccount() && phase.k === 'idle') void look();
+    if (!bloggerUrl || problems.length || phase.k !== 'idle') return;
+    let gone = false;
+    void tryQuietGoogleAccess().then((ok) => {
+      if (ok && !gone) void look();
+    });
+    return () => {
+      gone = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bloggerUrl]);
+
+  const switchAccount = async () => {
+    const ok = await ui.confirm({
+      title: 'Google অ্যাকাউন্ট বদলাবেন?',
+      message: `${account || 'এই অ্যাকাউন্ট'} এই ${desktopBridge() ? 'কম্পিউটার' : 'ফোন'} থেকে সরানো হবে। এরপর "ব্লগে খুঁজে দেখুন" চাপলে ব্লগের Google অ্যাকাউন্ট আবার বেছে নিতে পারবেন।`,
+      ok: 'বদলান',
+    });
+    if (!ok) return;
+    await disconnectGoogle().catch(() => {});
+    setErr('');
+    setPhase({ k: 'idle' });
+  };
+
+  const browserWait = useGoogleBrowserWait();
 
   const outcome: PostOutcome = phase.k === 'done' ? (phase.post.status === 'LIVE' ? 'LIVE' : 'DRAFT') : null;
 
@@ -115,7 +137,7 @@ export function BloggerPostSheet({
       const existing = await findPost(blogId, rsId);
       setPhase({ k: 'found', blogId, existing });
     } catch (e) {
-      const who = currentGoogleAccount();
+      const who = account;
       if (e instanceof GoogleApiError && (e.status === 403 || e.status === 404) && e.reason !== 'SERVICE_DISABLED') {
         setErr(
           `${who ? `যুক্ত করা Google অ্যাকাউন্ট (${who}) ` : 'যুক্ত করা Google অ্যাকাউন্ট '}ব্লগ ${bloggerUrl}-এ পোস্ট করতে পারে না। ` +
@@ -256,14 +278,21 @@ export function BloggerPostSheet({
         <Card>
           <T size={14}>
             ফ্রি রেসিপি সাইট আর অ্যাপে আসে ব্লগে প্রকাশ করলে। প্রথমে ব্লগের Google অ্যাকাউন্ট যুক্ত করে দেখা হবে, এই রেসিপির পোস্ট আগে থেকে আছে কি না।{' '}
-            {currentGoogleAccount() ? `যুক্ত আছে: ${currentGoogleAccount()}` : 'একবার Google-এর অনুমতি চাইবে (Blogger, Drive-এ এই অ্যাপের বানানো ফাইল, আর Firebase খরচ দেখা)।'}
+            {account ? `যুক্ত আছে: ${account}` : 'একবার Google-এর অনুমতি চাইবে (Blogger, Drive-এ এই অ্যাপের বানানো ফাইল, আর Firebase খরচ দেখা)। এরপর মনে থাকবে, বারবার চাইবে না।'}
           </T>
-          {!currentGoogleAccount() ? (
+          {account ? <Btn small kind="ghost" icon="user-x" label="অন্য Google অ্যাকাউন্ট" onPress={switchAccount} style={{ alignSelf: 'flex-start', marginTop: 6 }} /> : null}
+          {!account ? (
             <Note
               text={
                 'Google একটা সতর্ক পাতা দেখাতে পারে: "Google hasn\'t verified this app"। এটা আপনার নিজের অ্যাপ, তাই সেখানে "Advanced" চাপুন, তারপর "Go to ranna-shikhun-app" চাপুন, তারপর সবগুলো ঘরে টিক দিয়ে "Continue" চাপুন। ব্লগ যে Google অ্যাকাউন্টে খোলা, সেটাই বেছে নিন।'
               }
             />
+          ) : null}
+          {phase.k === 'looking' && browserWait ? (
+            <View style={{ marginTop: 10, gap: 6 }}>
+              <Note text="আপনার ওয়েব ব্রাউজারে Google-এর পাতা খোলা হয়েছে। সেখানে অ্যাকাউন্ট বেছে অনুমতি দিন, তারপর এই সফটওয়্যারে ফিরে আসুন। পাতাটা না দেখলে ব্রাউজারটা খুলে দেখুন।" />
+              <Btn small kind="secondary" icon="x" label="অপেক্ষা বাতিল করুন" onPress={cancelGoogleBrowserWait} style={{ alignSelf: 'flex-start' }} />
+            </View>
           ) : null}
           <Btn label="ব্লগে খুঁজে দেখুন" icon="search" busy={phase.k === 'looking'} disabled={!!problems.length || !bloggerUrl} onPress={look} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
         </Card>

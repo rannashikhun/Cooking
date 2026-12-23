@@ -10,6 +10,16 @@ contextBridge.exposeInMainWorld('rsAdmin', {
       purpose: opts && opts.purpose === 'access' ? 'access' : 'signin',
       scopes: opts && Array.isArray(opts.scopes) ? opts.scopes.map(String) : [],
     }),
+  googleAccess: (opts) =>
+    ipcRenderer.invoke('google-access', {
+      clientId: String((opts && opts.clientId) || ''),
+      clientSecret: String((opts && opts.clientSecret) || ''),
+      scopes: opts && Array.isArray(opts.scopes) ? opts.scopes.map(String) : [],
+      interactive: !!(opts && opts.interactive),
+      hint: String((opts && opts.hint) || ''),
+    }),
+  googleAccessDropToken: () => ipcRenderer.invoke('google-access-drop-token'),
+  googleAccessForget: () => ipcRenderer.invoke('google-access-forget'),
   cancelGoogleLogin: () => ipcRenderer.invoke('cancel-google-login'),
   appInfo: () => ipcRenderer.invoke('app-info'),
   onGoogleToken: (callback) => {

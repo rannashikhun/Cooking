@@ -14,8 +14,16 @@
 // app window. A random code (state) ties the browser page to this app. The
 // page asks this server which Firebase project to sign in to, so a switched
 // project (সেটিংস → Firebase সংযোগ) works without a new build.
+//
+// Google permission for Blogger, Drive and the usage meter ("সাইট ও অ্যাপে
+// পাঠান"): asked once in the normal browser with Google's own sign-in for
+// desktop apps (a "Desktop app" OAuth client, code + PKCE, answer comes back to
+// http://127.0.0.1:<port>/oauth2/callback). The refresh token is kept in the
+// app's data folder encrypted by Windows for this user only (safeStorage), so
+// the person isn't asked again; it never goes to the screens, only short-lived
+// access tokens do. "সংযোগ বিচ্ছিন্ন করুন" deletes it and tells Google.
 
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -63,6 +71,10 @@ let pendingPurpose = 'signin';
 let pendingScopes = [];
 const servers = [];
 
+// An error in the background part must not show a crash box or close the software; note it and go on.
+process.on('uncaughtException', (e) => console.error('[admin] error:', e));
+process.on('unhandledRejection', (e) => console.error('[admin] unhandled:', e));
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -99,6 +111,11 @@ function handleRequest(req, res) {
       return;
     }
     sendJson(res, 200, { ok: true, firebase: pendingFirebaseConfig, purpose: pendingPurpose, scopes: pendingScopes });
+    return;
+  }
+
+  if (url.pathname === '/oauth2/callback') {
+    handleOAuthCallback(url, res);
     return;
   }
 
@@ -256,6 +273,18 @@ function createWindow() {
     mainWindow.show();
   });
 
+  // If the page itself crashes (out of memory, a broken image…), bring it back instead of leaving a
+  // blank or frozen window. Saved work is in Firebase, so a reload loses only what was not saved yet.
+  let lastCrash = 0;
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    console.error('[admin] page stopped:', details.reason);
+    if (details.reason === 'clean-exit' || !mainWindow || mainWindow.isDestroyed()) return;
+    const now = Date.now();
+    if (now - lastCrash < 15000) return; // crashing again at once: don't loop
+    lastCrash = now;
+    mainWindow.webContents.reload();
+  });
+
   // Links to the site or anywhere else open in the normal browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedExternal(url)) shell.openExternal(url);
@@ -311,6 +340,226 @@ ipcMain.handle('cancel-google-login', () => {
   pendingFirebaseConfig = null;
   pendingPurpose = 'signin';
   pendingScopes = [];
+  return true;
+});
+
+// ---- Google permission kept between launches (see the note at the top) ----
+
+const GA_FILE = () => path.join(app.getPath('userData'), 'google-access.bin');
+const CLIENT_ID_RE = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+let gaAccess = null; // { token, until, clientId, scopes }
+let gaPending = null; // the browser sign-in waiting for Google's answer
+
+function b64url(buf) {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function gaLoad() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const rec = JSON.parse(safeStorage.decryptString(fs.readFileSync(GA_FILE())));
+    return rec && typeof rec.refreshToken === 'string' ? rec : null;
+  } catch {
+    return null;
+  }
+}
+
+function gaSave(rec) {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    fs.writeFileSync(GA_FILE(), safeStorage.encryptString(JSON.stringify(rec)), { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function gaClear() {
+  gaAccess = null;
+  try {
+    fs.unlinkSync(GA_FILE());
+  } catch {
+    /* nothing saved */
+  }
+}
+
+async function tokenCall(params) {
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString(),
+  });
+  const j = await res.json().catch(() => ({}));
+  return { ok: res.ok, j };
+}
+
+function emailFromIdToken(idToken) {
+  try {
+    const part = String(idToken || '').split('.')[1];
+    const p = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return typeof p.email === 'string' ? p.email.slice(0, 200) : '';
+  } catch {
+    return '';
+  }
+}
+
+const hasAll = (have, want) => want.every((x) => have.includes(x));
+
+function gaAnswer(token, expiresIn, clientId, scopes, email) {
+  const secs = Math.max(60, Math.min(Number(expiresIn) || 3600, 3600));
+  gaAccess = { token, until: Date.now() + (secs - 120) * 1000, clientId, scopes, email };
+  return { accessToken: token, expiresIn: secs, email };
+}
+
+function gaPage(res, ok, text) {
+  res.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(
+    `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>রান্না শিখুন অ্যাডমিন</title></head>` +
+      `<body style="font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;background:#F4F6F2;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">` +
+      `<div style="background:#fff;border-radius:16px;padding:28px;max-width:420px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.08)">` +
+      `<h2 style="color:${ok ? '#2E7D32' : '#C62828'};margin:0 0 10px">${ok ? 'Google অ্যাকাউন্ট যুক্ত হয়েছে' : 'যুক্ত করা যায়নি'}</h2>` +
+      `<p style="font-size:16px;color:#333;margin:0">${text}</p></div></body></html>`
+  );
+}
+
+function gaFinish(err, value) {
+  const p = gaPending;
+  gaPending = null;
+  if (!p) return;
+  clearTimeout(p.timer);
+  if (err) p.reject(err);
+  else p.resolve(value);
+}
+
+async function handleOAuthCallback(url, res) {
+  const p = gaPending;
+  const state = url.searchParams.get('state') || '';
+  if (!p || state.length !== p.state.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(p.state))) {
+    gaPage(res, false, 'এই পেজটি পুরনো। সফটওয়্যারে আবার "সাইট ও অ্যাপে পাঠান" চাপুন।');
+    return;
+  }
+  const error = url.searchParams.get('error');
+  const code = url.searchParams.get('code');
+  if (error || !code) {
+    gaPage(res, false, 'Google-এ অনুমতি দেওয়া হয়নি। সফটওয়্যারে ফিরে আবার চেষ্টা করুন।');
+    gaFinish(null, { error: 'Google-এ অনুমতি দেওয়া হয়নি। আবার চেষ্টা করে শেষ পর্যন্ত "Continue" চাপুন।' });
+    return;
+  }
+  try {
+    const { ok, j } = await tokenCall({
+      code,
+      client_id: p.clientId,
+      client_secret: p.clientSecret,
+      redirect_uri: p.redirect,
+      grant_type: 'authorization_code',
+      code_verifier: p.verifier,
+    });
+    if (!ok || typeof j.access_token !== 'string') throw new Error(String(j.error_description || j.error || 'token'));
+    const granted = String(j.scope || '').split(/\s+/);
+    if (!hasAll(granted, p.scopes)) {
+      gaPage(res, false, 'সব অনুমতি দেওয়া হয়নি। সফটওয়্যারে ফিরে আবার চেষ্টা করুন, আর Google-এর পাতায় সব ঘরে টিক দিন।');
+      gaFinish(null, { error: 'Google-এর পাতায় সব ঘরে টিক দেওয়া হয়নি। আবার চেষ্টা করে সব ঘরে টিক দিয়ে "Continue" চাপুন।' });
+      return;
+    }
+    const email = emailFromIdToken(j.id_token);
+    let saved = false;
+    if (typeof j.refresh_token === 'string') {
+      saved = gaSave({ clientId: p.clientId, refreshToken: j.refresh_token, scopes: granted, email, savedAt: new Date().toISOString() });
+    }
+    gaPage(res, true, saved ? 'আর বারবার লগইন করতে হবে না। এখন সফটওয়্যারে ফিরে যান, এই ট্যাবটি বন্ধ করতে পারেন।' : 'এখন সফটওয়্যারে ফিরে যান, এই ট্যাবটি বন্ধ করতে পারেন।');
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    gaFinish(null, gaAnswer(j.access_token, j.expires_in, p.clientId, granted, email));
+  } catch {
+    gaPage(res, false, 'Google থেকে অনুমতি নেওয়া যায়নি। সফটওয়্যারে ফিরে আবার চেষ্টা করুন।');
+    gaFinish(null, { error: 'Google থেকে অনুমতি নেওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' });
+  }
+}
+
+function gaAskInBrowser(clientId, clientSecret, scopes, hint) {
+  if (gaPending) gaFinish(null, { error: 'আগের Google জানালাটি বাতিল হয়েছে। আবার চেষ্টা করুন।' });
+  const verifier = b64url(crypto.randomBytes(48));
+  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  const state = crypto.randomBytes(24).toString('hex');
+  const redirect = `http://127.0.0.1:${serverPort}/oauth2/callback`;
+  const q = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirect,
+    response_type: 'code',
+    scope: ['openid', 'email', ...scopes].join(' '),
+    access_type: 'offline',
+    prompt: 'consent',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+  });
+  if (hint && /^[^\s@]+@[^\s@]+$/.test(hint)) q.set('login_hint', hint);
+  return new Promise((resolve, reject) => {
+    gaPending = {
+      clientId,
+      clientSecret,
+      scopes,
+      verifier,
+      state,
+      redirect,
+      resolve,
+      reject,
+      timer: setTimeout(() => gaFinish(null, { error: 'Google অ্যাকাউন্ট যুক্ত করা হয়নি (সময় শেষ)। আবার চেষ্টা করুন।' }), 5 * 60 * 1000),
+    };
+    shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${q.toString()}`);
+  });
+}
+
+ipcMain.handle('google-access', async (_event, opts) => {
+  const clientId = String((opts && opts.clientId) || '').slice(0, 200);
+  const clientSecret = String((opts && opts.clientSecret) || '').slice(0, 200);
+  const scopes = Array.isArray(opts && opts.scopes) ? opts.scopes.filter((x) => ALLOWED_SCOPES.includes(x)) : [];
+  const interactive = !!(opts && opts.interactive);
+  if (!CLIENT_ID_RE.test(clientId) || !clientSecret || !scopes.length) return { error: 'Google সংযোগের সেটিং ঠিক নেই।' };
+
+  if (gaAccess && gaAccess.clientId === clientId && gaAccess.until > Date.now() && hasAll(gaAccess.scopes, scopes)) {
+    return { accessToken: gaAccess.token, expiresIn: Math.round((gaAccess.until - Date.now()) / 1000), email: gaAccess.email };
+  }
+  const rec = gaLoad();
+  if (rec && rec.clientId === clientId && hasAll(rec.scopes || [], scopes)) {
+    let r;
+    try {
+      r = await tokenCall({ client_id: clientId, client_secret: clientSecret, refresh_token: rec.refreshToken, grant_type: 'refresh_token' });
+    } catch {
+      return { error: 'ইন্টারনেট সংযোগ পাওয়া যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।' };
+    }
+    if (r.ok && typeof r.j.access_token === 'string') return gaAnswer(r.j.access_token, r.j.expires_in, clientId, rec.scopes, rec.email || '');
+    // invalid_grant: the permission was taken back or ran out; ask again.
+    if (r.j && r.j.error === 'invalid_grant') gaClear();
+    else return { error: `Google থেকে নতুন অনুমতি আনা যায়নি (${String((r.j && r.j.error) || 'HTTP')})। আবার চেষ্টা করুন।` };
+  }
+  if (!interactive) return null;
+  return gaAskInBrowser(clientId, clientSecret, scopes, String((opts && opts.hint) || (rec && rec.email) || '').slice(0, 200));
+});
+
+ipcMain.handle('google-access-drop-token', () => {
+  gaAccess = null;
+  return true;
+});
+
+ipcMain.handle('google-access-forget', async () => {
+  const rec = gaLoad();
+  gaClear();
+  if (gaPending) gaFinish(null, { error: 'বাতিল করা হয়েছে।' });
+  if (rec) {
+    try {
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: rec.refreshToken }).toString(),
+      });
+    } catch {
+      /* offline: the saved copy is gone anyway */
+    }
+  }
   return true;
 });
 

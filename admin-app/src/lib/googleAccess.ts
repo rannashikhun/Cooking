@@ -5,9 +5,17 @@
  *    which only reaches files this app made)
  *  - Cloud Monitoring: reading Firestore's daily read/write counts (scope monitoring.read)
  *
- * Signing in to the admin app does not change. The token is asked for only when one of those features is used,
- * kept in memory for its lifetime (about an hour), and never saved.
+ * Signing in to the admin app does not change. Once the person connects a Google account here it stays connected,
+ * so "সাইট ও অ্যাপে পাঠান" doesn't ask again:
+ *  - Android: Google Play services remembers the account and its permissions; a fresh token is fetched quietly.
+ *  - Windows: the app shell keeps a Google refresh token, encrypted by Windows for this user only
+ *    (electron/main.cjs, Electron safeStorage), and gets fresh tokens quietly. Needs a "Desktop app" OAuth client of
+ *    the project in DESKTOP_CLIENTS; without one it falls back to asking in the browser when the hour is up.
+ * Only the account's email is saved by the screens; the token itself stays in memory (about an hour).
+ * "সংযোগ বিচ্ছিন্ন করুন" (disconnectGoogle) forgets it everywhere.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'firebase/auth';
 import { Platform } from 'react-native';
 import { desktopBridge } from './desktop';
@@ -21,29 +29,178 @@ export const SCOPES = {
 export type ScopeKey = keyof typeof SCOPES;
 const ALL: ScopeKey[] = ['blogger', 'drive', 'monitoring'];
 
+/**
+ * "Desktop app" OAuth clients (Google Cloud → APIs & Services → Credentials), by Firebase project id. Google treats
+ * a desktop app's client secret as not secret (it ships inside the app), so it can live here.
+ */
+const DESKTOP_CLIENTS: Record<string, { id: string; secret: string }> = {};
+
 interface Held {
   token: string;
   until: number;
   email: string;
 }
 let held: Held | null = null;
-let waiting: Promise<Held> | null = null;
+let waiting: { p: Promise<Held>; interactive: boolean } | null = null;
 
-export function currentGoogleAccount(): string | null {
-  return held && held.until > Date.now() ? held.email || 'Google' : null;
+/** Thrown when there is no saved permission and asking the person was not allowed. */
+export class GoogleNeedsAskError extends Error {
+  constructor() {
+    super('Google অ্যাকাউন্ট যুক্ত নেই।');
+  }
 }
 
+// ---- the connected account (email only), remembered between launches ----
+
+const ACCOUNT_KEY = 'rs-admin-google-access-v1';
+let saved: { email: string; projectId: string } | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+const projectId = () => fb().conn.firebase.projectId;
+const desktopClient = () => DESKTOP_CLIENTS[projectId()] || null;
+
+/** Loaded once at start; screens wait for it before looking quietly. */
+export const googleAccountLoaded: Promise<void> = (async () => {
+  try {
+    const raw = await AsyncStorage.getItem(ACCOUNT_KEY);
+    const v = raw ? (JSON.parse(raw) as { email?: unknown; projectId?: unknown }) : null;
+    if (v && typeof v.email === 'string' && typeof v.projectId === 'string') saved = { email: v.email, projectId: v.projectId };
+  } catch {
+    /* nothing saved */
+  }
+  notify();
+})();
+
+function remember(email: string) {
+  saved = { email: email || 'Google', projectId: projectId() };
+  void AsyncStorage.setItem(ACCOUNT_KEY, JSON.stringify(saved)).catch(() => {});
+  notify();
+}
+
+function forget() {
+  held = null;
+  saved = null;
+  void AsyncStorage.removeItem(ACCOUNT_KEY).catch(() => {});
+  notify();
+}
+
+/** The connected Google account's email, or null. */
+export function currentGoogleAccount(): string | null {
+  if (held && held.until > Date.now()) return held.email || 'Google';
+  if (saved && saved.projectId === projectId()) return saved.email;
+  return null;
+}
+
+/** The connected account, kept up to date on screen. */
+export function useGoogleAccount(): string | null {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+  return currentGoogleAccount();
+}
+
+/** Same as before for callers that only want to drop the token in memory. */
 export function forgetGoogleAccess() {
   held = null;
 }
 
+/** "সংযোগ বিচ্ছিন্ন করুন": forget the account and its permission on this computer/phone. */
+export async function disconnectGoogle(): Promise<void> {
+  const bridge = desktopBridge();
+  try {
+    if (bridge?.googleAccessForget) await bridge.googleAccessForget();
+    else if (!bridge && Platform.OS !== 'web') {
+      const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+      await GoogleSignin.revokeAccess().catch(() => {});
+      await GoogleSignin.signOut().catch(() => {});
+    }
+  } finally {
+    forget();
+  }
+}
+
+// ---- waiting for the Google page in the browser (PC) ----
+
+/** True while the PC waits for the person to answer Google's page in their web browser. */
+let browserWait: { cancel: () => void } | null = null;
+const waitListeners = new Set<() => void>();
+function setBrowserWait(w: typeof browserWait) {
+  browserWait = w;
+  for (const l of waitListeners) l();
+}
+/** For the screen: show "Google-এর পাতা ব্রাউজারে খোলা হয়েছে" with a cancel button while this is true. */
+export function useGoogleBrowserWait(): boolean {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    waitListeners.add(l);
+    return () => {
+      waitListeners.delete(l);
+    };
+  }, []);
+  return !!browserWait;
+}
+/** Stop waiting for the browser (the person closed the page or changed their mind). */
+export function cancelGoogleBrowserWait() {
+  browserWait?.cancel();
+}
+/** Run one browser step so the screen can say what is happening and offer to stop waiting. */
+function inBrowser<T>(start: () => Promise<T>, onCancel?: () => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let over = false;
+    const end = () => {
+      over = true;
+      if (browserWait === me) setBrowserWait(null);
+    };
+    const me = {
+      cancel: () => {
+        if (over) return;
+        end();
+        onCancel?.();
+        reject(new Error('Google অ্যাকাউন্ট যুক্ত করা বাতিল করা হয়েছে।'));
+      },
+    };
+    setBrowserWait(me);
+    start().then(
+      (v) => {
+        if (over) return;
+        end();
+        resolve(v);
+      },
+      (e) => {
+        if (over) return;
+        end();
+        reject(e);
+      }
+    );
+  });
+}
+
+// ---- getting a token ----
+
 /** Ask Google for all three permissions at once, so the person is asked only once. */
-async function ask(): Promise<Held> {
+async function ask(interactive: boolean): Promise<Held> {
   const scopes = ALL.map((k) => SCOPES[k]);
   const bridge = desktopBridge();
   if (bridge) {
+    const client = desktopClient();
+    if (client && bridge.googleAccess) {
+      const call = () => bridge.googleAccess!({ clientId: client.id, clientSecret: client.secret, scopes, interactive, hint: saved?.email || '' });
+      const r = interactive ? await inBrowser(call) : await call();
+      if (!r) throw new GoogleNeedsAskError();
+      if (r.error !== undefined || !r.accessToken) throw new Error(r.error || 'Google থেকে অনুমতি পাওয়া যায়নি।');
+      return { token: r.accessToken, until: Date.now() + Math.max(60, Math.min(r.expiresIn || 3600, 3600) - 120) * 1000, email: r.email || '' };
+    }
+    if (!interactive) throw new GoogleNeedsAskError();
     const { conn } = fb();
-    return new Promise<Held>((resolve, reject) => {
+    let cleanup = () => {};
+    return inBrowser(() => new Promise<Held>((resolve, reject) => {
       const timer = setTimeout(() => {
         off();
         void bridge.cancelGoogleLogin();
@@ -56,14 +213,22 @@ async function ask(): Promise<Held> {
         if (!accessToken) reject(new Error('Google থেকে অনুমতি পাওয়া যায়নি।'));
         else resolve({ token: accessToken, until: Date.now() + 55 * 60 * 1000, email: email || '' });
       });
+      cleanup = () => {
+        clearTimeout(timer);
+        off();
+      };
       bridge.startGoogleLogin({ firebase: conn.firebase, purpose: 'access', scopes }).catch((e) => {
         clearTimeout(timer);
         off();
         reject(e);
       });
+    }), () => {
+      cleanup();
+      void bridge.cancelGoogleLogin();
     });
   }
   if (Platform.OS === 'web') {
+    if (!interactive) throw new GoogleNeedsAskError();
     const { auth } = fb();
     const provider = new GoogleAuthProvider();
     for (const s of scopes) provider.addScope(s);
@@ -74,33 +239,92 @@ async function ask(): Promise<Held> {
     if (!cred?.accessToken) throw new Error('Google থেকে অনুমতি পাওয়া যায়নি।');
     return { token: cred.accessToken, until: Date.now() + 55 * 60 * 1000, email: res.user.email || '' };
   }
+  // Android: Google Play services keeps the signed-in account and the permissions it gave.
   const { conn } = fb();
   const { GoogleSignin, isSuccessResponse } = await import('@react-native-google-signin/google-signin');
   GoogleSignin.configure({ webClientId: conn.googleWebClientId, scopes });
-  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  let email = GoogleSignin.getCurrentUser()?.user.email || '';
-  if (!email) {
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: interactive });
+  let user = GoogleSignin.getCurrentUser();
+  if (!user && GoogleSignin.hasPreviousSignIn()) {
+    const quiet = await GoogleSignin.signInSilently().catch(() => null);
+    if (quiet && quiet.type === 'success') user = quiet.data;
+  }
+  // The remembered account is the blog's; a different one on the phone (e.g. the admin login) needs the picker.
+  const wanted = saved && saved.projectId === conn.firebase.projectId ? saved.email.toLowerCase() : '';
+  if (user && wanted && user.user.email.toLowerCase() !== wanted) user = null;
+  if (!user) {
+    if (!interactive) throw new GoogleNeedsAskError();
     const res = await GoogleSignin.signIn();
     if (!isSuccessResponse(res)) throw new Error('Google অ্যাকাউন্ট বেছে নেওয়া হয়নি, তাই অনুমতি পাওয়া যায়নি। আবার চেষ্টা করুন।');
-    email = res.data.user.email;
-  } else {
-    await GoogleSignin.addScopes({ scopes });
+    user = res.data;
+  }
+  const granted = new Set(user.scopes || []);
+  if (!scopes.every((s) => granted.has(s))) {
+    if (!interactive) throw new GoogleNeedsAskError();
+    const more = await GoogleSignin.addScopes({ scopes });
+    if (!more || !isSuccessResponse(more)) throw new Error('Google থেকে সব অনুমতি পাওয়া যায়নি। আবার চেষ্টা করে সব ঘরে টিক দিন।');
   }
   const { accessToken } = await GoogleSignin.getTokens();
   if (!accessToken) throw new Error('Google থেকে অনুমতি পাওয়া যায়নি।');
-  return { token: accessToken, until: Date.now() + 55 * 60 * 1000, email };
+  return { token: accessToken, until: Date.now() + 50 * 60 * 1000, email: user.user.email };
 }
 
-/** A token, asking the person only when there isn't a fresh one. */
-export async function googleToken(): Promise<string> {
+/**
+ * A token. With interactive false it never shows a Google page: it uses the saved permission or throws
+ * GoogleNeedsAskError.
+ */
+export async function googleToken(opts: { interactive?: boolean } = {}): Promise<string> {
+  const interactive = opts.interactive !== false;
   if (held && held.until > Date.now()) return held.token;
-  if (!waiting) {
-    waiting = ask().finally(() => {
-      waiting = null;
-    });
+  await googleAccountLoaded;
+  // A quiet look already running can't show the Google page; let it finish, then ask if still needed.
+  if (waiting && interactive && !waiting.interactive) {
+    await waiting.p.catch(() => null);
+    if (held && held.until > Date.now()) return held.token;
   }
-  held = await waiting;
-  return held.token;
+  if (!waiting) {
+    const w = {
+      interactive,
+      p: ask(false).catch((e) => {
+        if (interactive && e instanceof GoogleNeedsAskError) return ask(true);
+        throw e;
+      }),
+    };
+    w.p = w.p.finally(() => {
+      if (waiting === w) waiting = null;
+    });
+    waiting = w;
+  }
+  const got = await waiting.p;
+  held = got;
+  remember(got.email);
+  return got.token;
+}
+
+/** For screens that look by themselves: true when a token could be had without showing anything. */
+export async function tryQuietGoogleAccess(): Promise<boolean> {
+  await googleAccountLoaded;
+  if (!currentGoogleAccount()) return false;
+  try {
+    await googleToken({ interactive: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** On Android a refused token may still be cached by Google Play services; drop it so the next one is fresh. */
+async function dropToken(token: string) {
+  held = null;
+  if (!desktopBridge() && Platform.OS !== 'web') {
+    try {
+      const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+      await GoogleSignin.clearCachedAccessToken(token);
+    } catch {
+      /* nothing cached */
+    }
+  }
+  desktopBridge()?.googleAccessDropToken?.();
 }
 
 export class GoogleApiError extends Error {
@@ -113,10 +337,18 @@ export class GoogleApiError extends Error {
   }
 }
 
-/** fetch a Google API with the token; on 401 the token is dropped so the next try asks again. */
+/** fetch a Google API with the token; on 401 a fresh token is fetched once quietly, then the error is passed on. */
 export async function googleFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const token = await googleToken();
-  const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
+  let token = await googleToken();
+  let res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    await dropToken(token);
+    const again = await googleToken({ interactive: false }).catch(() => '');
+    if (again) {
+      token = again;
+      res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
+    }
+  }
   if (res.ok) return res;
   let message = `HTTP ${res.status}`;
   let reason = '';

@@ -7,6 +7,15 @@ export interface DesktopBridge {
   startGoogleLogin: (opts: { firebase: FirebaseWebConfig; purpose?: 'signin' | 'access'; scopes?: string[] }) => Promise<boolean>;
   cancelGoogleLogin: () => Promise<boolean>;
   appInfo: () => Promise<{ version: string }>;
+  /**
+   * Google permission kept by the app shell (refresh token encrypted by Windows). Resolves null when there is none and
+   * interactive is false; with interactive true it opens the browser to ask once.
+   */
+  googleAccess?: (opts: { clientId: string; clientSecret: string; scopes: string[]; interactive: boolean; hint?: string }) => Promise<
+    { accessToken: string; expiresIn: number; email: string; error?: undefined } | { error: string; accessToken?: undefined; expiresIn?: undefined; email?: undefined } | null
+  >;
+  googleAccessDropToken?: () => Promise<boolean>;
+  googleAccessForget?: () => Promise<boolean>;
   onGoogleToken: (cb: (payload: { idToken: string; accessToken: string; purpose?: 'signin' | 'access'; email?: string }) => void) => () => void;
 }
 

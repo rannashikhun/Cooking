@@ -10,12 +10,18 @@ on:
       - "admin-app/**"
       - ".github/workflows/admin-app.yml"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also update the admin-app-preview release"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: admin-app-preview
+  # A test run that does not publish gets its own group, so it never stops a publishing run.
+  group: ${{ (github.event_name == 'push' || inputs.publish) && 'admin-app-preview' || format('admin-app-test-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
@@ -136,7 +142,8 @@ jobs:
   publish:
     needs: [android, android-launch-test, windows]
     # Pushes to the tips-and-blog drafts branch only build and test; the test release is updated by hand (Run workflow).
-    if: github.event_name == 'workflow_dispatch' || github.ref_name != 'claude/project-thread-018nqu'
+    # A manual run publishes unless publish is switched off (test runs of a branch).
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref_name != 'claude/project-thread-018nqu')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
