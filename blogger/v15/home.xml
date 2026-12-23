@@ -1,0 +1,15 @@
+<b:if cond='data:view.isHomepage'>
+<section class='rs-v-intro'>
+<div class='rs-v-intro-text'>
+<span class='rs-v-kicker'>🍳 আজ কী রান্না করবেন?</span>
+<h1>সহজে বাংলায় রান্না শেখার প্ল্যাটফর্ম</h1>
+<p>নাস্তা, তরকারি, মাছ, মিষ্টি সহ ঘরোয়া রান্নার রেসিপি, প্রতিটি ধাপ ছবি সহ।</p>
+<form class='rs-v-search' expr:action='data:blog.searchUrl' method='get' role='search'><svg class='rs-svg' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/></svg><input aria-label='রেসিপি খুঁজুন' name='q' placeholder='যেমন: ডিম, পরোটা, মাছ ফ্রাই...' type='search'/><button type='submit'>খুঁজুন</button></form>
+</div>
+<nav aria-label='ক্যাটাগরি' class='rs-v-cats' id='rs-v-cats'></nav>
+</section>
+<section class='rs-prem-band' hidden='hidden' id='rs-premium-wrap'>
+<h2 class='rs-sec-title gold'>প্রিমিয়াম রেসিপি <a class='rs-more' expr:href='data:blog.canonicalHomepageUrl + "search/label/প্রিমিয়াম"'>সব দেখুন ›</a></h2>
+<div class='rs-row' id='rs-premium-row'></div>
+</section>
+</b:if>

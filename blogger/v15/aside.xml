@@ -1,0 +1,8 @@
+<b:if cond='data:view.isMultipleItems'>
+<aside aria-label='সাইডবার' class='rs-side' id='rs-side'>
+<section class='rs-side-box rs-side-cats'><h3 class='rs-side-h'>🍽️ ক্যাটাগরি</h3><ul class='rs-side-catlist' id='rs-side-cats'></ul></section>
+<section class='rs-side-box rs-side-picksbox' hidden='hidden' id='rs-side-picksbox'><h3 class='rs-side-h'>⭐ বাছাই করা রেসিপি</h3><ol class='rs-side-picks' id='rs-side-picks'></ol></section>
+<button class='rs-side-app' data-rs='app' type='button'><b>রান্না শিখুন অ্যাপ</b><small>আরও রেসিপি আর প্রিমিয়াম রেসিপি পেতে অ্যাপটি নিন।</small><span>অ্যাপ ডাউনলোড</span></button>
+<div id='rs-side-ad'></div>
+</aside>
+</b:if>
