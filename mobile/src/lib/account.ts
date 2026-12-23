@@ -17,6 +17,7 @@ import { auth, db } from './firebase';
 import { clearUserLocalReads, formatUserContact, sendDirectMessageAsUser } from './service';
 import type { Recipe, UserProfile } from './types';
 import { localStore } from './localStore';
+import { deletePhoneLogin } from './recoveryEmail';
 
 export type DeleteStep = 'comments' | 'notifications' | 'profile' | 'account';
 
@@ -88,6 +89,7 @@ export async function deleteMyAccount(
   }
 
   onStep?.('profile');
+  await deletePhoneLogin(profile).catch(() => {});
   let profileDeleted = true;
   try {
     await deleteDoc(doc(db, 'users', uid));

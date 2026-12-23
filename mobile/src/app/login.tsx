@@ -21,6 +21,7 @@ import { useToast } from '../context/ToastContext';
 import { PRIVACY_URL } from '../lib/config';
 import { auth } from '../lib/firebase';
 import { friendlyAuthError } from '../lib/format';
+import { isValidRecoveryEmail, requestRecoveryEmail, sendPhonePasswordReset, signInWithPhone } from '../lib/recoveryEmail';
 import { resolveAuthIdentifier, syncUserProfile } from '../lib/service';
 
 export default function Login() {
@@ -31,6 +32,7 @@ export default function Login() {
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +57,8 @@ export default function Login() {
     if (password.length < 6) return setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
     if (mode === 'signup' && name.trim().length < 2) return setError('আপনার নাম লিখুন।');
     const { authEmail, isPhone, phoneNumber } = resolveAuthIdentifier(raw);
+    const extraEmail = mode === 'signup' && isPhone ? recoveryEmail.trim() : '';
+    if (extraEmail && !isValidRecoveryEmail(extraEmail)) return setError('ইমেইলটি সঠিক নয়। না দিতে চাইলে ঘরটা খালি রাখুন।');
     setBusy('form');
     try {
       if (mode === 'signup') {
@@ -62,9 +66,15 @@ export default function Login() {
         const cred = await createUserWithEmailAndPassword(auth, authEmail, password);
         await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
         if (!isPhone) sendEmailVerification(cred.user).catch(() => {});
-        await syncUserProfile(cred.user, { displayName: cleanName, phoneNumber });
+        const profile = await syncUserProfile(cred.user, { displayName: cleanName, phoneNumber });
+        if (extraEmail) {
+          // Fresh sign-in, so no password check is needed before the email change.
+          await requestRecoveryEmail(profile, extraEmail, '')
+            .then(() => toast(`${extraEmail} ঠিকানায় একটা লিংক গেছে। লিংকে চাপলে ইমেইলটি একাউন্টে যুক্ত হবে।`))
+            .catch(() => toast('ইমেইলটি এখন যুক্ত করা যায়নি। পরে প্রোফাইল সম্পাদনা থেকে যোগ করতে পারবেন।'));
+        }
       } else {
-        const cred = await signInWithEmailAndPassword(auth, authEmail, password);
+        const cred = isPhone ? await signInWithPhone(authEmail, password) : await signInWithEmailAndPassword(auth, authEmail, password);
         await syncUserProfile(cred.user, { phoneNumber });
       }
       done();
@@ -97,14 +107,29 @@ export default function Login() {
   };
 
   const forgot = async () => {
+    setError(null);
     const raw = identifier.trim();
-    if (!raw.includes('@')) {
-      setError('পাসওয়ার্ড ভুলে গেলে ইমেইল লিখে আবার চাপুন। মোবাইল নম্বরের একাউন্টের জন্য এডমিনের সাথে যোগাযোগ করুন।');
+    if (!raw) {
+      setError('আগে উপরে আপনার ইমেইল অথবা মোবাইল নম্বর লিখুন, তারপর "পাসওয়ার্ড ভুলে গেছেন?" চাপুন।');
       return;
     }
     try {
-      await sendPasswordResetEmail(auth, raw.toLowerCase());
-      toast('পাসওয়ার্ড বদলানোর লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+      if (raw.includes('@')) {
+        await sendPasswordResetEmail(auth, raw.toLowerCase());
+        toast('পাসওয়ার্ড বদলানোর লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+        return;
+      }
+      const digits = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/\D/g, '').length;
+      if (digits < 7 || digits > 15) {
+        setError('সঠিক মোবাইল নম্বর লিখুন।');
+        return;
+      }
+      const sentTo = await sendPhonePasswordReset(resolveAuthIdentifier(raw).authEmail);
+      if (sentTo.length) {
+        toast(`পাসওয়ার্ড বদলানোর লিংক ${sentTo.join(' ও ')} ঠিকানায় পাঠানো হয়েছে। ইনবক্সে না পেলে স্প্যাম ফোল্ডার দেখুন।`);
+      } else {
+        setError('এই নম্বরের একাউন্টে কোনো ইমেইল যুক্ত নেই, তাই লিংক পাঠানো যাচ্ছে না। এডমিনের সাথে যোগাযোগ করুন।');
+      }
     } catch (e) {
       setError(friendlyAuthError(e));
     }
@@ -170,6 +195,22 @@ export default function Login() {
             autoCapitalize="none"
             keyboardType="email-address"
           />
+          {mode === 'signup' && identifier.trim() && !identifier.includes('@') ? (
+            <View style={{ gap: 4 }}>
+              <Input
+                label="ইমেইল (ঐচ্ছিক)"
+                icon="at-outline"
+                value={recoveryEmail}
+                onChangeText={setRecoveryEmail}
+                placeholder="example@gmail.com"
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+              <T muted size={12} style={{ lineHeight: 18 }}>
+                পাসওয়ার্ড ভুলে গেলে এই ইমেইলে রিসেট লিংক যাবে। পরে প্রোফাইল থেকেও যোগ করা যায়।
+              </T>
+            </View>
+          ) : null}
           <View>
             <Input label="পাসওয়ার্ড" icon="lock-closed-outline" value={password} onChangeText={setPassword} placeholder="কমপক্ষে ৬ অক্ষর" secureTextEntry={!showPass} autoCapitalize="none" />
             <Pressable onPress={() => setShowPass((v) => !v)} style={{ position: 'absolute', right: 12, bottom: 12 }} hitSlop={10}>

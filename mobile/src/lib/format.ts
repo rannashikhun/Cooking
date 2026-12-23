@@ -81,6 +81,8 @@ export function friendlyAuthError(error: unknown): string {
       return 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।';
     case 'auth/too-many-requests':
       return 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+    case 'auth/requires-recent-login':
+      return 'নিরাপত্তার জন্য আবার লগইন করে চেষ্টা করুন।';
     case 'auth/network-request-failed':
       return 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।';
     default:
