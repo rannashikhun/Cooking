@@ -38,6 +38,22 @@ for NAV in gestural threebutton; do
   echo "--- $NAV"; adb shell dumpsys window | grep -iE "type=navigationBars|type=statusBars" | head -6 || true
 done
 adb shell dumpsys window | grep -iE "navigationBar|InsetsSource" | head -40 > "$OUT/insets.txt" || true
+
+# Draft check: opens a recipe folder from GitHub the way "খসড়া রেসিপি → খুলুন" does (download + shrink pictures).
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=draft' $PKG" >/dev/null
+for i in $(seq 1 30); do
+  sleep 3
+  adb logcat -d | grep -q "DRAFTCHECK" && break
+done
+adb exec-out screencap -p > "$OUT/layout-draft.png" || true
+DRAFTLINE=$(adb logcat -d | grep "DRAFTCHECK" | tail -1)
+echo "Draft check: $DRAFTLINE"
+case "$DRAFTLINE" in
+  *"DRAFTCHECK OK"*) ;;
+  *) echo "::error::Opening a draft on the phone did not work: $DRAFTLINE"; exit 1 ;;
+esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).

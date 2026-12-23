@@ -62,8 +62,8 @@ export interface HiddenRecipe {
 
 export type DraftItem = RepoDraft | HiddenRecipe;
 
-const fileUrl = (slug: string, name: string) =>
-  /^https:\/\//.test(name) ? name : `${DRAFTS_BASE}/${slug}/${name.split('/').map(encodeURIComponent).join('/')}`;
+const fileUrl = (slug: string, name: string, base = DRAFTS_BASE) =>
+  /^https:\/\//.test(name) ? name : `${base}/${slug}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' } as RequestInit);
@@ -161,23 +161,24 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
 /** Reads drafts/<slug>/recipe.json and its pictures into the editor's shape. Pictures are shrunk to fit the database. */
 export async function loadRepoDraft(
   slug: string,
-  onStep?: (t: string) => void
+  onStep?: (t: string) => void,
+  base = DRAFTS_BASE
 ): Promise<{ card: RecipeCard; body: RecipeBody; warnings: string[] }> {
   if (!SLUG_RE.test(slug)) throw new Error('খসড়ার নাম (slug) ঠিক নেই।');
   onStep?.('রেসিপির লেখা পড়া হচ্ছে…');
-  const r = (await getJson(`${DRAFTS_BASE}/${slug}/recipe.json`)) as Record<string, any> | null;
+  const r = (await getJson(`${base}/${slug}/recipe.json`)) as Record<string, any> | null;
   if (!r || typeof r !== 'object') throw new Error('এই খসড়ার recipe.json পাওয়া যায়নি।');
   const warnings: string[] = [];
-  const base = emptyRecipe();
+  const blank = emptyRecipe();
   const card: RecipeCard = {
-    ...base.card,
+    ...blank.card,
     title: str(r.title, LIMITS.title),
     subtitle: str(r.subtitle ?? r.summary, LIMITS.subtitle),
     category: str(r.category, 40),
     cookTime: str(r.cookTime, 40),
     prepTime: str(r.prepTime, 40),
     servings: str(r.servings, 30),
-    cuisine: str(r.cuisine, 40) || base.card.cuisine,
+    cuisine: str(r.cuisine, 40) || blank.card.cuisine,
     difficulty: ['সহজ', 'মাঝারি', 'কঠিন'].includes(r.difficulty) ? r.difficulty : 'সহজ',
     dietType: r.dietType === 'ভেজ' ? 'ভেজ' : 'নন-ভেজ',
     isPremium: r.isPremium === true,
@@ -195,7 +196,7 @@ export async function loadRepoDraft(
   if (coverName) {
     onStep?.('মূল ছবি আনা হচ্ছে…');
     try {
-      card.imageUrl = await shrinkImageUrl(fileUrl(slug, coverName), { maxChars: LIMITS.cover - 1000, maxSide: 1000 });
+      card.imageUrl = await shrinkImageUrl(fileUrl(slug, coverName, base), { maxChars: LIMITS.cover - 1000, maxSide: 1000 });
     } catch (e) {
       warnings.push(`মূল ছবি আনা যায়নি (${e instanceof Error ? e.message : String(e)})। এডিটরে ছবি বেছে নিন।`);
     }
@@ -211,13 +212,13 @@ export async function loadRepoDraft(
     n += 1;
     onStep?.(`ধাপের ছবি আনা হচ্ছে (${n}/${withImg})…`);
     try {
-      s.image = await shrinkImageUrl(fileUrl(slug, s.image), { maxChars: Math.max(20_000, share), maxSide: 800 });
+      s.image = await shrinkImageUrl(fileUrl(slug, s.image, base), { maxChars: Math.max(20_000, share), maxSide: 800 });
     } catch (e) {
       warnings.push(`ধাপ ${n}-এর ছবি আনা যায়নি, ছবি ছাড়া রাখা হলো।`);
       s.image = '';
     }
   }
-  return { card, body: { ingredients, steps: steps.length ? steps : base.body.steps, chefTip }, warnings };
+  return { card, body: { ingredients, steps: steps.length ? steps : blank.body.steps, chefTip }, warnings };
 }
 
 /** Hides a new draft from the list (its files stay on GitHub). why='imported' after it became a recipe. */

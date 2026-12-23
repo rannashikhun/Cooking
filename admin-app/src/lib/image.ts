@@ -63,7 +63,8 @@ export async function shrinkImageUrl(url: string, opts: { maxChars: number; maxS
   const head = await ImageManipulator.manipulateAsync(data, [], {}).catch(() => null);
   const w = head?.width || 0;
   const h = head?.height || 0;
-  if (data.length <= opts.maxChars && w && h && Math.max(w, h) <= top * 1.6) return data;
+  // Already small enough (or this phone can't measure it): keep it as it is.
+  if (data.length <= opts.maxChars && (!head || Math.max(w, h) <= top * 1.6)) return data;
   // Some phones can't open a data: URL here, so fall back to the link itself.
   const src = head ? data : url;
   const steps: [number, number][] = [
