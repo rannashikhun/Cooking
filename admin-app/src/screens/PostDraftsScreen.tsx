@@ -18,14 +18,24 @@ import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, Muted, Note, Page, 
 import { PushToAppCard } from './PushToApp';
 import { appNote, signalApp } from '../lib/data/appPulse';
 import type { SectionProps } from './Shell';
+import { TitleNotRestoredError } from '../lib/blogger';
+import { emptyPost, type PostRow } from '../lib/data/postData';
+import { googleErrorText } from '../lib/googleAccess';
+import { sendToSite } from '../lib/postSite';
 
 const NAME: Record<PostKind, string> = { tip: 'টিপস', blog: 'ব্লগ' };
 
-function publishedText(kind: PostKind, withImage: boolean, sent: boolean) {
+function publishedText(kind: PostKind, withImage: boolean, sent: boolean, siteErr: string) {
   const app = sent ? appNote(true) : 'ফোনে এখনই দেখাতে উপরের "অ্যাপে এখনই পাঠান" চাপুন।';
-  if (kind === 'blog') return `ব্লগ অ্যাপে প্রকাশ হয়েছে। ${app}`;
-  return withImage ? `টিপস ছবিসহ অ্যাপে প্রকাশ হয়েছে। ${app}` : `টিপস অ্যাপে প্রকাশ হয়েছে (ছবি ছাড়া)। ${app}`;
+  const where = siteErr ? 'অ্যাপে' : 'সাইটে ও অ্যাপে';
+  const head = kind === 'blog' ? `ব্লগ ${where} প্রকাশ হয়েছে।` : withImage ? `টিপস ছবিসহ ${where} প্রকাশ হয়েছে।` : `টিপস ${where} প্রকাশ হয়েছে (অ্যাপে ছবি ছাড়া)।`;
+  return `${head} ${app}${siteErr ? ` সাইটে যায়নি: ${siteErr} "টিপস ও ব্লগ" পাতা থেকে "সাইটে পাঠান" চাপুন।` : ''}`;
 }
+
+/** The draft as a saved tip / blog post (its id is the draft's name). */
+const asRow = (d: PostDraft): PostRow => ({ ...emptyPost(d.kind), id: d.slug, title: d.title.trim(), category: d.category, summary: d.summary, content: d.content, readTime: d.readTime, authorName: d.authorName, imageUrl: d.imageUrl, isPublished: true });
+
+const SITE_NOTE = '\n\nসাইটেও (ব্লগে) প্রকাশ হবে। ছবি থাকলে আপনার Google Drive-এর "রান্না শিখুন ব্লগের ছবি" ফোল্ডারে রাখা হবে, লিংক থাকলে যে কেউ দেখতে পারবে এমনভাবে।';
 
 export function PostDraftsScreen(_: SectionProps) {
   const ui = useUi();
@@ -62,7 +72,13 @@ export function PostDraftsScreen(_: SectionProps) {
     drop(d);
     setLastPublished(Date.now());
     const sent = await signalApp({ catalog: true });
-    ui.toast(publishedText(d.kind, r.withImage, sent));
+    let siteErr = '';
+    try {
+      await sendToSite(asRow(d), { slugHint: d.slug });
+    } catch (e) {
+      if (!(e instanceof TitleNotRestoredError)) siteErr = googleErrorText(e, 'Blogger API');
+    }
+    ui.toast(publishedText(d.kind, r.withImage, sent, siteErr), siteErr ? 'error' : 'ok');
   };
 
   const openDraft = async (row: PostDraftRow) => {
@@ -90,8 +106,8 @@ export function PostDraftsScreen(_: SectionProps) {
         return;
       }
       const ok = await ui.confirm({
-        title: `${NAME[row.kind]} অ্যাপে প্রকাশ করবেন?`,
-        message: `"${draft.title}" অ্যাপের সবাই দেখতে পাবে।${warnings.length ? `\n\n${warnings.join(' ')}` : ''}`,
+        title: `${NAME[row.kind]} সাইটে ও অ্যাপে প্রকাশ করবেন?`,
+        message: `"${draft.title}" অ্যাপের আর সাইটের সবাই দেখতে পাবে।${SITE_NOTE}${warnings.length ? `\n\n${warnings.join(' ')}` : ''}`,
         ok: 'প্রকাশ করুন',
       });
       if (!ok) return;
@@ -154,7 +170,7 @@ export function PostDraftsScreen(_: SectionProps) {
   return (
     <Page
       title="খসড়া টিপস ও ব্লগ"
-      subtitle="আগে থেকে লেখা টিপস আর ব্লগ। দেখে নিন, দরকার হলে বদলান, তারপর এক চাপে অ্যাপে প্রকাশ করুন।"
+      subtitle="আগে থেকে লেখা টিপস আর ব্লগ। দেখে নিন, দরকার হলে বদলান, তারপর এক চাপে সাইটে ও অ্যাপে প্রকাশ করুন।"
       right={<Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" onPress={() => void load()} />}
     >
       <PushToAppCard key={lastPublished} what="টিপস ও ব্লগ" />
@@ -221,7 +237,7 @@ export function PostEditor({
       ui.toast(problem, 'error');
       return;
     }
-    const ok = await ui.confirm({ title: `${NAME[d.kind]} অ্যাপে প্রকাশ করবেন?`, message: `"${d.title}" অ্যাপের সবাই দেখতে পাবে।`, ok: 'প্রকাশ করুন' });
+    const ok = await ui.confirm({ title: `${NAME[d.kind]} সাইটে ও অ্যাপে প্রকাশ করবেন?`, message: `"${d.title}" অ্যাপের আর সাইটের সবাই দেখতে পাবে।${SITE_NOTE}`, ok: 'প্রকাশ করুন' });
     if (!ok) return;
     setBusy(true);
     try {
@@ -241,7 +257,7 @@ export function PostEditor({
       footer={
         <Row style={{ justifyContent: 'flex-end' }}>
           <Btn label="বন্ধ" kind="secondary" onPress={onClose} />
-          <Btn label="অ্যাপে প্রকাশ করুন" icon="send" busy={busy} disabled={!!problem} onPress={() => void go()} />
+          <Btn label="সাইটে ও অ্যাপে প্রকাশ করুন" icon="send" busy={busy} disabled={!!problem} onPress={() => void go()} />
         </Row>
       }
     >

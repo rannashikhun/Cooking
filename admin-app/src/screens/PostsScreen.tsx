@@ -5,12 +5,27 @@ import { useAuth } from '../context/AuthContext';
 import { appNote, signalApp } from '../lib/data/appPulse';
 import { deletePostRow, emptyPost, listPosts, postRowProblem, savePostRow, setPostPublished, type PostRow } from '../lib/data/postData';
 import { POST_LIMITS, type PostKind } from '../lib/data/postDraftData';
+import { TitleNotRestoredError, type ExistingPost } from '../lib/blogger';
+import { googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
+import { hideOnSite, listSitePosts, removeFromSite, sendToSite, siteBlogId, siteIdFor } from '../lib/postSite';
 import { bnDate, errText, toBn } from '../lib/format';
 import { pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const NAME: Record<PostKind, string> = { tip: 'টিপস', blog: 'ব্লগ' };
+
+/** Runs a site step; '' when it worked (or only the Bangla title is missing), else the reason in Bangla. */
+async function onSite(step: () => Promise<unknown>): Promise<string> {
+  try {
+    await step();
+    return '';
+  } catch (e) {
+    return e instanceof TitleNotRestoredError ? '' : googleErrorText(e, 'Blogger API');
+  }
+}
+
+const SITE_NOTE = 'সাইটেও (ব্লগে) প্রকাশ হবে। ছবি থাকলে আপনার Google Drive-এর "রান্না শিখুন ব্লগের ছবি" ফোল্ডারে রাখা হবে, লিংক থাকলে যে কেউ দেখতে পারবে এমনভাবে।';
 
 export function PostsScreen(_: SectionProps) {
   const ui = useUi();
@@ -23,6 +38,29 @@ export function PostsScreen(_: SectionProps) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState<PostRow | null>(null);
+  /** What is on the site, by its data-rs-id; null until looked up. */
+  const [site, setSite] = useState<Map<string, ExistingPost> | null>(null);
+  const [siteMsg, setSiteMsg] = useState('');
+  const [siteBusy, setSiteBusy] = useState('');
+
+  const lookSite = useCallback(async () => {
+    setSiteBusy('সাইটে খোঁজা হচ্ছে…');
+    setSiteMsg('');
+    try {
+      setSite(await listSitePosts(await siteBlogId()));
+    } catch (e) {
+      setSiteMsg(googleErrorText(e, 'Blogger API'));
+    } finally {
+      setSiteBusy('');
+    }
+  }, []);
+  // Already connected to Google: look on the site straight away, without showing Google's page.
+  useEffect(() => {
+    void tryQuietGoogleAccess().then((ok) => {
+      if (ok) void lookSite();
+    });
+  }, [lookSite]);
+  const onSiteOf = (p: PostRow) => (site && p.id ? site.get(siteIdFor(p.kind, p.id)) || null : undefined);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,7 +86,9 @@ export function PostsScreen(_: SectionProps) {
     const next = !p.isPublished;
     const ok = await ui.confirm({
       title: next ? `${NAME[p.kind]} অ্যাপে দেখাবেন?` : `${NAME[p.kind]} অ্যাপ থেকে লুকাবেন?`,
-      message: next ? `"${p.title}" অ্যাপের সবাই আবার দেখতে পাবে।` : `"${p.title}" অ্যাপে আর দেখাবে না, তবে মুছবে না। পরে আবার দেখানো যাবে।`,
+      message: next
+        ? `"${p.title}" অ্যাপের আর সাইটের সবাই আবার দেখতে পাবে।`
+        : `"${p.title}" অ্যাপে আর সাইটে আর দেখাবে না, তবে মুছবে না (সাইটে Blogger-এর খসড়া হয়ে থাকবে)। পরে আবার দেখানো যাবে।`,
       ok: next ? 'দেখান' : 'লুকান',
     });
     if (!ok) return;
@@ -57,7 +97,12 @@ export function PostsScreen(_: SectionProps) {
       await setPostPublished(p, next);
       setLists((x) => ({ ...x, [p.kind]: x[p.kind].map((y) => (y.id === p.id ? { ...y, isPublished: next } : y)) }));
       const sent = await signalApp({ catalog: true });
-      ui.toast(`${next ? 'অ্যাপে দেখানো হচ্ছে।' : 'অ্যাপ থেকে লুকানো হয়েছে।'} ${appNote(sent)}`);
+      const err = await onSite(() => (next ? sendToSite(p, { existing: onSiteOf(p) }) : hideOnSite(p, onSiteOf(p))));
+      ui.toast(
+        `${next ? 'অ্যাপে দেখানো হচ্ছে।' : 'অ্যাপ থেকে লুকানো হয়েছে।'} ${appNote(sent)}${err ? ` সাইটে বদলানো যায়নি: ${err}` : next ? ' সাইটেও প্রকাশ হয়েছে।' : ' সাইট থেকেও সরানো হয়েছে।'}`,
+        err ? 'error' : 'ok'
+      );
+      if (site) void lookSite();
     } catch (e) {
       ui.toast(errText(e), 'error');
     } finally {
@@ -68,7 +113,7 @@ export function PostsScreen(_: SectionProps) {
   const remove = async (p: PostRow) => {
     const ok = await ui.confirm({
       title: `${NAME[p.kind]} মুছে ফেলবেন?`,
-      message: `"${p.title}" অ্যাপ থেকে স্থায়ীভাবে মুছে যাবে, আর ফেরত আনা যাবে না। শুধু সরিয়ে রাখতে চাইলে "লুকান" ব্যবহার করুন।`,
+      message: `"${p.title}" অ্যাপ থেকে স্থায়ীভাবে মুছে যাবে, আর সাইটের পোস্টটি Blogger-এর ট্র্যাশে যাবে। অ্যাপে ফেরত আনা যাবে না। শুধু সরিয়ে রাখতে চাইলে "লুকান" ব্যবহার করুন।`,
       ok: 'মুছে ফেলুন',
       danger: true,
     });
@@ -78,7 +123,12 @@ export function PostsScreen(_: SectionProps) {
       await deletePostRow(p);
       setLists((x) => ({ ...x, [p.kind]: x[p.kind].filter((y) => y.id !== p.id) }));
       const sent = await signalApp({ catalog: true });
-      ui.toast(`মুছে ফেলা হয়েছে। ${sent ? 'খোলা অ্যাপ থেকেও কয়েক সেকেন্ডে সরে যাবে।' : ''}`);
+      const err = await onSite(() => removeFromSite(p, onSiteOf(p)));
+      ui.toast(
+        `মুছে ফেলা হয়েছে। ${sent ? 'খোলা অ্যাপ থেকেও কয়েক সেকেন্ডে সরে যাবে।' : ''}${err ? ` সাইট থেকে সরানো যায়নি: ${err} Blogger-এ গিয়ে পোস্টটি মুছুন।` : ''}`,
+        err ? 'error' : 'ok'
+      );
+      if (site) void lookSite();
     } catch (e) {
       ui.toast(errText(e), 'error');
     } finally {
@@ -86,7 +136,36 @@ export function PostsScreen(_: SectionProps) {
     }
   };
 
+  /** Already in the app, not (or not live) on the site: put them there. */
+  const toSite = async (list: PostRow[]) => {
+    if (!list.length || siteBusy) return;
+    const ok = await ui.confirm({
+      title: list.length === 1 ? `"${list[0].title}" সাইটে পাঠাবেন?` : `${toBn(list.length)}টি ${NAME[list[0].kind]} সাইটে পাঠাবেন?`,
+      message: `ব্লগে সবার জন্য প্রকাশ হবে, "${NAME[list[0].kind]}" লেবেলসহ। ${SITE_NOTE.replace('সাইটেও (ব্লগে) প্রকাশ হবে। ', '')}`,
+      ok: 'সাইটে পাঠান',
+    });
+    if (!ok) return;
+    const failed: string[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const head = list.length > 1 ? `(${toBn(i + 1)}/${toBn(list.length)}) ` : '';
+      const err = await onSite(() => sendToSite(p, { existing: onSiteOf(p), onStep: (t) => setSiteBusy(`${head}${p.title}: ${t}`) }));
+      if (err) failed.push(`"${p.title}": ${err}`);
+    }
+    setSiteBusy('');
+    await lookSite();
+    if (failed.length) ui.toast(`${toBn(list.length - failed.length)}টি সাইটে গেছে, ${toBn(failed.length)}টি যায়নি। ${failed.join(' ')}`, 'error');
+    else ui.toast(list.length === 1 ? 'সাইটে প্রকাশ হয়েছে।' : `${toBn(list.length)}টি সাইটে প্রকাশ হয়েছে।`);
+  };
+
   const items = lists[tab];
+  const missing = site ? items.filter((p) => p.isPublished && onSiteOf(p)?.status !== 'LIVE') : [];
+  const siteBadge = (p: PostRow) => {
+    if (!site) return null;
+    const on = onSiteOf(p);
+    if (on?.status === 'LIVE') return <Badge label="সাইটে আছে" tone="green" />;
+    return <Badge label={on ? 'সাইটে লুকানো' : 'সাইটে নেই'} tone={p.isPublished ? 'red' : 'gray'} />;
+  };
   const row = (p: PostRow) => (
     <Card key={keyOf(p)} pad={12}>
       <Row style={{ alignItems: 'flex-start' }}>
@@ -99,6 +178,7 @@ export function PostsScreen(_: SectionProps) {
           <Row wrap gap={6} style={{ marginTop: 6 }}>
             <Badge label={NAME[p.kind]} tone={p.kind === 'tip' ? 'gold' : 'blue'} />
             <Badge label={p.isPublished ? 'অ্যাপে দেখাচ্ছে' : 'লুকানো'} tone={p.isPublished ? 'green' : 'gray'} />
+            {siteBadge(p)}
           </Row>
         </View>
       </Row>
@@ -115,6 +195,9 @@ export function PostsScreen(_: SectionProps) {
             onPress={() => void togglePublished(p)}
           />
         ) : null}
+        {site && p.isPublished && onSiteOf(p)?.status !== 'LIVE' ? (
+          <Btn label="সাইটে পাঠান" icon="upload-cloud" kind="secondary" small disabled={!!busy || !!siteBusy} onPress={() => void toSite([p])} />
+        ) : null}
         {canEdit(p) ? <Btn label="এডিট" icon="edit-2" small disabled={!!busy} onPress={() => setOpen(p)} /> : null}
       </Row>
     </Card>
@@ -123,7 +206,7 @@ export function PostsScreen(_: SectionProps) {
   return (
     <Page
       title="টিপস ও ব্লগ"
-      subtitle="অ্যাপের টিপস আর ব্লগ। নতুন লিখুন, এডিট করুন, লুকান বা মুছুন। সেভ করলে খোলা অ্যাপে কয়েক সেকেন্ডে দেখা যায়।"
+      subtitle="প্রকাশ করা টিপস আর ব্লগ, অ্যাপে ও সাইটে। নতুন লিখুন, খুলে এডিট করুন, লুকান বা মুছুন। সেভ করলে সাইটে আর খোলা অ্যাপে কয়েক সেকেন্ডে দেখা যায়।"
       right={
         <Row>
           <Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" onPress={() => void load()} />
@@ -144,6 +227,23 @@ export function PostsScreen(_: SectionProps) {
       ) : (
         <>
           {error ? <Note tone="error" text={error} /> : null}
+          <Card pad={12}>
+            <Row wrap style={{ alignItems: 'center' }}>
+              <Muted size={12} style={{ flex: 1 }}>
+                {siteBusy ||
+                  (site
+                    ? missing.length
+                      ? `অ্যাপে আছে কিন্তু সাইটে নেই: ${toBn(missing.length)}টি ${NAME[tab]}।`
+                      : `অ্যাপের সব ${NAME[tab]} সাইটেও আছে (লেবেল "${NAME[tab]}")।`
+                    : 'সাইটে (ব্লগে) কোনগুলো আছে দেখতে Google অ্যাকাউন্ট লাগবে।')}
+              </Muted>
+              {site && missing.length ? (
+                <Btn label={`সব সাইটে পাঠান (${toBn(missing.length)})`} icon="upload-cloud" small disabled={!!siteBusy || !!busy} onPress={() => void toSite(missing)} />
+              ) : null}
+              <Btn label={site ? 'সাইট আবার দেখুন' : 'সাইটের অবস্থা দেখুন'} icon="globe" kind="secondary" small busy={!!siteBusy} onPress={() => void lookSite()} />
+            </Row>
+            {siteMsg ? <Note tone="error" text={siteMsg} /> : null}
+          </Card>
           {items.length ? (
             <Grid min={wide ? 320 : 280}>{items.map(row)}</Grid>
           ) : !error ? (
@@ -156,8 +256,10 @@ export function PostsScreen(_: SectionProps) {
         <PostRowEditor
           key={keyOf(open) || `new-${open.kind}`}
           initial={open}
+          siteExisting={onSiteOf(open)}
           onClose={() => setOpen(null)}
           onSaved={(saved) => {
+            if (site) void lookSite();
             setLists((x) => {
               const rest = x[saved.kind].filter((y) => y.id !== saved.id);
               return { ...x, [saved.kind]: open.id ? x[saved.kind].map((y) => (y.id === saved.id ? saved : y)) : [saved, ...rest] };
@@ -170,7 +272,18 @@ export function PostsScreen(_: SectionProps) {
   );
 }
 
-export function PostRowEditor({ initial, onClose, onSaved }: { initial: PostRow; onClose: () => void; onSaved: (p: PostRow) => void }) {
+export function PostRowEditor({
+  initial,
+  siteExisting,
+  onClose,
+  onSaved,
+}: {
+  initial: PostRow;
+  /** The post on the site, when already looked up (null: not there; undefined: not known). */
+  siteExisting?: ExistingPost | null;
+  onClose: () => void;
+  onSaved: (p: PostRow) => void;
+}) {
   const ui = useUi();
   const [p, setP] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -206,15 +319,27 @@ export function PostRowEditor({ initial, onClose, onSaved }: { initial: PostRow;
       return;
     }
     if (isNew && p.isPublished) {
-      const ok = await ui.confirm({ title: `${NAME[p.kind]} অ্যাপে প্রকাশ করবেন?`, message: `"${p.title.trim()}" অ্যাপের সবাই দেখতে পাবে।`, ok: 'প্রকাশ করুন' });
+      const ok = await ui.confirm({
+        title: `${NAME[p.kind]} সাইটে ও অ্যাপে প্রকাশ করবেন?`,
+        message: `"${p.title.trim()}" অ্যাপের আর সাইটের সবাই দেখতে পাবে।\n\n${SITE_NOTE}`,
+        ok: 'প্রকাশ করুন',
+      });
       if (!ok) return;
     }
     setBusy(true);
     try {
       const r = await savePostRow(p);
       const sent = await signalApp({ catalog: true });
-      const imgNote = p.kind === 'tip' && p.imageUrl && !r.withImage ? ' (টিপসের ছবি এখনো ডাটাবেস নিচ্ছে না, তাই ছবি ছাড়া সেভ হয়েছে)' : '';
-      ui.toast(`${isNew ? (p.isPublished ? 'প্রকাশ হয়েছে' : 'সেভ হয়েছে (লুকানো)') : 'সেভ হয়েছে'}${imgNote}। ${p.isPublished ? appNote(sent) : ''}`);
+      const imgNote = p.kind === 'tip' && p.imageUrl && !r.withImage ? ' (টিপসের ছবি এখনো অ্যাপের ডাটাবেস নিচ্ছে না, তাই অ্যাপে ছবি ছাড়া সেভ হয়েছে)' : '';
+      // Shown in the app: the site gets the same (new post, or the same post updated). Hidden: off the site too.
+      const saved = { ...p, id: r.id };
+      const existing = isNew ? null : siteExisting;
+      const siteErr = await onSite(() => (p.isPublished ? sendToSite(saved, { existing }) : isNew ? Promise.resolve() : hideOnSite(saved, existing)));
+      const siteNote = !p.isPublished ? '' : siteErr ? ` সাইটে যায়নি: ${siteErr} তালিকা থেকে "সাইটে পাঠান" চাপুন।` : ' সাইটেও প্রকাশ হয়েছে।';
+      ui.toast(
+        `${isNew ? (p.isPublished ? 'অ্যাপে প্রকাশ হয়েছে' : 'সেভ হয়েছে (লুকানো)') : 'সেভ হয়েছে'}${imgNote}। ${p.isPublished ? appNote(sent) : ''}${siteNote}`,
+        siteErr && p.isPublished ? 'error' : 'ok'
+      );
       onSaved({
         ...p,
         id: r.id,
@@ -262,7 +387,7 @@ export function PostRowEditor({ initial, onClose, onSaved }: { initial: PostRow;
       <Field label={p.kind === 'blog' ? 'ছোট বিবরণ (তালিকায় দেখায়)' : 'সারাংশ'} value={p.summary} onChange={set('summary')} max={L.summary} multiline minHeight={70} />
       <Field label="মূল লেখা" value={p.content} onChange={set('content')} max={L.content} multiline minHeight={300} />
       <Muted size={12}>অনুচ্ছেদের মাঝে একটা ফাঁকা লাইন রাখুন। অ্যাপে লেখাটা যেমন আছে তেমনই দেখায়।</Muted>
-      <Toggle label="অ্যাপে দেখাবে" value={p.isPublished} onChange={set('isPublished')} hint="বন্ধ রাখলে সেভ হবে, কিন্তু অ্যাপে দেখাবে না।" />
+      <Toggle label="অ্যাপে ও সাইটে দেখাবে" value={p.isPublished} onChange={set('isPublished')} hint="বন্ধ রাখলে সেভ হবে, কিন্তু অ্যাপে আর সাইটে দেখাবে না।" />
     </Sheet>
   );
 }
