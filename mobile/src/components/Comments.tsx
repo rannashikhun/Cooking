@@ -10,9 +10,23 @@ import { useToast } from '../context/ToastContext';
 import { pickCommentImage } from '../lib/commentImage';
 import { db } from '../lib/firebase';
 import { timeAgo, toBengaliDigits } from '../lib/format';
-import { addRecipeComment, deleteRecipeComment } from '../lib/service';
+import { localStore } from '../lib/localStore';
+import { addRecipeComment, deleteRecipeComment, sendDirectMessageAsUser } from '../lib/service';
 import type { RecipeComment } from '../lib/types';
 import { Avatar, Pic, T } from './ui';
+
+const BLOCKED_KEY = 'blockedCommenters';
+
+function readBlocked(): string[] {
+  try {
+    const v = JSON.parse(localStore.getItem(BLOCKED_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+type Ask = { kind: 'report' | 'block'; c: RecipeComment } | null;
 
 export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTitle: string }) {
   const { user } = useAuth();
@@ -25,6 +39,9 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
   const [replyTo, setReplyTo] = useState<RecipeComment | null>(null);
   const [sending, setSending] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<string[]>(readBlocked);
+  const [ask, setAsk] = useState<Ask>(null);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -35,9 +52,12 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     return unsub;
   }, [recipeId]);
 
-  const roots = useMemo(() => comments.filter((c) => !c.parentCommentId), [comments]);
+  // Comments from people this phone has blocked stay hidden (only here, on this phone).
+  const shown = useMemo(() => comments.filter((c) => !blocked.includes(c.authorUid)), [comments, blocked]);
+  const hiddenCount = comments.length - shown.length;
+  const roots = useMemo(() => shown.filter((c) => !c.parentCommentId), [shown]);
   const repliesOf = (id: string) =>
-    comments.filter((c) => c.parentCommentId === id).sort((a, b) => ((a.createdAt as any)?.seconds || 0) - ((b.createdAt as any)?.seconds || 0));
+    shown.filter((c) => c.parentCommentId === id).sort((a, b) => ((a.createdAt as any)?.seconds || 0) - ((b.createdAt as any)?.seconds || 0));
 
   const addPhoto = async () => {
     if (!user) return router.push('/login');
@@ -84,6 +104,39 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
       { text: 'মুছে ফেলুন', style: 'destructive', onPress: () => deleteRecipeComment(recipeId, c.id).catch(() => toast('মুছা যায়নি।')) },
     ]);
 
+  const saveBlocked = (list: string[]) => {
+    setBlocked(list);
+    localStore.setItem(BLOCKED_KEY, JSON.stringify(list));
+  };
+
+  const confirmAsk = async () => {
+    if (!ask) return;
+    if (ask.kind === 'block') {
+      saveBlocked(Array.from(new Set([...blocked, ask.c.authorUid])));
+      setAsk(null);
+      toast(`${ask.c.authorName}-এর মন্তব্য আর দেখাবে না।`);
+      return;
+    }
+    if (!user) {
+      setAsk(null);
+      return router.push('/login');
+    }
+    setAsking(true);
+    try {
+      const c = ask.c;
+      await sendDirectMessageAsUser({
+        user,
+        text: `[মন্তব্য রিপোর্ট] রেসিপি: ${recipeTitle} (${recipeId}) · মন্তব্য: ${c.id} · লিখেছেন: ${c.authorName} (${c.authorUid}) · লেখা: "${(c.text || '').slice(0, 300)}"${c.imageUrl ? ' (ছবিসহ)' : ''}`,
+      });
+      setAsk(null);
+      toast('ধন্যবাদ, রিপোর্টটি এডমিনের কাছে পাঠানো হয়েছে।');
+    } catch {
+      toast('রিপোর্ট পাঠানো যায়নি। আবার চেষ্টা করুন।');
+    } finally {
+      setAsking(false);
+    }
+  };
+
   const Item = ({ c, reply }: { c: RecipeComment; reply?: boolean }) => (
     <View style={{ flexDirection: 'row', gap: 10, marginLeft: reply ? 42 : 0, marginTop: 14 }}>
       <Avatar uri={c.authorPhotoUrl} name={c.authorName} size={reply ? 30 : 36} />
@@ -109,6 +162,16 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
             <Pressable onPress={() => remove(c)} hitSlop={8}>
               <T bold size={12} color={colors.accent}>মুছুন</T>
             </Pressable>
+          ) : null}
+          {user?.uid !== c.authorUid ? (
+            <>
+              <Pressable onPress={() => (user ? setAsk({ kind: 'report', c }) : router.push('/login'))} hitSlop={8} accessibilityLabel="মন্তব্যটি রিপোর্ট করুন">
+                <T size={12} color={colors.muted}>রিপোর্ট</T>
+              </Pressable>
+              <Pressable onPress={() => setAsk({ kind: 'block', c })} hitSlop={8} accessibilityLabel="এই ব্যক্তিকে ব্লক করুন">
+                <T size={12} color={colors.muted}>ব্লক</T>
+              </Pressable>
+            </>
           ) : null}
         </View>
       </View>
@@ -157,6 +220,9 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
               </View>
             </View>
           ) : null}
+          <T muted size={11} style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
+            অশালীন, ঘৃণা ছড়ানো বা কাউকে আঘাত করা মন্তব্য ও ছবি দেবেন না। এমন মন্তব্য মুছে দেওয়া হয়।
+          </T>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#EEE9DE', paddingHorizontal: 8, paddingVertical: 6 }}>
             <Pressable onPress={addPhoto} disabled={picking} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10 }}>
               {picking ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="image-outline" size={19} color={colors.primary} />}
@@ -187,8 +253,17 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
         </View>
       ))}
       {comments.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
+      {hiddenCount > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+          <T muted size={12}>ব্লক করা ব্যক্তিদের {toBengaliDigits(hiddenCount)}টি মন্তব্য লুকানো আছে।</T>
+          <Pressable onPress={() => saveBlocked([])} hitSlop={8}>
+            <T bold size={12} color={colors.primary}>সবাইকে আনব্লক করুন</T>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ImageViewer uri={viewing} onClose={() => setViewing(null)} />
+      <AskSheet ask={ask} busy={asking} onCancel={() => setAsk(null)} onConfirm={confirmAsk} />
     </View>
   );
 }
@@ -203,6 +278,39 @@ function ImageViewer({ uri, onClose }: { uri: string | null; onClose: () => void
         <View style={{ position: 'absolute', top: insets.top + 12, right: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="close" size={22} color="#FFF" />
         </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** Asks before a report or a block. Built as a sheet (not Alert) so it works everywhere. */
+function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const report = ask?.kind === 'report';
+  return (
+    <Modal visible={Boolean(ask)} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
+      <Pressable onPress={onCancel} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 10 }}>
+          <T bold size={17}>{report ? 'মন্তব্যটি রিপোর্ট করবেন?' : `${ask?.c.authorName || ''}-কে ব্লক করবেন?`}</T>
+          <T muted size={13.5}>
+            {report
+              ? 'এডমিনের কাছে মন্তব্যটি পাঠানো হবে। এডমিন দেখে প্রয়োজন হলে মুছে দেবেন।'
+              : 'এই ফোনে তাঁর কোনো মন্তব্য আর দেখাবে না। পরে চাইলে আনব্লক করতে পারবেন।'}
+          </T>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+            <Pressable onPress={onCancel} style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#E3DDD0', alignItems: 'center', justifyContent: 'center' }}>
+              <T bold size={14}>না</T>
+            </Pressable>
+            <Pressable
+              onPress={onConfirm}
+              disabled={busy}
+              style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: report ? colors.primary : colors.accent, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
+            >
+              {busy ? <ActivityIndicator size="small" color="#FFF" /> : <T bold size={14} color="#FFF">{report ? 'রিপোর্ট করুন' : 'ব্লক করুন'}</T>}
+            </Pressable>
+          </View>
+        </Pressable>
       </Pressable>
     </Modal>
   );

@@ -25,7 +25,7 @@ import { noteRecipeOpenForAds, showRewardedForRecipe } from '../../lib/ads';
 import { adUnlocksLeftToday } from '../../lib/access';
 import { SITE_URL } from '../../lib/config';
 import { AdBanner } from '../../components/AdBanner';
-import { splitStepTitle, toBengaliDigits } from '../../lib/format';
+import { cookTimeLabel, splitStepTitle, toBengaliDigits } from '../../lib/format';
 import { FREE_RECIPE_LIMIT, recordRecipeInterestSignal, toggleFavoriteRecipe } from '../../lib/service';
 import { noteRecipeView } from '../../lib/visitStats';
 
@@ -182,7 +182,7 @@ export default function RecipeDetail() {
 
           {/* Time, servings and category in one row of small chips */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <InfoChip icon={<Ionicons name="time-outline" size={15} color={colors.primary} />} value={recipe.cookTime} />
+            <InfoChip icon={<Ionicons name="time-outline" size={15} color={colors.primary} />} value={cookTimeLabel(recipe.cookTime)} />
             <InfoChip icon={<Ionicons name="people-outline" size={15} color={colors.accent} />} value={recipe.servings || '৪ জন'} />
             <InfoChip
               icon={<CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={16} />}

@@ -6,6 +6,14 @@ export function toBengaliDigits(value: number | string): string {
   return String(value).replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)]);
 }
 
+/** Cooking time for display: a bare number like "৪০" or "40" means minutes, so it reads "৪০ মিনিট". */
+export function cookTimeLabel(text?: string | null): string {
+  const t = (text || '').trim();
+  if (!t) return '';
+  if (/^[0-9০-৯]+$/.test(t)) return `${toBengaliDigits(t)} মিনিট`;
+  return t;
+}
+
 /** Turns a picture value saved by the site into something the app can load. */
 export function resolveImageUrl(raw?: string | null): string | undefined {
   const url = (raw || '').trim();

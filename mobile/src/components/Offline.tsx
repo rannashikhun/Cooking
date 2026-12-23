@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, ScrollVi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
-import { splitStepTitle, toBengaliDigits } from '../lib/format';
+import { cookTimeLabel, splitStepTitle, toBengaliDigits } from '../lib/format';
 import { getOfflineRecipe, listOfflineRecipes, OFFLINE_MAX, removeOfflineRecipe, tidyOfflineRecipes, useOfflineIds, type OfflineRecipe } from '../lib/offlineRecipes';
 import { CookingMotion } from './AnimatedSplash';
 import { BrandMark } from './Brand';
@@ -216,7 +216,7 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
                   <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
                     <T bold size={11} color={colors.primary}>{x.recipe.category}</T>
                     <T bold size={15} lines={2}>{x.recipe.title}</T>
-                    <T muted size={12}>{x.recipe.cookTime}</T>
+                    <T muted size={12}>{cookTimeLabel(x.recipe.cookTime)}</T>
                   </View>
                 </Pressable>
                 <Pressable

@@ -1,9 +1,10 @@
 /**
- * Android app look and home layout, saved by the Windows admin software
- * (অ্যাপ → অ্যাপ কাস্টমাইজ) in Firestore appConfig/main.
- * Field list: docs/ANDROID_APP_CONFIG.md. This file copies the software's
- * desktop/renderer/appConfig.ts (types, defaults and normalizeAppConfig) so
- * both sides read the document the same way. Keep the two in step.
+ * Android app look and home layout, saved by the admin app / Windows admin
+ * software in Firestore appConfig/main.
+ * Field list: docs/ANDROID_APP_CONFIG.md. This file is the same as the admin
+ * app's admin-app/src/lib/appConfig.ts on main (types, defaults and
+ * normalizeAppConfig) so both sides read the document the same way. Keep the
+ * two in step.
  */
 export const APP_CONFIG_COLLECTION = 'appConfig';
 export const APP_CONFIG_DOC = 'main';

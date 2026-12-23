@@ -3,9 +3,10 @@
  * sets real ad unit ids (appConfig/main > ads, see lib/adSettings.ts).
  * - asks for consent first where the law needs it (Google's own UMP form),
  * - full-screen ad after every few recipe openings,
- * - rewarded ad that opens one premium recipe; the reward is checked by the
- *   server (AdMob server-side verification -> admobRewardCheck function),
- *   which writes adUnlocks/{uid}. The app never unlocks on its own.
+ * - rewarded ad that opens one premium recipe; once the ad is watched the app
+ *   itself writes adUnlocks/{uid} (recordAdUnlock), and the Firestore rules cap
+ *   how many a day (appConfig/main adUnlocksPerDay). The free Spark plan has no
+ *   Cloud Functions, so there is no server-side check of the reward yet.
  */
 import mobileAds, {
   AdEventType,
@@ -103,7 +104,7 @@ export function noteRecipeOpenForAds(): void {
 
 export type RewardResult = 'earned' | 'closed' | 'unavailable' | 'preview' | 'not_saved';
 
-/** Shows a rewarded ad that, once watched, opens this premium recipe (the server records it). */
+/** Shows a rewarded ad that, once watched, opens this premium recipe (the app records it in adUnlocks). */
 export async function showRewardedForRecipe(uid: string, recipeId: string): Promise<RewardResult> {
   await initAds();
   if (!canRequest) return 'unavailable';

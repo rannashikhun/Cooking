@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { hasPremiumAccess } from '../lib/access';
-import { toBengaliDigits } from '../lib/format';
+import { cookTimeLabel, toBengaliDigits } from '../lib/format';
 import { openRecipe } from '../lib/premiumGate';
 import type { Recipe, RecipeCategory } from '../lib/types';
 import { CategoryIcon } from './CategoryIcon';
@@ -235,7 +235,7 @@ function Meta({ recipe, full }: { recipe: Recipe; full?: boolean }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
           <Ionicons name="time-outline" size={13} color={colors.muted} />
           <T muted size={12}>
-            {recipe.cookTime}
+            {cookTimeLabel(recipe.cookTime)}
           </T>
         </View>
       ) : null}
@@ -247,12 +247,14 @@ function Meta({ recipe, full }: { recipe: Recipe; full?: boolean }) {
           </T>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-        <Ionicons name="star" size={12} color="#E5B83B" />
-        <T muted size={12}>
-          {toBengaliDigits((recipe.rating || 0).toFixed(1))}
-        </T>
-      </View>
+      {recipe.rating > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <Ionicons name="star" size={12} color="#E5B83B" />
+          <T muted size={12}>
+            {toBengaliDigits(recipe.rating.toFixed(1))}
+          </T>
+        </View>
+      ) : null}
     </View>
   );
 }

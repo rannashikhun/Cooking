@@ -17,7 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { adUnlocksLeftToday, hasPremiumAccess } from '../../lib/access';
-import { toBengaliDigits } from '../../lib/format';
+import { cookTimeLabel, toBengaliDigits } from '../../lib/format';
 import { localStore } from '../../lib/localStore';
 import { openRecipe } from '../../lib/premiumGate';
 import type { Recipe } from '../../lib/types';
@@ -83,16 +83,18 @@ function MetaRow({ recipe, light }: { recipe: Recipe; light?: boolean }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
           <Ionicons name="time-outline" size={12} color={c} />
           <T size={11.5} color={c}>
-            {recipe.cookTime}
+            {cookTimeLabel(recipe.cookTime)}
           </T>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-        <Ionicons name="star" size={11} color={GOLD} />
-        <T size={11.5} color={c}>
-          {toBengaliDigits((recipe.rating || 0).toFixed(1))}
-        </T>
-      </View>
+      {recipe.rating > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <Ionicons name="star" size={11} color={GOLD} />
+          <T size={11.5} color={c}>
+            {toBengaliDigits(recipe.rating.toFixed(1))}
+          </T>
+        </View>
+      ) : null}
     </View>
   );
 }
