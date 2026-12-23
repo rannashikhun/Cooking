@@ -93,6 +93,8 @@ export interface RecipeComment {
   /** Optional photo the commenter attached (compressed data URL). */
   imageUrl?: string;
   createdAt?: unknown;
+  /** Set by the admin app: the comment stays in the database but the app doesn't show it. */
+  hidden?: boolean;
 }
 
 export interface RecipeHistoryEntry {

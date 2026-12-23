@@ -419,6 +419,25 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCommentReport(data) {
+      return data.keys().hasAll([
+          'recipeId', 'recipeTitle', 'commentId', 'commentAuthorUid', 'commentAuthorName', 'commentText',
+          'reporterUid', 'reporterName', 'reason', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'recipeId', 'recipeTitle', 'commentId', 'commentAuthorUid', 'commentAuthorName', 'commentText', 'hasImage',
+          'reporterUid', 'reporterName', 'reason', 'note', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.recipeId) && isValidId(data.commentId) && isValidId(data.commentAuthorUid) && isValidId(data.reporterUid) &&
+        isStrMax(data.recipeTitle, 160) && isStrMax(data.commentAuthorName, 100) && isStrMax(data.commentText, 400) &&
+        isStrMax(data.reporterName, 100) &&
+        data.reason in ['rude', 'hate', 'spam', 'wrong', 'other'] &&
+        isStrMax(data.get('note', ''), 300) &&
+        (!('hasImage' in data) || data.hasImage is bool) &&
+        data.status == 'open' &&
+        data.createdAt is timestamp;
+    }
+
     function isValidDirectMessage(data) {
       return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
         data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt']) &&
@@ -698,7 +717,12 @@ service cloud.firestore {
           isValidRecipeComment(incoming()) &&
           incoming().authorUid == request.auth.uid &&
           incoming().createdAt == request.time;
-        allow update: if false;
+        // Admin can hide a comment (hidden: true) or show it again; nothing else about a comment can change.
+        allow update: if isValidId(commentId) && isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'hiddenAt', 'hiddenBy']) &&
+          (!('hidden' in incoming()) || incoming().hidden is bool) &&
+          (!('hiddenAt' in incoming()) || incoming().hiddenAt == request.time) &&
+          (!('hiddenBy' in incoming()) || incoming().hiddenBy == request.auth.uid);
         allow delete: if isValidId(commentId) && (
           isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid)
         );
@@ -915,6 +939,24 @@ service cloud.firestore {
       allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) &&
         incoming().addedBy == request.auth.uid && incoming().createdAt == request.time;
       allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 10b. Comment reports from the app (admin reads them in the admin app's "রিপোর্ট ইনবক্স")
+    match /commentReports/{reportId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(reportId) && isAdmin();
+      allow create: if isValidId(reportId) && isSignedIn() &&
+        isValidCommentReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().commentAuthorUid != request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'action', 'handledAt', 'handledBy']) &&
+        incoming().status in ['open', 'done'] &&
+        (!('action' in incoming()) || incoming().action in ['kept', 'hidden', 'deleted']) &&
+        (!('handledAt' in incoming()) || incoming().handledAt == request.time) &&
+        (!('handledBy' in incoming()) || incoming().handledBy == request.auth.uid);
+      allow delete: if isValidId(reportId) && isAdmin();
     }
 
     // 11. 30-Day Recycle Bin (Admin only)

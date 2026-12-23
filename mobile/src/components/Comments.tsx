@@ -11,7 +11,7 @@ import { pickCommentImage } from '../lib/commentImage';
 import { db } from '../lib/firebase';
 import { timeAgo, toBengaliDigits } from '../lib/format';
 import { localStore } from '../lib/localStore';
-import { addRecipeComment, deleteRecipeComment, sendDirectMessageAsUser } from '../lib/service';
+import { COMMENT_REPORT_REASONS, addRecipeComment, deleteRecipeComment, reportComment, type CommentReportReason } from '../lib/service';
 import type { RecipeComment } from '../lib/types';
 import { Avatar, Pic, T } from './ui';
 
@@ -52,9 +52,10 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     return unsub;
   }, [recipeId]);
 
-  // Comments from people this phone has blocked stay hidden (only here, on this phone).
-  const shown = useMemo(() => comments.filter((c) => !blocked.includes(c.authorUid)), [comments, blocked]);
-  const hiddenCount = comments.length - shown.length;
+  // Comments the admin hid never show. Comments from people this phone has blocked stay hidden (only here, on this phone).
+  const visible = useMemo(() => comments.filter((c) => c.hidden !== true), [comments]);
+  const shown = useMemo(() => visible.filter((c) => !blocked.includes(c.authorUid)), [visible, blocked]);
+  const hiddenCount = visible.length - shown.length;
   const roots = useMemo(() => shown.filter((c) => !c.parentCommentId), [shown]);
   const repliesOf = (id: string) =>
     shown.filter((c) => c.parentCommentId === id).sort((a, b) => ((a.createdAt as any)?.seconds || 0) - ((b.createdAt as any)?.seconds || 0));
@@ -109,7 +110,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     localStore.setItem(BLOCKED_KEY, JSON.stringify(list));
   };
 
-  const confirmAsk = async () => {
+  const confirmAsk = async (reason: CommentReportReason, note: string) => {
     if (!ask) return;
     if (ask.kind === 'block') {
       saveBlocked(Array.from(new Set([...blocked, ask.c.authorUid])));
@@ -124,10 +125,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     setAsking(true);
     try {
       const c = ask.c;
-      await sendDirectMessageAsUser({
-        user,
-        text: `[মন্তব্য রিপোর্ট] রেসিপি: ${recipeTitle} (${recipeId}) · মন্তব্য: ${c.id} · লিখেছেন: ${c.authorName} (${c.authorUid}) · লেখা: "${(c.text || '').slice(0, 300)}"${c.imageUrl ? ' (ছবিসহ)' : ''}`,
-      });
+      await reportComment({ user, recipeId, recipeTitle, comment: c, reason, note });
       setAsk(null);
       toast('ধন্যবাদ, রিপোর্টটি এডমিনের কাছে পাঠানো হয়েছে।');
     } catch {
@@ -186,7 +184,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
         </View>
         <T bold size={17}>মন্তব্য</T>
         <View style={{ backgroundColor: '#F1EEE6', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
-          <T bold size={11} color="#6D6254">{toBengaliDigits(comments.length)}</T>
+          <T bold size={11} color="#6D6254">{toBengaliDigits(visible.length)}</T>
         </View>
       </View>
 
@@ -252,7 +250,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
           ))}
         </View>
       ))}
-      {comments.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
+      {visible.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
       {hiddenCount > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
           <T muted size={12}>ব্লক করা ব্যক্তিদের {toBengaliDigits(hiddenCount)}টি মন্তব্য লুকানো আছে।</T>
@@ -283,11 +281,18 @@ function ImageViewer({ uri, onClose }: { uri: string | null; onClose: () => void
   );
 }
 
-/** Asks before a report or a block. Built as a sheet (not Alert) so it works everywhere. */
-function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
-  const { colors } = useAppTheme();
+/** Asks before a report (with a reason) or a block. Built as a sheet (not Alert) so it works everywhere. */
+function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean; onCancel: () => void; onConfirm: (reason: CommentReportReason, note: string) => void }) {
+  const { colors, font, scale } = useAppTheme();
   const insets = useSafeAreaInsets();
   const report = ask?.kind === 'report';
+  const [reason, setReason] = useState<CommentReportReason | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    setReason(null);
+    setNote('');
+  }, [ask]);
+  const canSend = !report || Boolean(reason);
   return (
     <Modal visible={Boolean(ask)} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
       <Pressable onPress={onCancel} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
@@ -295,17 +300,45 @@ function AskSheet({ ask, busy, onCancel, onConfirm }: { ask: Ask; busy: boolean;
           <T bold size={17}>{report ? 'মন্তব্যটি রিপোর্ট করবেন?' : `${ask?.c.authorName || ''}-কে ব্লক করবেন?`}</T>
           <T muted size={13.5}>
             {report
-              ? 'এডমিনের কাছে মন্তব্যটি পাঠানো হবে। এডমিন দেখে প্রয়োজন হলে মুছে দেবেন।'
+              ? 'কেন রিপোর্ট করছেন বেছে নিন। এডমিন দেখে প্রয়োজন হলে লুকিয়ে বা মুছে দেবেন।'
               : 'এই ফোনে তাঁর কোনো মন্তব্য আর দেখাবে না। পরে চাইলে আনব্লক করতে পারবেন।'}
           </T>
+          {report ? (
+            <View style={{ gap: 6 }}>
+              {COMMENT_REPORT_REASONS.map((r) => {
+                const on = reason === r.key;
+                return (
+                  <Pressable
+                    key={r.key}
+                    onPress={() => setReason(r.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.primary : '#E3DDD0', backgroundColor: on ? colors.primary + '10' : '#FFFFFF' }}
+                  >
+                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.primary : '#9C9385'} />
+                    <T size={14}>{r.label}</T>
+                  </Pressable>
+                );
+              })}
+              <TextInput
+                placeholder="আরও কিছু বলতে চাইলে লিখুন (ইচ্ছা হলে)"
+                placeholderTextColor="#9C9385"
+                value={note}
+                onChangeText={setNote}
+                maxLength={300}
+                multiline
+                style={{ minHeight: 44, borderWidth: 1, borderColor: '#E3DDD0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 14 * scale, color: colors.text, textAlignVertical: 'top' }}
+              />
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
             <Pressable onPress={onCancel} style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#E3DDD0', alignItems: 'center', justifyContent: 'center' }}>
               <T bold size={14}>না</T>
             </Pressable>
             <Pressable
-              onPress={onConfirm}
-              disabled={busy}
-              style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: report ? colors.primary : colors.accent, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
+              onPress={() => onConfirm(reason || 'other', note)}
+              disabled={busy || !canSend}
+              style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: report ? colors.primary : colors.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !canSend ? 0.5 : 1 }}
             >
               {busy ? <ActivityIndicator size="small" color="#FFF" /> : <T bold size={14} color="#FFF">{report ? 'রিপোর্ট করুন' : 'ব্লক করুন'}</T>}
             </Pressable>

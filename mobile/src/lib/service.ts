@@ -23,6 +23,7 @@ import { formatBengaliDate } from './format';
 import type {
   PlanTier,
   Recipe,
+  RecipeComment,
   RecipeContent,
   RecipeHistoryEntry,
   UserProfile,
@@ -1147,6 +1148,59 @@ export async function deleteRecipeComment(recipeId: string, commentId: string): 
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `recipes/${recipeId}/comments/${commentId}`);
   }
+}
+
+/** Reasons a person can pick when reporting a comment. The admin app shows the same labels. */
+export const COMMENT_REPORT_REASONS = [
+  { key: 'rude', label: 'অশালীন বা গালিগালাজ' },
+  { key: 'hate', label: 'ঘৃণা ছড়ানো বা কাউকে আঘাত' },
+  { key: 'spam', label: 'স্প্যাম বা বিজ্ঞাপন' },
+  { key: 'wrong', label: 'ভুল বা বিভ্রান্তিকর তথ্য' },
+  { key: 'other', label: 'অন্য কারণ' },
+] as const;
+export type CommentReportReason = (typeof COMMENT_REPORT_REASONS)[number]['key'];
+
+/**
+ * Sends a comment report to the admin. It goes to commentReports (read in the admin app's রিপোর্ট ইনবক্স).
+ * If that is refused (database rules not updated yet), it goes as a message to the admin, the older way.
+ */
+export async function reportComment(params: {
+  user: Pick<UserProfile, 'uid' | 'displayName' | 'email' | 'phoneNumber' | 'photoURL'>;
+  recipeId: string;
+  recipeTitle: string;
+  comment: RecipeComment;
+  reason: CommentReportReason;
+  note?: string;
+}): Promise<void> {
+  const { user, comment: c } = params;
+  const note = (params.note || '').trim().slice(0, 300);
+  const reportId = `rpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const payload: Record<string, unknown> = {
+    recipeId: params.recipeId,
+    recipeTitle: (params.recipeTitle || '').slice(0, 160),
+    commentId: c.id,
+    commentAuthorUid: c.authorUid,
+    commentAuthorName: (c.authorName || 'সদস্য').slice(0, 100),
+    commentText: (c.text || '').slice(0, 400),
+    hasImage: Boolean(c.imageUrl),
+    reporterUid: user.uid,
+    reporterName: (user.displayName || 'সদস্য').slice(0, 100),
+    reason: params.reason,
+    status: 'open',
+    createdAt: serverTimestamp(),
+  };
+  if (note) payload.note = note;
+  try {
+    await setDoc(doc(db, 'commentReports', reportId), payload);
+    return;
+  } catch {
+    // Fall back to the older way below.
+  }
+  const label = COMMENT_REPORT_REASONS.find((r) => r.key === params.reason)?.label || '';
+  await sendDirectMessageAsUser({
+    user,
+    text: `[মন্তব্য রিপোর্ট] রেসিপি: ${params.recipeTitle} (${params.recipeId}) · মন্তব্য: ${c.id} · লিখেছেন: ${c.authorName} (${c.authorUid}) · লেখা: "${(c.text || '').slice(0, 300)}"${c.imageUrl ? ' (ছবিসহ)' : ''}\nকারণ: ${label}${note ? ` · ${note}` : ''}`,
+  });
 }
 
 export async function markNotificationRead(uid: string, notificationId: string): Promise<void> {
