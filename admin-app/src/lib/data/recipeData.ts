@@ -15,6 +15,7 @@ import {
   where,
   writeBatch,
   type QueryConstraint,
+  type WriteBatch,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { fb } from '../firebase';
@@ -224,9 +225,17 @@ export function checkRecipe(card: RecipeCard, body: RecipeBody): string[] {
   return p;
 }
 
-export async function saveRecipe(card: RecipeCard, body: RecipeBody): Promise<string> {
+/**
+ * Saves the recipe. restore=true puts a hidden (draft) recipe back under its old id, so the app's favourites,
+ * history and the blog post's id still match. extra adds more writes to the same all-or-nothing batch.
+ */
+export async function saveRecipe(
+  card: RecipeCard,
+  body: RecipeBody,
+  opts: { restore?: boolean; extra?: (b: WriteBatch) => void } = {}
+): Promise<string> {
   const { db, paths, auth } = fb();
-  const isNew = !card.id;
+  const isNew = !card.id || !!opts.restore;
   const id = card.id || doc(collection(db, paths.recipes)).id;
   const ref = doc(db, paths.recipes, id);
   const fields: Record<string, unknown> = {
@@ -252,14 +261,15 @@ export async function saveRecipe(card: RecipeCard, body: RecipeBody): Promise<st
     const u = auth.currentUser;
     batch.set(ref, {
       ...fields,
-      createdByUid: u?.uid || '',
-      createdByName: (u?.displayName || 'অ্যাডমিন').slice(0, 100),
+      createdByUid: (opts.restore && card.createdByUid) || u?.uid || '',
+      createdByName: ((opts.restore && card.createdByName) || u?.displayName || 'অ্যাডমিন').slice(0, 100),
       createdAt: serverTimestamp(),
     });
   } else {
     batch.update(ref, fields);
   }
   batch.set(doc(db, paths.recipes, id, paths.recipeContent[0], paths.recipeContent[1]), contentPayload(body));
+  opts.extra?.(batch);
   await batch.commit();
   return id;
 }

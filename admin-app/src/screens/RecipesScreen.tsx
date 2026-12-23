@@ -6,7 +6,6 @@ import {
   LIMITS,
   checkRecipe,
   contentSize,
-  deleteRecipe,
   emptyRecipe,
   getRecipe,
   listCategories,
@@ -24,6 +23,9 @@ import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, N
 import type { SectionProps } from './Shell';
 import { BloggerPostSheet } from './BloggerPostSheet';
 import { PushToAppCard } from './PushToApp';
+import { deleteFlow, hideFlow } from './recipeActions';
+import { useAuth } from '../context/AuthContext';
+import { dismissRepoDraft, removeHiddenInto } from '../lib/data/draftData';
 
 const FILTERS: { key: RecipeFilter; label: string }[] = [
   { key: 'all', label: 'সব' },
@@ -34,6 +36,8 @@ const FILTERS: { key: RecipeFilter; label: string }[] = [
 
 export function RecipesScreen(_: SectionProps) {
   const ui = useUi();
+  const { role } = useAuth();
+  const isAdmin = role === 'admin';
   const wide = useWide();
   const [filter, setFilter] = useState<RecipeFilter>('all');
   const [category, setCategory] = useState('');
@@ -98,7 +102,7 @@ export function RecipesScreen(_: SectionProps) {
   return (
     <Page
       title="রেসিপি"
-      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি আর প্রিমিয়ামের ফিচার্ড এখান থেকে।"
+      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি, ফিচার্ড, খসড়া করা আর মুছে ফেলা এখান থেকে।"
       right={<Btn label="নতুন রেসিপি" icon="plus" onPress={() => setEditId('')} />}
     >
       <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" />
@@ -161,6 +165,26 @@ export function RecipesScreen(_: SectionProps) {
                   <IconBtn icon={r.isPremium ? 'lock' : 'unlock'} color={r.isPremium ? C.gold : C.primary} onPress={() => flip(r, 'isPremium')} label="প্রিমিয়াম/ফ্রি" />
                   {r.isPremium ? <IconBtn icon="star" color={r.isFeatured ? C.gold : C.faint} onPress={() => flip(r, 'isFeatured')} label="ফিচার্ড" /> : null}
                   <IconBtn icon="edit-2" color={C.text} onPress={() => setEditId(r.id)} label="এডিট" />
+                  {isAdmin ? (
+                    <IconBtn
+                      icon="eye-off"
+                      color={C.muted}
+                      label="খসড়া করুন"
+                      onPress={async () => {
+                        if (await hideFlow(ui, r)) setItems((x) => x.filter((y) => y.id !== r.id));
+                      }}
+                    />
+                  ) : null}
+                  {isAdmin ? (
+                    <IconBtn
+                      icon="trash-2"
+                      color={C.accent}
+                      label="মুছুন"
+                      onPress={async () => {
+                        if (await deleteFlow(ui, r)) setItems((x) => x.filter((y) => y.id !== r.id));
+                      }}
+                    />
+                  ) : null}
                 </Row>
               </Row>
             </Card>
@@ -199,32 +223,43 @@ const DIET: { key: RecipeCard['dietType']; label: string }[] = [
   { key: 'ভেজ', label: 'ভেজ' },
 ];
 
-function RecipeEditor({
+/** Where a draft opened in the editor came from (see lib/data/draftData.ts). */
+export type DraftOrigin = { kind: 'repo'; slug: string; warnings: string[] } | { kind: 'hidden'; id: string };
+
+export function RecipeEditor({
   id,
   cats,
+  seed,
   onClose,
   onSaved,
   onDeleted,
 }: {
   id: string;
   cats: Category[];
+  /** A draft to start from instead of loading by id. */
+  seed?: { card: RecipeCard; body: RecipeBody; origin: DraftOrigin };
   onClose: () => void;
   onSaved: (c: RecipeCard) => void;
+  /** The recipe left the list (deleted or made a draft). */
   onDeleted: (id: string) => void;
 }) {
   const ui = useUi();
-  const [card, setCard] = useState<RecipeCard | null>(id ? null : emptyRecipe().card);
-  const [body, setBody] = useState<RecipeBody | null>(id ? null : emptyRecipe().body);
+  const { role } = useAuth();
+  const isAdmin = role === 'admin';
+  const [card, setCard] = useState<RecipeCard | null>(seed ? seed.card : id ? null : emptyRecipe().card);
+  const [body, setBody] = useState<RecipeBody | null>(seed ? seed.body : id ? null : emptyRecipe().body);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  // A draft isn't a recipe yet until it is saved once.
+  const [dirty, setDirty] = useState(!!seed);
+  const [origin, setOrigin] = useState<DraftOrigin | null>(seed?.origin ?? null);
   const [bulk, setBulk] = useState('');
   const [posting, setPosting] = useState(false);
   // After a plain save: the recipe is in the database but not yet on the blog, so not on the site or the app.
   const [savedOnly, setSavedOnly] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || seed) return;
     getRecipe(id)
       .then((r) => {
         if (!r) return setError('এই রেসিপি আর নেই।');
@@ -244,7 +279,15 @@ function RecipeEditor({
   };
 
   const close = async () => {
-    if (dirty && !(await ui.confirm({ title: 'সেভ না করে বন্ধ করবেন?', message: 'করা পরিবর্তনগুলো হারিয়ে যাবে।', ok: 'বন্ধ করুন', danger: true }))) return;
+    if (
+      dirty &&
+      !(await ui.confirm(
+        origin
+          ? { title: 'সেভ না করে বন্ধ করবেন?', message: 'খসড়াটি খসড়াই থাকবে, তবে এখানে করা পরিবর্তনগুলো হারিয়ে যাবে।', ok: 'বন্ধ করুন' }
+          : { title: 'সেভ না করে বন্ধ করবেন?', message: 'করা পরিবর্তনগুলো হারিয়ে যাবে।', ok: 'বন্ধ করুন', danger: true }
+      ))
+    )
+      return;
     if (
       !dirty &&
       savedOnly &&
@@ -276,7 +319,13 @@ function RecipeEditor({
     }
     setSaving(true);
     try {
-      const newId = await saveRecipe(card, body);
+      // A draft taken off earlier goes back under its old id; its hidden copy is removed in the same write.
+      const restoring = origin?.kind === 'hidden';
+      const newId = restoring
+        ? await saveRecipe(card, body, { restore: true, extra: await removeHiddenInto(origin.id) })
+        : await saveRecipe(card, body);
+      if (origin?.kind === 'repo') void dismissRepoDraft(origin.slug, card.title, 'imported').catch(() => undefined);
+      setOrigin(null);
       ui.toast(alsoPost ? 'রেসিপি সেভ হয়েছে, এবার ব্লগে পাঠানো হবে' : 'সেভ হয়েছে, তবে এখনো সাইট ও অ্যাপে যায়নি');
       setSavedOnly(!alsoPost);
       setDirty(false);
@@ -303,24 +352,33 @@ function RecipeEditor({
   };
 
   const remove = async () => {
-    if (!card?.id) return;
-    const ok = await ui.confirm({ title: 'রেসিপিটি মুছে ফেলবেন?', message: `"${card.title}" অ্যাপ থেকে স্থায়ীভাবে মুছে যাবে। আর ফেরত আনা যাবে না।`, ok: 'মুছে ফেলুন', danger: true });
-    if (!ok) return;
+    if (!card?.id || origin) return;
     setSaving(true);
-    try {
-      await deleteRecipe(card.id);
-      ui.toast('রেসিপি মুছে ফেলা হয়েছে');
-      onDeleted(card.id);
-    } catch (e) {
-      ui.toast(errText(e), 'error');
-      setSaving(false);
-    }
+    const done = await deleteFlow(ui, card);
+    setSaving(false);
+    if (done) onDeleted(card.id);
+  };
+
+  const hide = async () => {
+    if (!card?.id || origin) return;
+    if (dirty && !(await ui.confirm({ title: 'পরিবর্তন সেভ হয়নি', message: 'খসড়া করলে শেষ সেভ করা লেখাটাই খসড়ায় যাবে, এখানে করা নতুন পরিবর্তনগুলো না। তবুও খসড়া করবেন?', ok: 'খসড়া করুন' }))) return;
+    setSaving(true);
+    const done = await hideFlow(ui, card);
+    setSaving(false);
+    if (done) onDeleted(card.id);
   };
 
   const size = body ? contentSize(body) : 0;
   const footer = card ? (
     <Row style={{ justifyContent: 'space-between' }}>
-      {card.id ? <Btn label="মুছুন" kind="danger" icon="trash-2" small onPress={remove} disabled={saving} /> : <View />}
+      {card.id && !origin && isAdmin ? (
+        <Row gap={6}>
+          <Btn label="মুছুন" kind="danger" icon="trash-2" small onPress={remove} disabled={saving} />
+          <Btn label="খসড়া করুন" kind="ghost" icon="eye-off" small onPress={hide} disabled={saving} />
+        </Row>
+      ) : (
+        <View />
+      )}
       <Row>
         <Btn label={dirty || !card.id ? 'বাতিল' : 'বন্ধ করুন'} kind="secondary" onPress={close} />
         <Btn label="শুধু সেভ" kind="secondary" icon="check" busy={saving} onPress={() => void save()} />
@@ -330,8 +388,21 @@ function RecipeEditor({
   ) : null;
 
   return (
-    <Sheet visible title={id ? card?.title || 'রেসিপি এডিট' : 'নতুন রেসিপি'} onClose={close} footer={footer}>
+    <Sheet visible title={origin ? `খসড়া: ${card?.title || ''}` : id || card?.id ? card?.title || 'রেসিপি এডিট' : 'নতুন রেসিপি'} onClose={close} footer={footer}>
       {error ? <Note tone="error" text={error} /> : null}
+      {origin ? (
+        <Note
+          text={
+            origin.kind === 'repo'
+              ? 'এটা একটা খসড়া। দেখে নিন, দরকার হলে ঠিক করুন, তারপর নিচের "সেভ করে সাইট ও অ্যাপে পাঠান" চাপুন। শুধু সেভ করলে অ্যাডমিনের রেসিপি তালিকায় আসবে, সাইট ও অ্যাপে যাবে না।'
+              : 'এটা আগে খসড়া করা রেসিপি। সেভ করলে আগের আইডিতেই ফিরে আসবে (রেটিং, প্রিয় তালিকা ঠিক থাকবে); তারপর "সাইট ও অ্যাপে পাঠান" চাপলে ব্লগের খসড়া পোস্টটাই আবার প্রকাশ হবে।'
+          }
+        />
+      ) : null}
+      {origin?.kind === 'repo' && origin.warnings.length ? <Note tone="warn" text={origin.warnings.join(' ')} /> : null}
+      {card?.category && cats.length && !cats.some((c) => c.name === card.category) ? (
+        <Note tone="warn" text={`ক্যাটাগরি "${card.category}" অ্যাপের ক্যাটাগরি তালিকায় নেই। নিচে একটা ক্যাটাগরি বেছে নিন, নয়তো ক্যাটাগরি পাতায় এই নামে একটা বানান।`} />
+      ) : null}
       {savedOnly && card && !dirty ? (
         <Note
           tone="warn"

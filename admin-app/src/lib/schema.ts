@@ -31,6 +31,8 @@ export interface SchemaPaths {
   statsTotals: [string, string] | null;
   tips: string;
   blogPosts: string;
+  /** Admin-only store: hidden (draft) recipes and dismissed repo drafts are kept here. */
+  recycleBin: string;
 }
 
 const V1: SchemaPaths = {
@@ -52,6 +54,7 @@ const V1: SchemaPaths = {
   statsTotals: null,
   tips: 'tips',
   blogPosts: 'blogPosts',
+  recycleBin: 'recycleBin',
 };
 
 const V2: SchemaPaths = {
@@ -73,6 +76,7 @@ const V2: SchemaPaths = {
   statsTotals: ['stats', 'totals'],
   tips: 'tips',
   blogPosts: 'blogPosts',
+  recycleBin: 'recycleBin',
 };
 
 export const pathsFor = (s: SchemaVersion): SchemaPaths => (s === 'v2' ? V2 : V1);

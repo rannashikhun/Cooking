@@ -450,7 +450,7 @@ interface ConfirmOpts {
   danger?: boolean;
 }
 
-interface UiApi {
+export interface UiApi {
   toast: (text: string, tone?: 'ok' | 'error') => void;
   confirm: (o: ConfirmOpts) => Promise<boolean>;
 }

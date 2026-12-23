@@ -326,3 +326,15 @@ export async function resolveImages(card: RecipeCard, body: RecipeBody, rsId: st
   }
   return { cover, steps };
 }
+
+// ---------- Taking a post down ----------
+
+/** Turns a published post back into a draft: it leaves the site and the app's feed, and can be published again. */
+export async function revertPost(blogId: string, postId: string): Promise<void> {
+  await googleFetch(`${API}/blogs/${blogId}/posts/${postId}/revert`, { method: 'POST' });
+}
+
+/** Moves a post to Blogger's trash (it can still be brought back from Blogger itself). */
+export async function trashPost(blogId: string, postId: string): Promise<void> {
+  await googleFetch(`${API}/blogs/${blogId}/posts/${postId}?useTrash=true`, { method: 'DELETE' });
+}

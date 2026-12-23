@@ -37,6 +37,54 @@ export async function pickImageDataUrl(opts: { maxChars: number; maxSide?: numbe
   throw new Error('ছবিটা যথেষ্ট ছোট করা গেল না। অন্য একটি ছবি দিন।');
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('ছবিটা পড়া যায়নি।'));
+    r.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Downloads a picture from a link and returns it as a JPEG data URL that fits maxChars, shrinking it step by
+ * step when needed. A picture that already fits is kept as it is.
+ */
+export async function shrinkImageUrl(url: string, opts: { maxChars: number; maxSide?: number }): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`ছবি পাওয়া যায়নি (HTTP ${res.status})`);
+  let data = await blobToDataUrl(await res.blob());
+  if (/^data:application\/octet-stream/i.test(data)) {
+    const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase();
+    data = data.replace(/^data:application\/octet-stream/i, `data:image/${ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg'}`);
+  }
+  if (!/^data:image\/(jpeg|jpg|png|webp)/i.test(data)) throw new Error('এটা ছবি নয়');
+  const top = opts.maxSide ?? 1280;
+  const head = await ImageManipulator.manipulateAsync(data, [], {}).catch(() => null);
+  const w = head?.width || 0;
+  const h = head?.height || 0;
+  if (data.length <= opts.maxChars && w && h && Math.max(w, h) <= top * 1.6) return data;
+  // Some phones can't open a data: URL here, so fall back to the link itself.
+  const src = head ? data : url;
+  const steps: [number, number][] = [
+    [top, 0.82],
+    [top, 0.7],
+    [Math.round(top * 0.85), 0.64],
+    [Math.round(top * 0.7), 0.58],
+    [Math.round(top * 0.55), 0.52],
+    [Math.round(top * 0.42), 0.46],
+    [Math.round(top * 0.32), 0.4],
+  ];
+  for (const [side, q] of steps) {
+    const big = Math.max(w, h);
+    const actions = !big || big > side ? [{ resize: !big || w >= h ? { width: side } : { height: side } }] : [];
+    const out = await ImageManipulator.manipulateAsync(src, actions, { compress: q, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+    const u = `data:image/jpeg;base64,${out.base64}`;
+    if (u.length <= opts.maxChars) return u;
+  }
+  throw new Error('ছবিটা যথেষ্ট ছোট করা গেল না');
+}
+
 /** Pictures saved on the site as "/Cooking/..." load from the live site. */
 export function displayImageUrl(url: string | undefined | null): string {
   const u = (url || '').trim();
