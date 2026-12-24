@@ -105,19 +105,23 @@ function FeedCheck() {
   const [text, setText] = useState('সাইটের রেসিপি তালিকা পরীক্ষা চলছে…');
   useEffect(() => {
     const read = async (base: string) => {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 25_000);
       try {
-        const res = await fetch(`${base}/feeds/posts/default?max-results=150&alt=json`);
+        const res = await fetch(`${base}/feeds/posts/default?max-results=150&alt=json`, { signal: stop.signal });
         if (!res.ok) return `HTTP${res.status}`;
         const j = (await res.json()) as { feed?: { entry?: unknown[] } };
         return `ok:${j.feed?.entry?.length ?? 0}`;
       } catch (e) {
         return `fail:${(e instanceof Error ? e.message : String(e)).replace(/\s+/g, '_').slice(0, 80)}`;
+      } finally {
+        clearTimeout(timer);
       }
     };
     (async () => {
       if (canonicalBlogUrl(BLOGSPOT_URL) !== SITE_URL || canonicalBlogUrl('https://www.rannashikhun.com/') !== SITE_URL) throw new Error('canonical');
-      const site = await read(SITE_URL);
-      const old = await read(BLOGSPOT_URL);
+      console.log('FEEDSTEP start');
+      const [site, old] = await Promise.all([read(SITE_URL), read(BLOGSPOT_URL)]);
       const line = `FEEDCHECK ${site.startsWith('ok:') ? 'OK' : 'ERR'} site=${site} blogspot=${old}`;
       console.log(line);
       setText(line);

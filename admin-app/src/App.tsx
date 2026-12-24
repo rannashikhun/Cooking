@@ -36,7 +36,7 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const read = (url: string | null | undefined) => {
-      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts)$/.exec(url) : null;
+      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts|feed|plan|category)$/.exec(url) : null;
       if (m) setLayoutCheck(m[1]);
     };
     void Linking.getInitialURL().then(read);

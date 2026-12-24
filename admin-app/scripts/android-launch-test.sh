@@ -120,7 +120,8 @@ FLINE=$(adb logcat -d | grep "FEEDCHECK" | tail -1)
 echo "Site feed check: $FLINE"
 case "$FLINE" in
   *"FEEDCHECK OK"*) ;;
-  *) echo "::error::The site's recipe feed could not be read on the phone: $FLINE"; exit 1 ;;
+  *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|FEEDSTEP" | tail -30 || true
+     echo "::error::The site's recipe feed could not be read on the phone: $FLINE"; exit 1 ;;
 esac
 
 # The new plan editor (yearly plan) and the category editor with icons: they open on the phone without closing the app.
