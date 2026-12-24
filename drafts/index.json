@@ -117,5 +117,12 @@
     "isPremium": false,
     "coverImage": "00-cover.jpg",
     "addedAt": "2026-12-24T15:09:46Z"
+  },
+  {
+    "slug": "egg-roll-in-bag",
+    "title": "ব্যাগে বানানো ডিমের রোল",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T15:25:33Z"
   }
 ]
