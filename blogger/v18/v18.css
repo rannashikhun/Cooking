@@ -1,0 +1,3 @@
+/* v18 (2026-12-24): home category circles - PC (901px+) shows 5 in one row, most recipes first; mobile shows all */
+@media (min-width:901px){.rs-v-cats{grid-template-columns:repeat(5,minmax(0,1fr))}.rs-v-cats .rs-v-more{display:none}}
+/* v18 end */
