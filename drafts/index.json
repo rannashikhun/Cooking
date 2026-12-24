@@ -75,5 +75,26 @@
     "isPremium": false,
     "coverImage": "00-cover.jpg",
     "addedAt": "2026-12-24T07:25:00Z"
+  },
+  {
+    "slug": "folded-four-section-omelette",
+    "title": "চার রঙের ভাঁজ করা অমলেট",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T14:50:05Z"
+  },
+  {
+    "slug": "cheesy-poached-egg-cups",
+    "title": "চিজ আর পার্সলে পাতায় ভাপা ডিমের কাপ",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T14:50:05Z"
+  },
+  {
+    "slug": "egg-omelette-cheese-toast",
+    "title": "এক প্যানে ডিম-পাউরুটির চিজ স্যান্ডউইচ",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T14:50:05Z"
   }
 ]
