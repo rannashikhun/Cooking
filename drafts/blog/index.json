@@ -1,5 +1,40 @@
 [
   {
+    "slug": "blog-fridge-organizing",
+    "title": "ফ্রিজ গুছিয়ে রাখার সহজ নিয়ম: কোন খাবার কোথায় রাখবেন",
+    "category": "রান্নাঘর ও বাজার",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "blog-bangali-bharta",
+    "title": "বাঙালির ভর্তা: অল্প উপকরণে নানা রকম স্বাদ",
+    "category": "ঘরোয়া রান্না",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "blog-kitchen-safety",
+    "title": "রান্নাঘরে গ্যাস আর আগুনের নিরাপত্তা: যে নিয়মগুলো সবার জানা দরকার",
+    "category": "রান্নাঘর ও বাজার",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "blog-healthy-breakfast",
+    "title": "ব্যস্ত সকালেও ঘরে বানানো পুষ্টিকর নাস্তা",
+    "category": "স্বাস্থ্যকর খাবার",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "blog-surprise-guests",
+    "title": "হঠাৎ মেহমান এলে: ঘরে থাকা উপকরণে সহজ আপ্যায়ন",
+    "category": "পরিবারের খাবার",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
     "slug": "blog-winter-pitha",
     "title": "শীতের পিঠা: বাংলার ঘরে ঘরে উৎসবের স্বাদ",
     "category": "উৎসবের রান্না",

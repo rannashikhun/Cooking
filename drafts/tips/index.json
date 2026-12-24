@@ -1,5 +1,40 @@
 [
   {
+    "slug": "tip-milk-boil-over",
+    "title": "দুধ জ্বাল দেওয়ার সময় উথলে পড়া আর তলায় লেগে যাওয়া ঠেকানোর উপায়",
+    "category": "রান্নার কৌশল",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "tip-thicken-gravy",
+    "title": "তরকারির ঝোল পাতলা হয়ে গেলে ঘন করার সহজ উপায়",
+    "category": "রান্নাঘরের সমাধান",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "tip-green-vegetables",
+    "title": "সবজির সবুজ রং আর স্বাদ ঠিক রেখে রান্নার কৌশল",
+    "category": "রান্নার কৌশল",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "tip-cut-veg-browning",
+    "title": "আলু, বেগুন আর আপেল কাটার পর কালো হয়ে যাওয়া ঠেকানোর উপায়",
+    "category": "রান্নাঘরের সমাধান",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
+    "slug": "tip-too-much-chili",
+    "title": "তরকারিতে ঝাল বেশি হয়ে গেলে যা করবেন",
+    "category": "রান্নাঘরের সমাধান",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-24T17:00:00Z"
+  },
+  {
     "slug": "tip-crispy-beresta",
     "title": "পেঁয়াজ বেরেস্তা মচমচে ও সোনালি করার সহজ কৌশল",
     "category": "রান্নার কৌশল",
