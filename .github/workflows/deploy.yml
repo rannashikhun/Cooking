@@ -23,23 +23,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
-
-      - name: Build for GitHub Pages
-        env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_SITE_URL: ${{ steps.pages.outputs.origin }}${{ steps.pages.outputs.base_path }}
-        run: npm run build
+      # The old React site is retired: the site is now one page that points to
+      # www.rannashikhun.com and the app. Recipe pictures, the app preview and
+      # privacy.html in public/ are still published as before.
+      - name: Build one-page site
+        run: bash onepage/build.sh
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

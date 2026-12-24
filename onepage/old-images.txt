@@ -1,0 +1,11 @@
+# Pictures the old site built with a hashed name; app blog posts still load some of them from /Cooking/assets/.
+recipe_alur_dom_1794567377865.jpg recipe_alur_dom_1794567377865-o1EuW8Cn.jpg
+recipe_bengali_mishti_1794567379192.jpg recipe_bengali_mishti_1794567379192-HMc4PlJD.jpg
+recipe_chicken_biryani_1794567378232.jpg recipe_chicken_biryani_1794567378232-Bl9v0Beo.jpg
+recipe_chingri_malai_1794567377635.jpg recipe_chingri_malai_1794567377635-B9U5RCdA.jpg
+recipe_ilish_shorshe_1794567378922.jpg recipe_ilish_shorshe_1794567378922-D9qIH1_U.jpg
+recipe_mutton_curry_1794567377270.jpg recipe_mutton_curry_1794567377270-BJwrF9-K.jpg
+step_final_garnish_1794570856999.jpg step_final_garnish_1794570856999-BZ-7Zkbc.jpg
+step_marinate_spices_1794570856893.jpg step_marinate_spices_1794570856893-DJb_W1Hc.jpg
+step_simmer_gravy_1794570856961.jpg step_simmer_gravy_1794570856961-CKWnKyWs.jpg
+step_tempering_oil_1794570856784.jpg step_tempering_oil_1794570856784-CAlG8Kun.jpg
