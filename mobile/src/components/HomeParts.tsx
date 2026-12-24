@@ -76,14 +76,46 @@ export function SectionHead({
   );
 }
 
-/** Each question is two fixed lines, so no single word is ever left alone on a new line. */
-function greeting(): { hello: string; ask: [string, string] } {
+/** Each question is one line; HeroAsk shrinks it to fit the width, so it never wraps. */
+function greeting(): { hello: string; ask: string } {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return { hello: 'শুভ সকাল', ask: ['সকালের নাস্তায়', 'আজ কী বানাবেন?'] };
-  if (h >= 12 && h < 16) return { hello: 'শুভ দুপুর', ask: ['দুপুরের খাবারে', 'আজ কী রান্না হবে?'] };
-  if (h >= 16 && h < 18) return { hello: 'শুভ বিকেল', ask: ['বিকেলের নাস্তায়', 'মজার কিছু হোক!'] };
-  if (h >= 18 && h < 21) return { hello: 'শুভ সন্ধ্যা', ask: ['রাতের খাবারে', 'আজ কী রান্না করবেন?'] };
-  return { hello: 'শুভ রাত্রি', ask: ['কাল কী রান্না করবেন?', 'আজই দেখে রাখুন'] };
+  if (h >= 5 && h < 12) return { hello: 'শুভ সকাল', ask: 'সকালের নাস্তায় আজ কী বানাবেন?' };
+  if (h >= 12 && h < 16) return { hello: 'শুভ দুপুর', ask: 'দুপুরের খাবারে আজ কী রান্না হবে?' };
+  if (h >= 16 && h < 18) return { hello: 'শুভ বিকেল', ask: 'বিকেলের নাস্তায় মজার কিছু হোক!' };
+  if (h >= 18 && h < 21) return { hello: 'শুভ সন্ধ্যা', ask: 'রাতের খাবারে আজ কী রান্না করবেন?' };
+  return { hello: 'শুভ রাত্রি', ask: 'কাল কী রান্না করবেন? আজই দেখে রাখুন' };
+}
+
+/**
+ * The home question on a single line. A hidden copy measures the text at full
+ * size, and the shown copy gets a font size that fits the width it has. This
+ * works the same on phones and in the browser preview (where
+ * adjustsFontSizeToFit does nothing).
+ */
+function HeroAsk({ text }: { text: string }) {
+  const FULL = 21;
+  const [box, setBox] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const size = box > 0 && natural > 0 ? Math.max(13, Math.min(FULL, Math.floor((FULL * (box - 2)) / natural * 10) / 10)) : FULL;
+  const style = { fontFamily: 'NotoSerifBengali_700Bold', color: LOOK.ink } as const;
+  return (
+    <View style={{ paddingRight: 44 }}>
+      <View style={{ width: '100%' }} onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
+        <Text numberOfLines={1} style={[style, { fontSize: size, lineHeight: Math.round(size * 1.48) }]}>
+          {text}
+        </Text>
+      </View>
+      {/* Hidden full-size copy, only to measure the text's natural width */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 2000, opacity: 0 }} aria-hidden>
+        <Text
+          style={[style, { fontSize: FULL, lineHeight: 31, alignSelf: 'flex-start' }]}
+          onLayout={(e) => setNatural(e.nativeEvent.layout.width)}
+        >
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -147,19 +179,7 @@ export function HomeHero({
             {g.hello}
           </T>
         </View>
-        <View style={{ paddingRight: 56 }}>
-          {g.ask.map((line) => (
-            <Text
-              key={line}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-              style={{ fontFamily: 'NotoSerifBengali_700Bold', fontSize: 21, lineHeight: 31, color: LOOK.ink }}
-            >
-              {line}
-            </Text>
-          ))}
-        </View>
+        <HeroAsk text={g.ask} />
         <T size={13} color={LOOK.muted} style={{ marginTop: -2, paddingRight: 40 }}>
           {theme.tagline || 'ঘরে বসে সহজে রান্না শিখুন'}
         </T>
