@@ -96,5 +96,19 @@
     "isPremium": false,
     "coverImage": "00-cover.jpg",
     "addedAt": "2026-12-24T14:50:05Z"
+  },
+  {
+    "slug": "triple-layer-egg-sandwich",
+    "title": "তিন স্তরের ডিম-পাউরুটির স্যান্ডউইচ",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T15:08:23Z"
+  },
+  {
+    "slug": "ham-cheese-stuffed-omelette",
+    "title": "ভেতরে সালামি-চিজ ভরা বড় অমলেট",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-24T15:08:23Z"
   }
 ]
