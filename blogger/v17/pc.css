@@ -1,0 +1,14 @@
+/* v17: night mode + language buttons on PC too */
+@media (min-width:901px){
+.rs-header .rs-tg,.rs-header .rs-lg{display:flex!important;flex:none;width:38px;height:38px;margin:0 0 0 -12px;padding:0;border:1px solid var(--v-line);background:#FFF7EE;color:#2C1108;border-radius:999px;align-items:center;justify-content:center;cursor:pointer;transition:border-color .15s,background .15s}
+.rs-header .rs-lg{margin-left:-16px}
+.rs-header .rs-tg:hover,.rs-header .rs-lg:hover{border-color:var(--v-orange);background:#FFF0E3}
+.rs-header .rs-tg .rs-svg{width:19px;height:19px}
+.rs-header .rs-lg span{display:inline-block;font:700 12.5px/1 'Hind Siliguri',system-ui,sans-serif;color:#1B4D24;letter-spacing:.2px}
+.rs-header .rs-app-cta{order:3}
+}
+@media (min-width:1101px) and (max-width:1199px){.rs-header .rs-search{width:170px}}
+@media (min-width:901px) and (max-width:1100px){
+.rs-header .rs-app-cta{font-size:0;gap:0;padding:0;width:40px;height:40px;justify-content:center}
+.rs-header .rs-app-cta .rs-svg{width:19px;height:19px}
+}

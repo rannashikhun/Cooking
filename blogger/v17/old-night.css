@@ -1,0 +1,10 @@
+/* night mode */
+html.rs-dark{filter:invert(1) hue-rotate(180deg);background:#fff}
+html.rs-dark body{background:#F1F1EE}
+html.rs-dark img,html.rs-dark video,html.rs-dark iframe,html.rs-dark picture,html.rs-dark canvas,html.rs-dark ins.adsbygoogle,html.rs-dark .rs-logo,html.rs-dark [style*="background-image"],html.rs-dark #rs-side-cats i,html.rs-dark .rs-v-cat i,html.rs-dark .rs-footer,html.rs-dark .rs-hero-home,html.rs-dark .rs-prem-hero{filter:invert(1) hue-rotate(180deg)}
+html.rs-dark picture img,html.rs-dark ins.adsbygoogle iframe,html.rs-dark .rs-footer img,html.rs-dark .rs-footer .rs-logo,html.rs-dark .rs-hero-home img,html.rs-dark .rs-hero-home .rs-logo,html.rs-dark .rs-prem-hero img,html.rs-dark .rs-prem-hero .rs-logo,html.rs-dark [style*="background-image"] img{filter:none}
+html.rs-dark *{box-shadow:none!important}
+html.rs-dark .rs-drawer-bg,html.rs-dark .rs-as-bg{background:rgba(255,255,255,.55)!important}
+html.rs-dark .rs-header .rs-brand .rs-b1{color:#3A2216}
+html.rs-dark .rs-prem-band{filter:invert(1) hue-rotate(180deg)}
+html.rs-dark .rs-prem-band img{filter:none}
