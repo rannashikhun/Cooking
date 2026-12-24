@@ -1,0 +1,20 @@
+name: Diag feed (temporary)
+on:
+  push:
+    branches: [claude/project-thread-ffcith]
+    paths: [".github/workflows/diag-feed.yml", "admin-app/scripts/diag/**"]
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          git fetch origin mobile-app
+          git show origin/mobile-app:mobile/src/lib/blogger.ts | sed "s/^import { Platform } from 'react-native';/const Platform = { OS: 'node' };/" > /tmp/blogger.ts
+          npx -y tsx@4 -e "import('/tmp/blogger.ts').then(m=>{})" || true
+          cat > /tmp/run.mjs <<'X'
+          X
+          DUMP='টমেটোর রিংয়ে' npx -y tsx@4 admin-app/scripts/diag/feed-check.mjs /tmp/blogger.ts
