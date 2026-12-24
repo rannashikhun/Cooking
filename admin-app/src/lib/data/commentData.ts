@@ -29,6 +29,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -68,6 +69,8 @@ export interface AdminComment {
   replyToName: string;
   createdAt: unknown;
   hidden: boolean;
+  /** Written from the admin app (see replyAsAdmin). */
+  byAdmin: boolean;
 }
 
 const s = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -85,6 +88,7 @@ function toComment(recipeId: string, id: string, d: Record<string, unknown>): Ad
     replyToName: s(d.replyToName, 100),
     createdAt: d.createdAt,
     hidden: d.hidden === true,
+    byAdmin: d.byAdmin === true,
   };
 }
 
@@ -146,6 +150,81 @@ export async function deleteCommentById(recipeId: string, id: string): Promise<n
   replies.docs.forEach((d) => b.delete(d.ref));
   await b.commit();
   return replies.size;
+}
+
+// ---------- Replies from the admin ----------
+
+/** The name an admin reply shows in the app. */
+export const ADMIN_REPLY_NAME = 'রান্না শিখুন (অ্যাডমিন)';
+const ID_OK = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * Replies to a comment as the admin. It is saved like a reply written in the app (same fields, under the same top
+ * comment), so the app shows it under that comment straight away, and the person gets the app's usual
+ * "new reply" notification.
+ *
+ * It also asks to mark the reply byAdmin: true, so an updated app can show an "অ্যাডমিন" badge. Until the
+ * database rules allow that field (admin-app/handoff/README-admin-comment-reply.md) the reply is saved without it.
+ */
+export async function replyAsAdmin(
+  to: AdminComment,
+  text: string,
+  recipeTitle: string
+): Promise<{ reply: AdminComment; badge: boolean; notified: boolean }> {
+  const { db, auth, paths } = fb();
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('আবার লগইন করুন।');
+  const clean = text.trim().slice(0, 1000);
+  if (clean.length < 2) throw new Error('কমপক্ষে ২ অক্ষরের উত্তর লিখুন।');
+  const rootId = to.parentCommentId || to.id;
+  const id = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const base: Record<string, unknown> = {
+    authorUid: uid,
+    authorName: ADMIN_REPLY_NAME,
+    text: clean,
+    parentCommentId: rootId,
+    replyToName: (to.authorName || 'সদস্য').slice(0, 100),
+    createdAt: serverTimestamp(),
+  };
+  if (ID_OK.test(to.authorUid)) base.replyToUid = to.authorUid;
+  const ref = doc(commentsOf(to.recipeId), id);
+  let badge = true;
+  try {
+    await setDoc(ref, { ...base, byAdmin: true });
+  } catch (e) {
+    if (!String((e as { code?: string })?.code || '').includes('permission-denied')) throw e;
+    badge = false;
+    await setDoc(ref, base);
+  }
+
+  // The same notice the app sends when someone replies (not to yourself).
+  let notified = false;
+  if (ID_OK.test(to.authorUid) && to.authorUid !== uid) {
+    const dish = (recipeTitle || 'একটি রেসিপি').slice(0, 70);
+    try {
+      await setDoc(doc(db, paths.users, to.authorUid, 'notifications', `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`), {
+        type: 'comment_reply',
+        title: 'আপনার মন্তব্যে নতুন রিপ্লাই এসেছে',
+        message: `রান্না শিখুন "${dish}"-এ আপনার মন্তব্যের উত্তর দিয়েছে: "${clean.slice(0, 120)}"`.slice(0, 400),
+        recipeId: to.recipeId.slice(0, 128),
+        senderUid: uid,
+        senderName: ADMIN_REPLY_NAME,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      });
+      notified = true;
+    } catch {
+      // The reply is there; only the notice didn't go.
+    }
+  }
+
+  return {
+    reply: {
+      ...toComment(to.recipeId, id, { ...base, byAdmin: badge, createdAt: Timestamp.now() }),
+    },
+    badge,
+    notified,
+  };
 }
 
 // ---------- Recipes, as the app sees them ----------

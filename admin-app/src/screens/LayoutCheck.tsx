@@ -11,6 +11,9 @@ import { blogRecipes, countComments, parseReportMessage } from '../lib/data/comm
 import { loadConnection } from '../lib/connection';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
+import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { replyMailto, type ContactMessage } from '../lib/data/contactData';
+import { Timestamp } from 'firebase/firestore';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { SideDrawer } from './Shell';
@@ -86,7 +89,7 @@ function CommentsCheck() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
       <T size={13}>{text}</T>
-      {pick ? <RecipeCommentsSheet recipeId={pick.id} title={pick.title} onClose={() => undefined} /> : null}
+      {pick ? <RecipeCommentsSheet recipeId={pick.id} title={pick.title} onClose={() => undefined} testReply /> : null}
     </View>
   );
 }
@@ -163,7 +166,23 @@ function PostsCheck() {
   );
 }
 
+/** show=contact: the "যোগাযোগ বার্তা" page with made-up messages (reads and changes nothing). */
+const SAMPLE_CONTACT: ContactMessage[] = [
+  { id: 'm1', name: 'পরীক্ষা', email: 'test@example.com', subject: 'পরীক্ষা', message: 'এটা একটা পরীক্ষার বার্তা। রেসিপিগুলো খুব ভালো লাগে, আরও মাছের রেসিপি দিলে খুশি হব।', status: 'unread', createdAt: Timestamp.now() },
+  { id: 'm2', name: 'রহিম', email: 'rahim@example.com', subject: 'মেম্বারশিপ', message: 'পেমেন্ট করার পর প্রিমিয়াম চালু হতে কত সময় লাগে?', status: 'read', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000) },
+];
+
+function ContactCheck() {
+  useEffect(() => {
+    const url = replyMailto(SAMPLE_CONTACT[0]);
+    const ok = url.startsWith('mailto:test@example.com?subject=Re%3A%20');
+    console.log(ok ? `CONTACTCHECK OK messages=${SAMPLE_CONTACT.length}` : `CONTACTCHECK ERR mailto=${url.slice(0, 80)}`);
+  }, []);
+  return <ContactMessagesScreen go={() => undefined} sample={SAMPLE_CONTACT} />;
+}
+
 export function LayoutCheck({ show }: { show: string }) {
+  if (show === 'contact') return <ContactCheck />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;
   if (show === 'postdraft') return <PostDraftCheck />;

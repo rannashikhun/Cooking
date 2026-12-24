@@ -3,11 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { readAppConfig } from '../lib/data/appConfigData';
 import {
+  ADMIN_REPLY_NAME,
   RulesNotReady,
   appRecipes,
   countComments,
   deleteComment,
   listComments,
+  replyAsAdmin,
   setCommentHidden,
   type AdminComment,
   type CommentRecipe,
@@ -81,7 +83,7 @@ export function CommentsScreen(_: SectionProps) {
   return (
     <Page
       title="মন্তব্য"
-      subtitle="অ্যাপে রেসিপির নিচে যে মন্তব্য আসে, সেগুলো এখানে পড়ুন। খারাপ মন্তব্য লুকিয়ে রাখুন বা মুছে ফেলুন।"
+      subtitle="অ্যাপে রেসিপির নিচে যে মন্তব্য আসে, সেগুলো এখানে পড়ুন ও উত্তর দিন। খারাপ মন্তব্য লুকিয়ে রাখুন বা মুছে ফেলুন।"
       right={<Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" disabled={loading || counting} onPress={() => void load(true)} />}
     >
       {error ? <Note tone="error" text={error} /> : null}
@@ -159,6 +161,7 @@ export function RecipeCommentsSheet({
   onClose,
   onCount,
   onAction,
+  testReply,
 }: {
   recipeId: string;
   title: string;
@@ -166,18 +169,31 @@ export function RecipeCommentsSheet({
   onClose: () => void;
   onCount?: (n: number) => void;
   onAction?: (commentId: string, action: 'hidden' | 'shown' | 'deleted') => void;
+  /** Phone test only: opens the reply box under the first comment, sends nothing. */
+  testReply?: boolean;
 }) {
   const ui = useUi();
   const [list, setList] = useState<AdminComment[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [viewing, setViewing] = useState('');
+  const [replyTo, setReplyTo] = useState<AdminComment | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
     try {
       const l = await listComments(recipeId);
       setList(l);
+      if (testReply) {
+        const first = l.find((c) => !c.parentCommentId && !c.hidden);
+        if (first) {
+          setReplyTo(first);
+          setReplyText('পরীক্ষার উত্তর, পাঠানো হবে না');
+        }
+        console.log(`REPLYCHECK OK comments=${l.length} replyBox=${first ? 'open' : 'none'}`);
+      }
       onCount?.(l.length);
     } catch (e) {
       setError(errText(e));
@@ -236,6 +252,46 @@ export function RecipeCommentsSheet({
     }
   };
 
+  const sendReply = async () => {
+    if (!replyTo) return;
+    setSending(true);
+    try {
+      const r = await replyAsAdmin(replyTo, replyText, title);
+      setList((l) => {
+        const next = [r.reply, ...(l || [])];
+        onCount?.(next.length);
+        return next;
+      });
+      setReplyTo(null);
+      setReplyText('');
+      ui.toast(`উত্তর অ্যাপে ${r.reply.replyToName}-এর মন্তব্যের নিচে দেখাবে${r.notified ? ', আর তিনি নোটিফিকেশন পাবেন' : ''}।`);
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const replyBox = (c: AdminComment) =>
+    replyTo?.id === c.id ? (
+      <View style={{ marginTop: 10 }}>
+        <Field
+          label={`${c.authorName}-কে উত্তর দিন`}
+          value={replyText}
+          onChange={setReplyText}
+          placeholder="আপনার উত্তর লিখুন"
+          multiline
+          max={1000}
+          minHeight={70}
+          autoCapitalize="sentences"
+        />
+        <Row style={{ justifyContent: 'flex-end' }}>
+          <Btn label="বাতিল" kind="ghost" small disabled={sending} onPress={() => setReplyTo(null)} />
+          <Btn label="উত্তর পাঠান" icon="send" small busy={sending} disabled={replyText.trim().length < 2 || replyText.length > 1000} onPress={() => void sendReply()} />
+        </Row>
+      </View>
+    ) : null;
+
   const item = (c: AdminComment, reply = false) => {
     const focus = c.id === focusId;
     return (
@@ -259,6 +315,7 @@ export function RecipeCommentsSheet({
                 {c.authorName}
               </T>
               <Muted size={11}>{bnDate(c.createdAt, true)}</Muted>
+              {c.byAdmin || c.authorName === ADMIN_REPLY_NAME ? <Badge label="অ্যাডমিন" tone="blue" /> : null}
               {c.hidden ? <Badge label="লুকানো" tone="gray" /> : null}
               {focus ? <Badge label="রিপোর্ট করা" tone="red" /> : null}
             </Row>
@@ -276,6 +333,19 @@ export function RecipeCommentsSheet({
           </View>
         </Row>
         <Row style={{ justifyContent: 'flex-end', marginTop: 8 }} wrap>
+          {!c.hidden && replyTo?.id !== c.id ? (
+            <Btn
+              label="উত্তর দিন"
+              icon="corner-down-right"
+              kind="secondary"
+              small
+              disabled={!!busy || sending}
+              onPress={() => {
+                setReplyTo(c);
+                setReplyText('');
+              }}
+            />
+          ) : null}
           <Btn
             label={c.hidden ? 'আবার দেখান' : 'লুকান'}
             icon={c.hidden ? 'eye' : 'eye-off'}
@@ -287,6 +357,7 @@ export function RecipeCommentsSheet({
           />
           <Btn label="মুছুন" icon="trash-2" kind="danger" small disabled={!!busy} onPress={() => void remove(c)} />
         </Row>
+        {replyBox(c)}
       </View>
     );
   };

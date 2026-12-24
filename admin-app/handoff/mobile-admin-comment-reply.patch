@@ -1,0 +1,52 @@
+diff --git a/mobile/firebase/firestore.rules b/mobile/firebase/firestore.rules
+index 624c6fd..edae789 100644
+--- a/mobile/firebase/firestore.rules
++++ b/mobile/firebase/firestore.rules
+@@ -270,7 +270,7 @@ service cloud.firestore {
+       return data.keys().hasAll(['authorUid', 'authorName', 'text', 'createdAt']) &&
+         data.keys().hasOnly([
+           'authorUid', 'authorName', 'authorPhotoUrl', 'text',
+-          'parentCommentId', 'replyToUid', 'replyToName', 'imageUrl', 'createdAt'
++          'parentCommentId', 'replyToUid', 'replyToName', 'imageUrl', 'byAdmin', 'createdAt'
+         ]) &&
+         isValidId(data.authorUid) &&
+         data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+@@ -717,6 +717,8 @@ service cloud.firestore {
+         allow create: if isValidId(recipeId) && isValidId(commentId) && isSignedIn() &&
+           isValidRecipeComment(incoming()) &&
+           incoming().authorUid == request.auth.uid &&
++          // byAdmin marks a reply written from the admin app; only an admin may set it.
++          (!('byAdmin' in incoming()) || (incoming().byAdmin == true && isAdmin())) &&
+           incoming().createdAt == request.time;
+         // Admin can hide a comment (hidden: true) or show it again; nothing else about a comment can change.
+         allow update: if isValidId(commentId) && isAdmin() &&
+diff --git a/mobile/src/components/Comments.tsx b/mobile/src/components/Comments.tsx
+index 82e6647..19ce5e1 100644
+--- a/mobile/src/components/Comments.tsx
++++ b/mobile/src/components/Comments.tsx
+@@ -142,6 +142,12 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
+         <View style={{ backgroundColor: '#F7F5F0', borderRadius: 14, borderTopLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>
+           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+             <T bold size={13}>{c.authorName}</T>
++            {c.byAdmin === true ? (
++              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
++                <Ionicons name="shield-checkmark" size={10} color="#FFFFFF" />
++                <T bold size={10} color="#FFFFFF">অ্যাডমিন</T>
++              </View>
++            ) : null}
+             <T muted size={11}>{timeAgo(c.createdAt)}</T>
+           </View>
+           {c.replyToName && reply ? <T size={12} color={colors.primary}>@{c.replyToName}</T> : null}
+diff --git a/mobile/src/lib/types.ts b/mobile/src/lib/types.ts
+index 3b7fe7e..823d9ec 100644
+--- a/mobile/src/lib/types.ts
++++ b/mobile/src/lib/types.ts
+@@ -95,6 +95,8 @@ export interface RecipeComment {
+   createdAt?: unknown;
+   /** Set by the admin app: the comment stays in the database but the app doesn't show it. */
+   hidden?: boolean;
++  /** A reply written from the admin app (only an admin can set this). */
++  byAdmin?: boolean;
+ }
+ 
+ export interface RecipeHistoryEntry {

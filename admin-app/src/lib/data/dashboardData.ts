@@ -41,6 +41,13 @@ export async function countNewUsers(days: number): Promise<Num> {
   return wrap(async () => (await getCountFromServer(query(collection(db, paths.users), where('createdAt', '>=', since)))).data().count);
 }
 
+/** New users since midnight today, Bangladesh time (the day the app and the rules count). */
+export async function countNewUsersToday(): Promise<Num> {
+  const { db, paths } = fb();
+  const since = Timestamp.fromMillis(dhakaDayNum() * 86_400_000 - 6 * 3600 * 1000);
+  return wrap(async () => (await getCountFromServer(query(collection(db, paths.users), where('createdAt', '>=', since)))).data().count);
+}
+
 export async function countRecipes(premium?: boolean): Promise<Num> {
   const { db, paths } = fb();
   const base = collection(db, paths.recipes);

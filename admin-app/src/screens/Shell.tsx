@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
 import { C, IconBtn, Muted, T, useWide, type IconName } from '../ui/kit';
+import { toBn } from '../lib/format';
 import { DashboardScreen } from './DashboardScreen';
 import { VisitorsScreen } from './VisitorsScreen';
 import { CustomizeScreen } from './CustomizeScreen';
@@ -16,13 +17,15 @@ import { PostsScreen } from './PostsScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { CommentsScreen } from './CommentsScreen';
+import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { countUnreadContactMessages } from '../lib/data/contactData';
 import { PeopleScreen } from './PeopleScreen';
 import { PlansScreen } from './PlansScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 
-export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'contact' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -39,6 +42,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
   { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
   { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, Comp: ReportsScreen },
   { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, Comp: CommentsScreen },
+  { key: 'contact', label: 'যোগাযোগ বার্তা', icon: 'mail', adminOnly: true, Comp: ContactMessagesScreen },
   { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
   { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
   { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
@@ -53,6 +57,18 @@ export function Shell() {
   const allowed = SECTIONS.filter((x) => role === 'admin' || !x.adminOnly);
   const [current, setCurrent] = useState<SectionKey>(allowed[0].key);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Unread contact-form messages, shown beside "যোগাযোগ বার্তা" (one read each time a page is opened).
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (role !== 'admin') return;
+    let gone = false;
+    countUnreadContactMessages()
+      .then((n) => !gone && setUnread(n))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [role, current]);
   const sec = allowed.find((x) => x.key === current) ?? allowed[0];
   const go = (k: SectionKey) => {
     setCurrent(k);
@@ -92,9 +108,16 @@ export function Shell() {
               })}
             >
               <Feather name={x.icon} size={18} color={on ? '#E3C77E' : '#B9CFBE'} />
-              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'}>
+              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }}>
                 {x.label}
               </T>
+              {x.key === 'contact' && unread > 0 ? (
+                <View style={{ minWidth: 22, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, backgroundColor: '#D9B25C', alignItems: 'center' }}>
+                  <T size={12} weight="bold" color="#2B2B2B">
+                    {toBn(unread)}
+                  </T>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}

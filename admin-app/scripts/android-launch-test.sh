@@ -71,6 +71,7 @@ case "$CLINE" in
   *"COMMENTSCHECK OK"*) ;;
   *) echo "::error::The comments page check did not work on the phone: $CLINE"; exit 1 ;;
 esac
+echo "Reply box check: $(adb logcat -d | grep "REPLYCHECK" | tail -1)"
 
 # Tips and blog drafts check: opens two made-up drafts from admin-app/test-fixtures the way "খসড়া টিপস ও ব্লগ" does.
 adb shell am force-stop "$PKG"
@@ -106,6 +107,22 @@ case "$SLINE" in
   *)
     adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|POSTSSTEP" | tail -40 || true
     echo "::error::The tips and blog page did not work on the phone: $SLINE"; exit 1 ;;
+esac
+# "যোগাযোগ বার্তা": the contact messages page and one message open, with made-up messages (reads nothing).
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=contact' $PKG" >/dev/null
+for i in $(seq 1 20); do
+  sleep 3
+  adb logcat -d | grep -q "CONTACTCHECK" && break
+done
+sleep 3
+adb exec-out screencap -p > "$OUT/layout-contact.png" || true
+MLINE=$(adb logcat -d | grep "CONTACTCHECK" | tail -1)
+echo "Contact messages check: $MLINE"
+case "$MLINE" in
+  *"CONTACTCHECK OK"*) ;;
+  *) echo "::error::The contact messages page did not work on the phone: $MLINE"; exit 1 ;;
 esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 

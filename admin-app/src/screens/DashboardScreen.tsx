@@ -4,6 +4,7 @@ import {
   adUnlocksToday,
   countCategories,
   countNewUsers,
+  countNewUsersToday,
   countRecipes,
   countUsers,
   memberSummary,
@@ -17,9 +18,8 @@ import {
 } from '../lib/data/dashboardData';
 import { watchAppConfig, type ConfigState } from '../lib/data/appConfigData';
 import { bnDate, bnNum, taka, TIER_LABEL, toBn } from '../lib/format';
-import { Badge, Btn, Card, Grid, H2, Loading, Muted, Note, Page, Row, Stat, T, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Grid, H2, Loading, Muted, Note, Page, Row, Stat, T, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
-import { UsageCard } from './UsageCard';
 
 const show = (n: Num | undefined) => (n ? (n.value === null ? '—' : bnNum(n.value)) : '…');
 const showTaka = (n: Num | undefined) => (n ? (n.value === null ? '—' : taka(n.value)) : '…');
@@ -27,6 +27,7 @@ const showTaka = (n: Num | undefined) => (n ? (n.value === null ? '—' : taka(n
 interface Data {
   users?: Num;
   new7?: Num;
+  new30?: Num;
   newToday?: Num;
   recipes?: Num;
   premium?: Num;
@@ -51,7 +52,8 @@ export function DashboardScreen({ go }: SectionProps) {
     await Promise.all([
       countUsers().then(put('users')),
       countNewUsers(7).then(put('new7')),
-      countNewUsers(1).then(put('newToday')),
+      countNewUsers(30).then(put('new30')),
+      countNewUsersToday().then(put('newToday')),
       countRecipes().then(put('recipes')),
       countRecipes(true).then(put('premium')),
       countCategories().then(put('categories')),
@@ -60,7 +62,7 @@ export function DashboardScreen({ go }: SectionProps) {
       adUnlocksToday().then(put('ads')),
       siteIncome().then(put('income')),
       totalExpenses().then(put('expenses')),
-      recentUsers().then(put('recent')).catch(() => put('recent')([])),
+      recentUsers(10).then(put('recent')).catch(() => put('recent')([])),
     ]);
     setRefreshing(false);
   }, []);
@@ -92,7 +94,28 @@ export function DashboardScreen({ go }: SectionProps) {
         </Grid>
 
         <Grid min={340}>
-          <UsageCard />
+          <Card>
+            <H2 right={<Btn small kind="ghost" label="সব দেখুন" onPress={() => go('people')} />}>নতুন ইউজার</H2>
+            <Row style={{ marginBottom: 6 }}>
+              <NewCount label="আজ" n={d.newToday} />
+              <NewCount label="৭ দিনে" n={d.new7} />
+              <NewCount label="৩০ দিনে" n={d.new30} />
+            </Row>
+            <Muted size={12}>সবশেষে যোগ দিয়েছেন</Muted>
+            {!d.recent ? <Loading /> : d.recent.length === 0 ? <Muted>দেখানোর মতো কেউ নেই।</Muted> : null}
+            {d.recent?.map((u) => (
+              <Row key={u.uid} style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
+                <View style={{ flex: 1 }}>
+                  <T size={14} weight="medium" numberOfLines={1}>
+                    {u.name}
+                  </T>
+                  <Muted size={12}>{u.contact}</Muted>
+                </View>
+                {u.tier && u.tier !== 'basic' ? <Badge label={TIER_LABEL[u.tier] || u.tier} tone={u.tier === 'pro' ? 'red' : 'gold'} /> : null}
+                <Muted size={12}>{bnDate(u.createdAt, true)}</Muted>
+              </Row>
+            ))}
+          </Card>
 
           <Card>
             <H2 right={<Btn small kind="secondary" label="বদলান" icon="sliders" onPress={() => go('customize')} />}>অ্যাপের অবস্থা</H2>
@@ -136,24 +159,20 @@ export function DashboardScreen({ go }: SectionProps) {
             ))}
           </Card>
 
-          <Card>
-            <H2 right={<Btn small kind="ghost" label="সব দেখুন" onPress={() => go('people')} />}>নতুন ইউজার</H2>
-            {!d.recent ? <Loading /> : d.recent.length === 0 ? <Muted>দেখানোর মতো কেউ নেই।</Muted> : null}
-            {d.recent?.map((u) => (
-              <Row key={u.uid} style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
-                <View style={{ flex: 1 }}>
-                  <T size={14} weight="medium" numberOfLines={1}>
-                    {u.name}
-                  </T>
-                  <Muted size={12}>{u.contact}</Muted>
-                </View>
-                <Muted size={12}>{bnDate(u.createdAt)}</Muted>
-              </Row>
-            ))}
-          </Card>
 
         </Grid>
       </PageWrap>
+    </View>
+  );
+}
+
+function NewCount({ label, n }: { label: string; n: Num | undefined }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#F2F6F1' }}>
+      <T size={20} weight="bold" color={C.primary}>
+        {show(n)}
+      </T>
+      <Muted size={12}>{label}</Muted>
     </View>
   );
 }
