@@ -221,7 +221,7 @@ function EditorCheck({ which }: { which: 'plan' | 'category' }) {
     if (newPlanId('standard', 365, ['basic', 'standard', 'pro']) !== 'standard-yearly') bad.push('yearly id');
     if (newPlanId('pro', 365, ['pro-yearly']) !== 'pro-yearly-2') bad.push('second id');
     if (inferIconKey('মাছের রেসিপি') !== 'fish' || inferIconKey('বিরিয়ানি') !== 'biryani') bad.push('icon guess');
-    if (CATEGORY_ICONS.length < 15) bad.push('icon list');
+    if (CATEGORY_ICONS.length < 20 || inferIconKey('পিঠা পুলি') !== 'pitha' || inferIconKey('ডিমের রেসিপি') !== 'egg') bad.push('icon list');
     const line = `EDITORCHECK ${bad.length ? 'ERR ' + bad.join(',') : 'OK'} ${which}`;
     console.log(line);
     setText(line);

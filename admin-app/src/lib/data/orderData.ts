@@ -93,6 +93,19 @@ export async function sameTxid(o: PayOrder): Promise<PayOrder[]> {
 
 const DAY = 86_400_000;
 
+/** An order without its own recipe limit (older payment site) takes the limit of the plan it was for. */
+async function planRecipeLimit(planId: string): Promise<number | null> {
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(planId)) return null;
+  try {
+    const { db, paths } = fb();
+    const p = await getDoc(doc(db, paths.plans, planId));
+    const n = p.exists() ? p.get('recipeLimit') : null;
+    return Number.isInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** When premium would end if this order is approved now (added on top of a plan that is still running). */
 export async function approvalPreview(o: PayOrder): Promise<{ from: number; until: number; userMissing: boolean; quota: number | null }> {
   const { db, paths } = fb();
@@ -102,7 +115,8 @@ export async function approvalPreview(o: PayOrder): Promise<{ from: number; unti
   const running = u.get('subscriptionStatus') === 'active' && (u.get('subscriptionPlan') === 'standard' || u.get('subscriptionPlan') === 'pro') && !!exp && exp > Date.now();
   const from = running ? (exp as number) : Date.now();
   const used = (u.get('premiumUnlockedRecipeIds') || []).length;
-  const quota = o.recipeLimit ? Math.min(500, used + o.recipeLimit) : null;
+  const limit = o.recipeLimit ?? (await planRecipeLimit(o.planId));
+  const quota = limit ? Math.min(500, used + limit) : null;
   return { from, until: from + o.durationDays * DAY, userMissing: false, quota };
 }
 
