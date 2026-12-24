@@ -54,7 +54,31 @@ function readAdUnlocks(data: Record<string, unknown> | undefined): AdUnlocks {
 
 
 /** Notices about the website's manual payment orders are not shown in the app. */
-const HIDDEN_NOTIFICATION_TYPES = new Set(['admin_message', 'payment_approved', 'payment_rejected', 'payment_pending']);
+/**
+ * Membership notices are written by the membership site and the admin apps with prices and
+ * payment details in them. The app shows only the status, in its own words.
+ */
+const STATUS_TEXT: Record<string, { title: string; message: string }> = {
+  payment_pending: {
+    title: 'মেম্বারশিপ যাচাই হচ্ছে',
+    message: 'আপনার মেম্বারশিপের অনুরোধ পৌঁছেছে। যাচাই শেষ হলেই চালু হবে, তখন এখানে জানিয়ে দেওয়া হবে।',
+  },
+  payment_approved: {
+    title: 'মেম্বারশিপ চালু হয়েছে',
+    message: 'এখন থেকে অ্যাপে কোনো বিজ্ঞাপন দেখাবে না, আর প্রিমিয়াম রেসিপিও খুলতে পারবেন।',
+  },
+  payment_rejected: {
+    title: 'মেম্বারশিপ চালু করা যায়নি',
+    message: 'আপনার অনুরোধটি যাচাই করা যায়নি। কোনো প্রশ্ন থাকলে এডমিনকে মেসেজ করুন।',
+  },
+};
+
+function forDisplay(n: UserNotification): UserNotification {
+  const fixed = STATUS_TEXT[n.type];
+  if (fixed) return { ...n, ...fixed };
+  if (n.type === 'admin_message') return { ...n, title: n.title || 'রান্না শিখুন', message: n.message || '' };
+  return n;
+}
 
 export interface LastThread {
   text: string;
@@ -185,8 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           (snap) =>
             setNotifications(
               snap.docs
-                .map((d) => ({ id: d.id, ...(d.data() as Omit<UserNotification, 'id'>) }))
-                .filter((n) => !HIDDEN_NOTIFICATION_TYPES.has(n.type) && !n.orderId)
+                .map((d) => forDisplay({ id: d.id, ...(d.data() as Omit<UserNotification, 'id'>) }))
             ),
           () => setNotifications([])
         );

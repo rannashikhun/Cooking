@@ -121,7 +121,14 @@ function bloggerToRecipe(b: BloggerRecipe): Recipe {
  */
 function mergeRecipes(blog: BloggerRecipe[], fsPremium: Row[]): Recipe[] {
   const fs = (fsPremium as unknown as Recipe[]).filter((r) => r && r.isPremium === true);
-  const fsById = new Map(fs.map((r) => [r.id, r]));
+  // A blog post carries the recipe's id in lower case, with "r-" in front when it starts with a digit.
+  const fsById = new Map<string, Recipe>();
+  for (const r of fs) {
+    const low = String(r.id || '').toLowerCase();
+    fsById.set(r.id, r);
+    fsById.set(low, r);
+    fsById.set(`r-${low.replace(/[^a-z0-9-]/g, '-')}`.slice(0, 60), r);
+  }
   const fsByTitle = new Map(fs.map((r) => [titleKey(r.title), r]));
   const used = new Set<string>();
   const out: Recipe[] = [];

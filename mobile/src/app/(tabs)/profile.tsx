@@ -232,6 +232,14 @@ export default function Profile() {
                 <QuotaBar label="আজকের প্রিমিয়াম" used={adToday} total={adLimit} light={card.light} />
               ) : null}
             </View>
+            {paid ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="checkmark-circle" size={14} color={card.text} />
+                <T size={11.5} color={card.sub}>
+                  বিজ্ঞাপন ছাড়া অ্যাপ চালু আছে
+                </T>
+              </View>
+            ) : null}
             {showAdLimit ? (
               <T size={11.5} color={card.sub}>
                 {adToday >= adLimit

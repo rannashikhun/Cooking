@@ -8,21 +8,29 @@ import { Pic } from './ui';
 
 export function inferIconKeyFromName(name?: string): string {
   const n = (name || '').toLowerCase();
-  if (n.includes('চাইনিজ') || n.includes('নুডলস') || n.includes('চাওমিন') || n.includes('স্যুপ')) return 'chinese';
-  if (n.includes('ভাত') || n.includes('পোলাও')) return 'rice';
-  if (n.includes('বিরিয়ানি') || n.includes('খিচুড়ি')) return 'biryani';
-  if (n.includes('মাংস') || n.includes('চিকেন') || n.includes('মাটন') || n.includes('গরু')) return 'meat';
-  if (n.includes('মাছ') || n.includes('ইলিশ') || n.includes('চিংড়ি')) return 'fish';
-  if (n.includes('সবজি') || n.includes('শাক') || n.includes('আলু')) return 'veg';
-  if (n.includes('ডাল')) return 'dal';
-  if (n.includes('নাস্তা') || n.includes('স্ন্যাক্স') || n.includes('পিঠা')) return 'snacks';
-  if (n.includes('মিষ্টান্ন') || n.includes('মিষ্টি') || n.includes('দই') || n.includes('পায়েস')) return 'dessert';
-  if (n.includes('পানীয়') || n.includes('শরবত') || n.includes('চা') || n.includes('জুস')) return 'drink';
-  if (n.includes('ডিম')) return 'egg';
-  if (n.includes('রুটি') || n.includes('পরোটা') || n.includes('লুচি')) return 'bread';
-  if (n.includes('ভর্তা')) return 'soup';
-  if (n.includes('আচার') || n.includes('মশলা') || n.includes('চাটনি')) return 'spice';
-  if (n.includes('সালাদ')) return 'salad';
+  const has = (...w: string[]) => w.some((x) => n.includes(x));
+  // The more specific names come first, so "ডিমের নাস্তা" is an egg and "কেক" is not a dessert bowl.
+  if (has('ডিম')) return 'egg';
+  if (has('কেক', 'বেকিং', 'কুকিজ', 'বিস্কুট', 'পেস্ট্রি', 'ব্রাউনি')) return 'cake';
+  if (has('পিঠা', 'পুলি')) return 'pitha';
+  if (has('বিরিয়ানি', 'খিচুড়ি', 'তেহারি')) return 'biryani';
+  if (has('ভর্তা')) return 'bhorta';
+  if (has('আচার', 'চাটনি')) return 'achar';
+  if (has('ফাস্ট', 'বার্গার', 'পিজ্জা', 'স্যান্ডউইচ', 'শর্মা')) return 'fastfood';
+  if (has('স্যুপ')) return 'soup';
+  if (has('সালাদ')) return 'salad';
+  if (has('চাইনিজ', 'নুডলস', 'চাওমিন', 'পাস্তা')) return 'chinese';
+  if (has('ভাত', 'পোলাও')) return 'rice';
+  if (has('মাংস', 'চিকেন', 'মাটন', 'গরু', 'কাবাব')) return 'meat';
+  if (has('মাছ', 'ইলিশ', 'চিংড়ি')) return 'fish';
+  if (has('সবজি', 'শাক', 'আলু')) return 'veg';
+  if (has('ডাল')) return 'dal';
+  if (has('নাস্তা', 'স্ন্যাক্স')) return 'snacks';
+  if (has('মিষ্টান্ন', 'মিষ্টি', 'দই', 'পায়েস', 'ডেজার্ট')) return 'dessert';
+  if (has('পানীয়', 'শরবত', 'জুস', 'লাচ্ছি') || /(^|\s)চা($|\s)/.test(n)) return 'drink';
+  if (has('রুটি', 'পরোটা', 'লুচি')) return 'bread';
+  if (has('ভাজি')) return 'bhorta';
+  if (has('মশলা', 'মসলা')) return 'spice';
   return 'rice';
 }
 
@@ -245,6 +253,84 @@ export function PresetFoodSvg({ iconKey, size = 44 }: { iconKey: string; size?: 
           <Rect x="22" y="15" width="20" height="6" rx="2" fill="#8C4B20" />
           <Rect x="24" y="29" width="16" height="12" rx="2" fill="#FBE8C8" />
           <Circle cx="32" cy="35" r="3" fill="#4BA83B" />
+        </Svg>
+      );
+
+    case 'pitha':
+      return (
+        <Svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+          <Ellipse cx="32" cy="50" rx="21" ry="4.5" fill="#000" fillOpacity="0.08" />
+          <Ellipse cx="32" cy="43" rx="23" ry="7" fill="#E3D8C6" />
+          <Ellipse cx="32" cy="42" rx="21" ry="5.8" fill="#FFFFFF" />
+          <Path d="M13 38c2-9 9-13.5 15-13.5 1 4-1.5 9.5-6 12.5-3 2-6 2.3-9 1z" fill="#F4E2B8" stroke="#D9BC85" strokeWidth="1.2" />
+          <Path d="M16 34.5l2 1.6m1-4.8l2 1.6m2-4.2l1.6 2" stroke="#C99A55" strokeWidth="1.2" strokeLinecap="round" />
+          <Path d="M28 39c1-11 9-16.5 16-16.5 1.5 5-.5 11.5-6 15.5-3.5 2.5-7 2.6-10 1z" fill="#FBEBC6" stroke="#D9BC85" strokeWidth="1.2" />
+          <Path d="M32 34.5l2.2 1.5m.6-5.5l2.2 1.6m2-5.2l1.8 2" stroke="#C99A55" strokeWidth="1.2" strokeLinecap="round" />
+          <Circle cx="47" cy="38" r="3.2" fill="#8A4B1E" />
+          <Circle cx="46.2" cy="37.2" r="1" fill="#C07A3C" />
+        </Svg>
+      );
+
+    case 'cake':
+      return (
+        <Svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+          <Ellipse cx="32" cy="53" rx="20" ry="4" fill="#000" fillOpacity="0.08" />
+          <Ellipse cx="32" cy="49" rx="22" ry="5" fill="#E6E6E6" />
+          <Path d="M14 30v15c0 3 8 5.5 18 5.5s18-2.5 18-5.5V30H14z" fill="#8B4A26" />
+          <Path d="M14 37c0 3 8 5.5 18 5.5S50 40 50 37v2.6c0 3-8 5.5-18 5.5s-18-2.5-18-5.5V37z" fill="#F7E1C3" />
+          <Ellipse cx="32" cy="30" rx="18" ry="5.5" fill="#FBD7E3" />
+          <Path d="M14 30c0 2.5 1.5 4.5 3 4.5s2.5-2 4-2 2.5 3 4.5 3 2.5-2.5 4.5-2.5 2.5 3 4.5 3 2.8-2.5 4.5-2.5 2.5 2.5 4 2.5S50 32.5 50 30" fill="#FBD7E3" />
+          <Circle cx="32" cy="23" r="3.6" fill="#D12622" />
+          <Circle cx="30.8" cy="21.8" r="1.1" fill="#F57B78" />
+          <Path d="M32 19.5c.5-2.5 2-4 4-4.5" stroke="#3F7A2A" strokeWidth="1.3" strokeLinecap="round" />
+        </Svg>
+      );
+
+    case 'bhorta':
+      return (
+        <Svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+          <Ellipse cx="32" cy="52" rx="20" ry="4" fill="#000" fillOpacity="0.08" />
+          <Ellipse cx="32" cy="44" rx="23" ry="7.5" fill="#D8D3C8" />
+          <Ellipse cx="32" cy="43" rx="21" ry="6" fill="#F6F3EC" />
+          <Circle cx="22" cy="37" r="6" fill="#E9B44C" />
+          <Circle cx="21" cy="35.5" r="1.6" fill="#F6D58A" />
+          <Circle cx="35" cy="36" r="6.4" fill="#C9572C" />
+          <Circle cx="34" cy="34.4" r="1.6" fill="#E88A5E" />
+          <Circle cx="45" cy="39" r="4.6" fill="#6A8F3A" />
+          <Circle cx="44.2" cy="37.8" r="1.2" fill="#9CBF63" />
+          <Path d="M24 26c4-3 9-2.5 12 1.5" stroke="#3E9B30" strokeWidth="2.6" strokeLinecap="round" />
+          <Path d="M36 27.5c1.4-.4 2.4-1.5 2.6-3" stroke="#2E7A22" strokeWidth="1.6" strokeLinecap="round" />
+        </Svg>
+      );
+
+    case 'achar':
+      return (
+        <Svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+          <Ellipse cx="32" cy="54" rx="15" ry="3.5" fill="#000" fillOpacity="0.08" />
+          <Rect x="19" y="14" width="26" height="7" rx="2.5" fill="#C93B28" />
+          <Rect x="21" y="19" width="22" height="4" rx="1.5" fill="#9E2C1D" />
+          <Path d="M18 26c0-2.5 2-4 4-4h20c2 0 4 1.5 4 4v22c0 3-2 5-5 5H23c-3 0-5-2-5-5V26z" fill="#EAF2F5" stroke="#B6C8D4" strokeWidth="1.4" />
+          <Path d="M20 31h24v16c0 2.4-1.6 4-4 4H24c-2.4 0-4-1.6-4-4V31z" fill="#E8742A" />
+          <Circle cx="26" cy="37" r="3" fill="#F3A33C" />
+          <Circle cx="36" cy="40" r="3.4" fill="#C9572C" />
+          <Circle cx="29" cy="45" r="2.6" fill="#F3B24C" />
+          <Circle cx="39" cy="34" r="2.2" fill="#6FA83E" />
+          <Path d="M23 27v18" stroke="#FFFFFF" strokeWidth="1.8" strokeOpacity="0.6" strokeLinecap="round" />
+        </Svg>
+      );
+
+    case 'fastfood':
+      return (
+        <Svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+          <Ellipse cx="32" cy="53" rx="19" ry="3.8" fill="#000" fillOpacity="0.08" />
+          <Path d="M13 30c0-9 8.5-15 19-15s19 6 19 15H13z" fill="#E59A3A" />
+          <Circle cx="25" cy="21" r="1" fill="#FBE3B0" />
+          <Circle cx="32" cy="19" r="1" fill="#FBE3B0" />
+          <Circle cx="39" cy="22" r="1" fill="#FBE3B0" />
+          <Path d="M11 33c3-2.5 6 1.5 9-1s6 1.5 9-1 6 1.5 9-1 6 1.5 9-1 4 .5 6 1.5v1.5H11V33z" fill="#5DB342" />
+          <Rect x="12" y="34" width="40" height="4" rx="1.5" fill="#F7C531" />
+          <Rect x="12" y="37.5" width="40" height="6" rx="3" fill="#7A3B1A" />
+          <Path d="M13 45h38c0 4-3 7-7 7H20c-4 0-7-3-7-7z" fill="#D98A30" />
         </Svg>
       );
 

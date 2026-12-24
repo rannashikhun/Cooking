@@ -36,7 +36,7 @@ export function decodeHtml(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+|#39);/gi, (m, code: string) => {
     if (code[0] === '#') {
       const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+      return Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
     }
     return ENTITIES[code.toLowerCase()] ?? m;
   });
@@ -231,15 +231,45 @@ async function getPage(base: string, start: number, size: number): Promise<FeedE
   return ((data as { feed?: { entry?: FeedEntry[] } })?.feed?.entry || []) as FeedEntry[];
 }
 
-/** Every recipe post on the blog, newest first. Throws when the blog can't be reached. */
-export async function fetchBloggerRecipes(base = DEFAULT_BLOGGER_URL): Promise<BloggerRecipe[]> {
+/**
+ * The addresses to try, best first. The blog now lives at www.rannashikhun.com; the old
+ * *.blogspot.com address only redirects there, and a browser refuses that redirect for the
+ * feed script, so it goes last.
+ */
+export function bloggerBases(configured?: string): string[] {
+  const clean = (u: string) => u.trim().replace(/\/+$/, '');
+  const list = [configured ? clean(configured) : '', DEFAULT_BLOGGER_URL].filter(Boolean);
+  list.sort((a, b) => Number(/\.blogspot\.com$/i.test(a)) - Number(/\.blogspot\.com$/i.test(b)));
+  return [...new Set(list)];
+}
+
+/** Every recipe post on the blog, newest first. Tries each address in turn; throws when none answers. */
+export async function fetchBloggerRecipes(configured?: string): Promise<BloggerRecipe[]> {
+  let lastError: unknown = null;
+  for (const base of bloggerBases(configured)) {
+    try {
+      return await readAll(base);
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('blog');
+}
+
+async function readAll(base: string): Promise<BloggerRecipe[]> {
   const size = 150;
   const out: BloggerRecipe[] = [];
   const seen = new Set<string>();
   for (let page = 0; page < 20; page++) {
     const entries = await getPage(base, 1 + page * size, size);
     for (const e of entries) {
-      const r = fromEntry(e);
+      // One odd post must not hide all the others.
+      let r: BloggerRecipe | null = null;
+      try {
+        r = fromEntry(e);
+      } catch {
+        r = null;
+      }
       if (r && !seen.has(r.id)) {
         seen.add(r.id);
         out.push(r);

@@ -15,6 +15,10 @@ export const NOTIFICATION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> 
   free_limit_reached: 'lock-closed-outline',
   pro_limit_reached: 'lock-closed-outline',
   plan_expiry_reminder: 'alarm-outline',
+  admin_message: 'megaphone-outline',
+  payment_pending: 'time-outline',
+  payment_approved: 'checkmark-circle-outline',
+  payment_rejected: 'alert-circle-outline',
 };
 
 /** Where a notification leads when tapped. Shared by the popup and the full page. */

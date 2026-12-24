@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
@@ -76,13 +76,14 @@ export function SectionHead({
   );
 }
 
-function greeting(): { hello: string; ask: string } {
+/** Each question is two fixed lines, so no single word is ever left alone on a new line. */
+function greeting(): { hello: string; ask: [string, string] } {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return { hello: 'শুভ সকাল', ask: 'সকালের নাস্তায় আজ কী বানাবেন?' };
-  if (h >= 12 && h < 16) return { hello: 'শুভ দুপুর', ask: 'দুপুরের খাবারে আজ কী রান্না হবে?' };
-  if (h >= 16 && h < 18) return { hello: 'শুভ বিকেল', ask: 'বিকেলের নাস্তায় মজার কিছু হোক!' };
-  if (h >= 18 && h < 21) return { hello: 'শুভ সন্ধ্যা', ask: 'রাতের খাবারে আজ কী রান্না করবেন?' };
-  return { hello: 'শুভ রাত্রি', ask: 'কাল কী রান্না করবেন, আজই দেখে রাখুন' };
+  if (h >= 5 && h < 12) return { hello: 'শুভ সকাল', ask: ['সকালের নাস্তায়', 'আজ কী বানাবেন?'] };
+  if (h >= 12 && h < 16) return { hello: 'শুভ দুপুর', ask: ['দুপুরের খাবারে', 'আজ কী রান্না হবে?'] };
+  if (h >= 16 && h < 18) return { hello: 'শুভ বিকেল', ask: ['বিকেলের নাস্তায়', 'মজার কিছু হোক!'] };
+  if (h >= 18 && h < 21) return { hello: 'শুভ সন্ধ্যা', ask: ['রাতের খাবারে', 'আজ কী রান্না করবেন?'] };
+  return { hello: 'শুভ রাত্রি', ask: ['কাল কী রান্না করবেন?', 'আজই দেখে রাখুন'] };
 }
 
 /**
@@ -146,9 +147,19 @@ export function HomeHero({
             {g.hello}
           </T>
         </View>
-        <T display size={21} color={LOOK.ink} style={{ lineHeight: 32, paddingRight: 70 }}>
-          {g.ask}
-        </T>
+        <View style={{ paddingRight: 56 }}>
+          {g.ask.map((line) => (
+            <Text
+              key={line}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={{ fontFamily: 'NotoSerifBengali_700Bold', fontSize: 21, lineHeight: 31, color: LOOK.ink }}
+            >
+              {line}
+            </Text>
+          ))}
+        </View>
         <T size={13} color={LOOK.muted} style={{ marginTop: -2, paddingRight: 40 }}>
           {theme.tagline || 'ঘরে বসে সহজে রান্না শিখুন'}
         </T>
