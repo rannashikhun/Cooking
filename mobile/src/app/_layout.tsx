@@ -11,6 +11,7 @@ import { AdPreviewHost } from '../components/AdPreviewHost';
 import { PremiumGateHost } from '../components/PremiumGate';
 import { AnimatedSplash } from '../components/AnimatedSplash';
 import { RouteLoader } from '../components/RouteLoader';
+import { ScreenTracker } from '../components/ScreenTracker';
 import { MonetizationBridge } from '../components/Monetization';
 import { OfflineTidy, OfflineGate } from '../components/Offline';
 import { SideMenu } from '../components/SideMenu';
@@ -57,6 +58,7 @@ export default function RootLayout() {
               <UiProvider>
                 <AppStack />
                 <RouteLoader />
+                <ScreenTracker />
                 <SessionNotice />
                 <SideMenu />
                 <OfflineTidy />

@@ -84,12 +84,16 @@ Firebase এ Android অ্যাপ যোগ করলে Google নিজে�
 | Personal info → Phone number | Yes | Account management | হ্যাঁ |
 | Personal info → Address | Yes | App functionality | হ্যাঁ |
 | Personal info → Other info (বয়স) | Yes | App functionality | হ্যাঁ |
-| Device or other IDs (Advertising ID) | Yes, **Shared** with Google AdMob | Advertising or marketing, Fraud prevention | না (ফোনের সেটিংস থেকে বন্ধ করা যায়) |
+| Device or other IDs (Advertising ID, Firebase app-instance ID) | Yes, **Shared** with Google AdMob | Advertising or marketing, Fraud prevention, Analytics | না (ফোনের সেটিংস থেকে বন্ধ করা যায়) |
 | App info and performance → Crash logs / Diagnostics (AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing, Analytics | না |
-| Location → Approximate location (IP থেকে, AdMob SDK) | Yes, Shared with Google AdMob | Advertising or marketing | না |
+| Location → Approximate location (IP থেকে, AdMob SDK ও Google Analytics) | Yes, Shared with Google AdMob | Advertising or marketing, Analytics | না |
 | Photos | Yes (প্রোফাইল ছবি, কমেন্টের ছবি) | App functionality | হ্যাঁ |
 | Messages → Other in-app messages (কমেন্ট, এডমিনকে মেসেজ) | Yes | App functionality | হ্যাঁ |
 | App activity → Other user-generated content / App interactions (দেখা রেসিপি, প্রিয়) | Yes | App functionality | না |
+| App activity → App interactions (কোন পাতা খোলা হলো, Google Analytics for Firebase) | Yes (শুধু Collected; Firebase আমাদের হয়ে কাজ করে, তাই Shared নয়) | Analytics | না |
+| App info and performance → Diagnostics (ফোনের মডেল, অ্যান্ড্রয়েড ও অ্যাপের সংস্করণ, Google Analytics) | Yes | Analytics | না |
+
+অ্যাপে Google Analytics for Firebase আছে (২৪ ডিসেম্বর ২০২৬ থেকে): শুধু কোন পাতা খোলা হলো তা যায়, নাম, ইমেইল বা মোবাইল নম্বর যায় না।
 
 Contacts, precise location: **Not collected**। "Does your app share data?" এর উত্তর এখন **Yes** (বিজ্ঞাপনের জন্য Google AdMob)।
 

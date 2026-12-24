@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "236481050131",
+    "project_id": "ranna-shikhun-app",
+    "storage_bucket": "ranna-shikhun-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:236481050131:android:1e9ac910b428e0617431e6",
+        "android_client_info": {
+          "package_name": "com.rannashikhun.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3iHrOF_5K7v-Wj440M7oAYhN5ZnEEAjI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

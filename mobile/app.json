@@ -27,7 +27,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -54,6 +55,7 @@
           "microphonePermission": false
         }
       ],
+      "@react-native-firebase/app",
       "@react-native-google-signin/google-signin",
       [
         "react-native-google-mobile-ads",

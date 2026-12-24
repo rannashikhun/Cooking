@@ -3,12 +3,14 @@ import {
   doc,
   getDocFromServer,
   getDocsFromServer,
+  onSnapshot,
   query,
   Timestamp,
   where,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
+import { AppState } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_CONFIG_COLLECTION, APP_CONFIG_DOC, normalizeAppConfig } from '../lib/appConfig';
 import { dietOf, fetchBloggerRecipes, levelOf, titleKey, type BloggerRecipe } from '../lib/blogger';
@@ -66,6 +68,17 @@ const CATALOG_COLLECTIONS = ['categories', 'tips', 'blogPosts'] as const;
 const CATALOG_DOCS = ['siteSettings/main', 'siteSettings/siteExtras'] as const;
 const CONFIG_MAIN = `${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`;
 const THEME_DOC = 'siteSettings/siteTheme';
+/**
+ * appConfig/pulse: the admin app writes the time of each change there (a recipe posted on the blog, a tip, a
+ * blog post, a premium recipe). While the app is open it keeps a live listener on that one document
+ * (1 read when it opens, 1 per change) and reads the blog feed and appConfig/main again at once, so a new
+ * recipe shows within seconds instead of waiting for BLOGGER_EVERY_MS. If appConfig/main's catalogVersion went
+ * up too, the Firebase list is read again as usual. The blog is read a second time a minute later, in case
+ * Blogger's feed was a moment behind the post.
+ */
+const PULSE_DOC = 'pulse';
+const PULSE_FIRST_MS = 4000;
+const PULSE_AGAIN_MS = 60 * 1000;
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -157,6 +170,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const failures = useRef(0);
   const lastSync = useRef(0);
   const forced = useRef(false);
+  /** 0 nothing, 1 read the blog again, 2 read the blog and appConfig/main again (set by the pulse listener). */
+  const pulsed = useRef<0 | 1 | 2>(0);
 
   const commit = useCallback((next: CatalogCache) => {
     catRef.current = next;
@@ -190,6 +205,48 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  // 2b) Hear the admin app's changes at once while the app is in front (appConfig/pulse).
+  useEffect(() => {
+    if (!ready) return;
+    let unsub: (() => void) | null = null;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const kick = (level: 1 | 2) => {
+      pulsed.current = Math.max(pulsed.current, level) as 1 | 2;
+      setRound((r) => r + 1);
+    };
+    const listen = () => {
+      if (unsub) return;
+      unsub = onSnapshot(
+        doc(db, APP_CONFIG_COLLECTION, PULSE_DOC),
+        (snap) => {
+          const v = snap.exists() ? Number(snap.get('catalogVersion')) || 0 : 0;
+          const c = catRef.current;
+          const seen = c.fullAt.pulse;
+          if (!v || (seen !== undefined && v <= seen)) return;
+          commit({ ...c, fullAt: { ...c.fullAt, pulse: v } });
+          // First time on this phone: only act if the change is newer than the last blog read.
+          if (seen === undefined && v <= (c.fullAt.blogger || 0)) return;
+          timers.push(setTimeout(() => kick(2), PULSE_FIRST_MS), setTimeout(() => kick(1), PULSE_AGAIN_MS));
+        },
+        () => {
+          // Dropped (offline, or the rules refuse it): listen again the next time the app comes to the front.
+          unsub = null;
+        }
+      );
+    };
+    const stop = () => {
+      unsub?.();
+      unsub = null;
+    };
+    if (AppState.currentState === 'active' || AppState.currentState == null) listen();
+    const sub = AppState.addEventListener('change', (st) => (st === 'active' ? listen() : stop()));
+    return () => {
+      sub.remove();
+      stop();
+      timers.forEach(clearTimeout);
+    };
+  }, [ready, commit]);
+
   // 3) Read what is due.
   useEffect(() => {
     if (!ready) return;
@@ -197,6 +254,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const force = forced.current;
     forced.current = false;
+    const pulse = pulsed.current;
+    pulsed.current = 0;
 
     const retryLater = (busy: boolean) => {
       if (retryTimer) return;
@@ -210,8 +269,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const raw = c0.docs[`${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC}`];
     const cfg = normalizeAppConfig(raw || {});
 
-    const blogDue = force || now - (c0.fullAt.blogger || 0) > BLOGGER_EVERY_MS || !(c0.lists.blogger || []).length;
-    const mainDue = force || now - (c0.fullAt.configMain || 0) > CONFIG_MAIN_EVERY_MS || raw === undefined;
+    const blogDue = force || pulse > 0 || now - (c0.fullAt.blogger || 0) > BLOGGER_EVERY_MS || !(c0.lists.blogger || []).length;
+    const mainDue = force || pulse === 2 || now - (c0.fullAt.configMain || 0) > CONFIG_MAIN_EVERY_MS || raw === undefined;
     const themeDue = now - (c0.fullAt.config || 0) > CONFIG_EVERY_MS || c0.docs[THEME_DOC] === undefined;
     // A pull to refresh reads the Firestore part too, but at most once a day.
     const catalogDueBy = (c: ReturnType<typeof normalizeAppConfig>) =>
