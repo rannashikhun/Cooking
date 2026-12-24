@@ -1,0 +1,13 @@
+<b:section class='rs-pop-sec' id='rs-pop-sec' maxwidgets='1' showaddelement='no'>
+<b:widget id='PopularPosts1' locked='false' title='Popular' type='PopularPosts' version='2' visible='true'>
+<b:widget-settings>
+<b:widget-setting name='numItemsToShow'>10</b:widget-setting>
+<b:widget-setting name='showThumbnails'>true</b:widget-setting>
+<b:widget-setting name='showSnippets'>false</b:widget-setting>
+<b:widget-setting name='timeRange'>ALL_TIME</b:widget-setting>
+</b:widget-settings>
+<b:includable id='main'>
+<ol hidden='hidden' id='rs-pop-data'><b:loop values='data:posts' var='post'><li expr:data-url='data:post.url'/></b:loop></ol>
+</b:includable>
+</b:widget>
+</b:section>
