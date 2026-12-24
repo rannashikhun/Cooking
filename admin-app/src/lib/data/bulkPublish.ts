@@ -11,7 +11,7 @@
  */
 import { blogIdFor, buildPostHtml, findPost, postLabels, postProblems, resolveImages, rsIdFor, savePost, TitleNotRestoredError } from '../blogger';
 import { normalizeSlug, slugFromTitle, slugProblem } from '../blogSlug';
-import { googleErrorText, googleToken } from '../googleAccess';
+import { googleErrorText, googleToken, isNewPostBlocked } from '../googleAccess';
 import { signalApp } from './appPulse';
 import { readAppConfig } from './appConfigData';
 import { dismissRepoDraft, loadHidden, loadRepoDraft, removeHiddenInto, type DraftItem } from './draftData';
@@ -39,7 +39,10 @@ function slugFor(d: DraftItem, title: string): string {
   return t && !slugProblem(t) ? t : '';
 }
 
-async function publishOne(d: DraftItem, blogId: string, step: (t: string) => void): Promise<PublishOutcome & { premium: boolean }> {
+/** blocked: Blogger refused a new post for this account, so the drafts after it are not started. */
+type OneResult = PublishOutcome & { premium: boolean; blocked?: boolean };
+
+async function publishOne(d: DraftItem, blogId: string, step: (t: string) => void): Promise<OneResult> {
   let card: RecipeCard;
   let body: RecipeBody;
   const title0 = d.title || '(নাম নেই)';
@@ -68,7 +71,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
     return { ok: false, title, reason: `সেভ করা যায়নি: ${e instanceof Error ? e.message : String(e)}`, premium };
   }
 
-  const notOnBlog = (why: string): PublishOutcome & { premium: boolean } => ({
+  const notOnBlog = (why: string): OneResult => ({
     ok: false,
     title,
     reason: `রেসিপি হিসেবে সেভ হয়েছে, কিন্তু ব্লগে যায়নি (${why})। রেসিপি পাতায় খুলে "সাইট ও অ্যাপে পাঠান" চাপুন।`,
@@ -121,6 +124,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
         premium,
       };
     }
+    if (isNewPostBlocked(e)) return { ...notOnBlog(googleErrorText(e, 'Blogger API')), blocked: true };
     return notOnBlog(googleErrorText(e, 'Blogger API'));
   }
 }
@@ -149,12 +153,21 @@ export async function publishDrafts(drafts: DraftItem[], onStep: (t: string) => 
     const head = drafts.length > 1 ? `(${i + 1}/${drafts.length}) ` : '';
     const name = d.title || '(নাম নেই)';
     const r = await publishOne(d, blogId, (t) => onStep(`${head}${name}: ${t}`));
-    const { premium, ...out } = r;
+    const { premium, blocked, ...out } = r;
     if (r.ok) anyLive = true;
     // A premium recipe saved in Firebase changes the app's list even when the blog step failed.
     if (premium && (r.ok || r.savedId)) anyPremium = true;
     items.push(out);
     onDone?.(d, out);
+    if (blocked) {
+      // The rest would only become recipes that aren't on the blog; leave them as drafts.
+      for (const rest of drafts.slice(i + 1)) {
+        const skipped: PublishOutcome = { ok: false, title: rest.title || '(নাম নেই)', reason: 'শুরু করা হয়নি, কারণ Blogger এখন নতুন পোস্ট নিচ্ছে না। খসড়াটি খসড়াতেই আছে, পরে আবার প্রকাশ করুন।' };
+        items.push(skipped);
+        onDone?.(rest, skipped);
+      }
+      break;
+    }
   }
   onStep('অ্যাপে খবর পাঠানো হচ্ছে…');
   const appSent = anyLive || anyPremium ? await signalApp({ catalog: anyPremium }) : false;

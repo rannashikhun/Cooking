@@ -214,6 +214,17 @@ export class TitleNotRestoredError extends Error {
 }
 
 /**
+ * Blogger treats many new posts close together as spam and then stops the account from making new posts through
+ * apps for a while. So new posts (not edits) are spaced out: at least this long after the previous new post.
+ */
+const NEW_POST_GAP_MS = 20_000;
+let lastNewPostAt = 0;
+async function spaceNewPosts() {
+  const wait = lastNewPostAt + NEW_POST_GAP_MS - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+}
+
+/**
  * Create or update the post. publish=false keeps a new post (or an existing draft) as a draft that only the
  * blog's owner can see. An existing published post is updated in place and stays published.
  *
@@ -254,12 +265,21 @@ export async function savePost(opts: {
       post = (await pub.json()) as PostResult;
     }
   } else {
-    const res = await googleFetch(`${API}/blogs/${opts.blogId}/posts/?isDraft=${opts.publish ? 'false' : 'true'}`, {
-      method: 'POST',
-      headers: json,
-      body: JSON.stringify(payload(firstTitle)),
-    });
-    post = (await res.json()) as PostResult;
+    await spaceNewPosts();
+    try {
+      const res = await googleFetch(`${API}/blogs/${opts.blogId}/posts/?isDraft=${opts.publish ? 'false' : 'true'}`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify(payload(firstTitle)),
+      });
+      post = (await res.json()) as PostResult;
+    } catch (e) {
+      // A 403 here while the same account can still edit posts means Blogger has stopped new posts for it.
+      if (e instanceof GoogleApiError && e.status === 403 && !/SERVICE_DISABLED|accessNotConfigured/.test(e.reason)) e.newPostBlocked = true;
+      throw e;
+    } finally {
+      lastNewPostAt = Date.now();
+    }
   }
   await writeHint(opts.blogId, opts.rsId, post.id);
   if (firstTitle !== realTitle) {

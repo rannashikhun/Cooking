@@ -6,7 +6,7 @@ import { appNote, signalApp } from '../lib/data/appPulse';
 import { deletePostRow, emptyPost, listPosts, postRowProblem, savePostRow, setPostPublished, type PostRow } from '../lib/data/postData';
 import { POST_LIMITS, type PostKind } from '../lib/data/postDraftData';
 import { TitleNotRestoredError, type ExistingPost } from '../lib/blogger';
-import { googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
+import { NEW_POST_BLOCKED_TEXT, googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
 import { hideOnSite, listSitePosts, removeFromSite, sendToSite, siteBlogId, siteIdFor } from '../lib/postSite';
 import { bnDate, errText, toBn } from '../lib/format';
 import { pickImageDataUrl } from '../lib/image';
@@ -146,15 +146,24 @@ export function PostsScreen(_: SectionProps) {
     });
     if (!ok) return;
     const failed: string[] = [];
+    let notTried = 0;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const head = list.length > 1 ? `(${toBn(i + 1)}/${toBn(list.length)}) ` : '';
       const err = await onSite(() => sendToSite(p, { existing: onSiteOf(p), onStep: (t) => setSiteBusy(`${head}${p.title}: ${t}`) }));
       if (err) failed.push(`"${p.title}": ${err}`);
+      if (err === NEW_POST_BLOCKED_TEXT) {
+        // Blogger takes no new posts now; the rest would fail the same way.
+        notTried = list.length - i - 1;
+        break;
+      }
     }
     setSiteBusy('');
     await lookSite();
-    if (failed.length) ui.toast(`${toBn(list.length - failed.length)}টি সাইটে গেছে, ${toBn(failed.length)}টি যায়নি। ${failed.join(' ')}`, 'error');
+    if (failed.length) {
+      const rest = notTried ? ` বাকি ${toBn(notTried)}টি পাঠানো শুরু করা হয়নি।` : '';
+      ui.toast(`${toBn(list.length - failed.length - notTried)}টি সাইটে গেছে, ${toBn(failed.length + notTried)}টি যায়নি। ${failed.join(' ')}${rest}`, 'error');
+    }
     else ui.toast(list.length === 1 ? 'সাইটে প্রকাশ হয়েছে।' : `${toBn(list.length)}টি সাইটে প্রকাশ হয়েছে।`);
   };
 

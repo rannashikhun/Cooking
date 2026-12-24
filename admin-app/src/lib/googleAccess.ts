@@ -350,6 +350,8 @@ async function dropToken(token: string) {
 export class GoogleApiError extends Error {
   status: number;
   reason: string;
+  /** Set by savePost when Blogger refuses to make a new post (403) for this account; edits still work then. */
+  newPostBlocked?: boolean;
   constructor(status: number, message: string, reason: string) {
     super(message);
     this.status = status;
@@ -401,6 +403,19 @@ export function signInErrorText(e: unknown): string | null {
   return null;
 }
 
+/**
+ * Blogger sometimes stops one account from making new posts through apps (often after many posts in a short
+ * time), while editing posts that already exist keeps working. Nothing in the app or the sign-in can change that.
+ */
+export const NEW_POST_BLOCKED_TEXT =
+  'Blogger এখন এই Google অ্যাকাউন্ট থেকে অ্যাপ দিয়ে নতুন পোস্ট নিচ্ছে না (The caller does not have permission)। ' +
+  'আগের পোস্ট বদলানো যাচ্ছে, তাই অনুমতি বা লগইনের সমস্যা নয়। অল্প সময়ে অনেক পোস্ট দিলে Blogger সাধারণত কিছু সময়ের জন্য এটা আটকে রাখে। ' +
+  'কয়েক ঘণ্টা পরে আবার চেষ্টা করুন।';
+
+export function isNewPostBlocked(e: unknown): boolean {
+  return e instanceof GoogleApiError && !!e.newPostBlocked;
+}
+
 /** Plain Bangla for the usual Google API failures. */
 export function googleErrorText(e: unknown, api: string): string {
   const signIn = signInErrorText(e);
@@ -410,6 +425,7 @@ export function googleErrorText(e: unknown, api: string): string {
       return `Google Cloud-এ "${api}" চালু করা নেই। প্রজেক্ট ranna-shikhun-app-এ এটা চালু করলে কাজ করবে।`;
     }
     if (e.status === 401) return 'Google-এর অনুমতির সময় শেষ হয়েছে। আবার চেষ্টা করুন।';
+    if (e.newPostBlocked) return NEW_POST_BLOCKED_TEXT;
     if (e.status === 403) return `এই Google অ্যাকাউন্টের ${api} ব্যবহারের অনুমতি নেই (${e.message})।`;
     if (e.status === 404) return `${api}: খুঁজে পাওয়া যায়নি (${e.message})।`;
     return `${api}: ${e.message}`;
