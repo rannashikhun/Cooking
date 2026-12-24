@@ -16,3 +16,5 @@ v19b: script before </head> adds <meta name="google" content="notranslate"> unle
 Pages (Blogger > Pages): privacy (6883853104811941777) removed "অন্য সাইটের লিংক" h2 + its paragraph; about (3244581974634462029) added "সোশ্যাল মিডিয়ায় আমরা" section before যোগাযোগ. Page backups in localStorage rs-privacy-backup-2026-12-24, rs-about-backup-2026-12-24.
 
 Bare domain: GitHub Pages repo rannashikhun/rannashikhun-home, cert issued, Enforce HTTPS ON. http(s)://rannashikhun.com -> https://www.rannashikhun.com. The "www improperly configured" warning there is expected (www points to Blogger); don't change DNS.
+
+v19c (2026-12-24 ~15:30Z, user's correction): PC brand font back to before (Noto Serif Bengali); removed the font-family/font-weight/letter-spacing part of the v19 PC brand rule, only the two colours stay. Theme 234678 -> 234491. Backup rs-theme-backup-v19b-live in localStorage.
