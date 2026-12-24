@@ -7,14 +7,19 @@ jobs:
   feed:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: |
-          git fetch origin mobile-app
-          git show origin/mobile-app:mobile/src/lib/blogger.ts | sed "s/^import { Platform } from 'react-native';/const Platform = { OS: 'node' };/" > /tmp/blogger.ts
-          npx -y tsx@4 -e "import('/tmp/blogger.ts').then(m=>{})" || true
-          cat > /tmp/run.mjs <<'X'
-          X
-          DUMP='টমেটোর রিংয়ে' npx -y tsx@4 admin-app/scripts/diag/feed-check.mjs /tmp/blogger.ts
+      - name: Blog address redirects
+        run: |
+          for u in "https://ranna-shikhun.blogspot.com/feeds/posts/default?max-results=1&alt=json" "https://www.rannashikhun.com/feeds/posts/default?max-results=1&alt=json" "http://www.rannashikhun.com/" "https://rannashikhun.com/"; do
+            echo "== $u"; curl -s -o /dev/null -D - --max-time 20 "$u" | grep -iE "^HTTP|^location" || true
+          done
+          echo "== full redirect chain of blogspot feed"
+          curl -sL -o /dev/null -w '%{url_effective} %{http_code} redirects=%{num_redirects}\n' --max-time 30 "https://ranna-shikhun.blogspot.com/feeds/posts/default?max-results=1&alt=json"
+      - name: Desktop sign-in secret works (prints no secret)
+        env:
+          SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          echo "secret length: ${#SECRET}"
+          curl -s --max-time 20 https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=236481050131-77i9hc24h10d43j5a87linh367gbrc39.apps.googleusercontent.com" \
+            --data-urlencode "client_secret=$SECRET" --data-urlencode "code=bogus" \
+            --data-urlencode "grant_type=authorization_code" --data-urlencode "redirect_uri=http://127.0.0.1:47841/oauth2/callback" | tr -d '\n'; echo
