@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { PixelRatio, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
@@ -91,17 +91,37 @@ function greeting(): { hello: string; ask: string } {
  * size, and the shown copy gets a font size that fits the width it has. This
  * works the same on phones and in the browser preview (where
  * adjustsFontSizeToFit does nothing).
+ *
+ * Two things made the night line lose its last letters on Android, so both are
+ * allowed for here:
+ * - Android rounds a font's pixel size UP to a whole pixel, so the shown text
+ *   can come out a little wider than the measured ratio says. We keep a 4%
+ *   margin and one extra pixel for that, and the last Bangla letter's ink.
+ * - The old 13px floor ignored the phone's own font size setting: with large
+ *   text on a small phone the floor won and the line overflowed. There is no
+ *   such floor now (both copies scale alike, so the ratio always fits), and on
+ *   phones adjustsFontSizeToFit is a second guard if anything still overflows.
  */
 function HeroAsk({ text }: { text: string }) {
   const FULL = 21;
   const [box, setBox] = useState(0);
   const [natural, setNatural] = useState(0);
-  const size = box > 0 && natural > 0 ? Math.max(13, Math.min(FULL, Math.floor((FULL * (box - 2)) / natural * 10) / 10)) : FULL;
+  let size = FULL;
+  if (box > 0 && natural > 0) {
+    const room = box * 0.96 - 2;
+    const fit = (FULL * room) / natural - 1 / PixelRatio.get();
+    size = Math.max(5, Math.min(FULL, Math.floor(fit * 10) / 10));
+  }
   const style = { fontFamily: 'NotoSerifBengali_700Bold', color: LOOK.ink } as const;
   return (
     <View style={{ paddingRight: 44 }}>
       <View style={{ width: '100%' }} onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
-        <Text numberOfLines={1} style={[style, { fontSize: size, lineHeight: Math.round(size * 1.48) }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit={Platform.OS !== 'web'}
+          minimumFontScale={0.5}
+          style={[style, { fontSize: size, lineHeight: Math.round(size * 1.48), paddingRight: 2 }]}
+        >
           {text}
         </Text>
       </View>
