@@ -408,7 +408,7 @@ const hasAll = (have, want) => want.every((x) => have.includes(x));
 function gaAnswer(token, expiresIn, clientId, scopes, email) {
   const secs = Math.max(60, Math.min(Number(expiresIn) || 3600, 3600));
   gaAccess = { token, until: Date.now() + (secs - 120) * 1000, clientId, scopes, email };
-  return { accessToken: token, expiresIn: secs, email };
+  return { accessToken: token, expiresIn: secs, email, scopes };
 }
 
 function gaPage(res, ok, text) {
@@ -454,9 +454,9 @@ async function handleOAuthCallback(url, res) {
       grant_type: 'authorization_code',
       code_verifier: p.verifier,
     });
-    if (!ok || typeof j.access_token !== 'string') throw new Error(String(j.error_description || j.error || 'token'));
+    if (!ok || typeof j.access_token !== 'string') throw Object.assign(new Error(String(j.error_description || j.error || 'token')), { code: String(j.error || 'token') });
     const granted = String(j.scope || '').split(/\s+/);
-    if (!hasAll(granted, p.scopes)) {
+    if (!hasAll(granted, p.required)) {
       gaPage(res, false, 'সব অনুমতি দেওয়া হয়নি। সফটওয়্যারে ফিরে আবার চেষ্টা করুন, আর Google-এর পাতায় সব ঘরে টিক দিন।');
       gaFinish(null, { error: 'Google-এর পাতায় সব ঘরে টিক দেওয়া হয়নি। আবার চেষ্টা করে সব ঘরে টিক দিয়ে "Continue" চাপুন।' });
       return;
@@ -473,13 +473,16 @@ async function handleOAuthCallback(url, res) {
       mainWindow.focus();
     }
     gaFinish(null, gaAnswer(j.access_token, j.expires_in, p.clientId, granted, email));
-  } catch {
-    gaPage(res, false, 'Google থেকে অনুমতি নেওয়া যায়নি। সফটওয়্যারে ফিরে আবার চেষ্টা করুন।');
-    gaFinish(null, { error: 'Google থেকে অনুমতি নেওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' });
+  } catch (e) {
+    const code = String((e && e.code) || (e && e.message) || 'network').slice(0, 80);
+    gaPage(res, false, `Google থেকে অনুমতি নেওয়া যায়নি (${code})। সফটওয়্যারে ফিরে আবার চেষ্টা করুন।`);
+    // A wrong or missing app key (invalid_client and the like) is not the person's fault: the software then tries
+    // the older way of asking in the browser.
+    gaFinish(null, { error: `Google থেকে অনুমতি নেওয়া যায়নি (${code})। ইন্টারনেট দেখে আবার চেষ্টা করুন।`, code });
   }
 }
 
-function gaAskInBrowser(clientId, clientSecret, scopes, hint) {
+function gaAskInBrowser(clientId, clientSecret, scopes, required, hint) {
   if (gaPending) gaFinish(null, { error: 'আগের Google জানালাটি বাতিল হয়েছে। আবার চেষ্টা করুন।' });
   const verifier = b64url(crypto.randomBytes(48));
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
@@ -502,6 +505,7 @@ function gaAskInBrowser(clientId, clientSecret, scopes, hint) {
       clientId,
       clientSecret,
       scopes,
+      required,
       verifier,
       state,
       redirect,
@@ -518,13 +522,17 @@ ipcMain.handle('google-access', async (_event, opts) => {
   const clientSecret = String((opts && opts.clientSecret) || '').slice(0, 200);
   const scopes = Array.isArray(opts && opts.scopes) ? opts.scopes.filter((x) => ALLOWED_SCOPES.includes(x)) : [];
   const interactive = !!(opts && opts.interactive);
-  if (!CLIENT_ID_RE.test(clientId) || !clientSecret || !scopes.length) return { error: 'Google সংযোগের সেটিং ঠিক নেই।' };
+  // The permissions the software can't work without (Blogger, Drive); the rest (the usage meter) are asked for too,
+  // but the person may leave their box unticked.
+  const reqIn = Array.isArray(opts && opts.required) ? opts.required.filter((x) => scopes.includes(x)) : [];
+  const required = reqIn.length ? reqIn : scopes;
+  if (!CLIENT_ID_RE.test(clientId) || !clientSecret || !scopes.length) return { error: 'Google সংযোগের সেটিং ঠিক নেই।', code: 'setup' };
 
-  if (gaAccess && gaAccess.clientId === clientId && gaAccess.until > Date.now() && hasAll(gaAccess.scopes, scopes)) {
-    return { accessToken: gaAccess.token, expiresIn: Math.round((gaAccess.until - Date.now()) / 1000), email: gaAccess.email };
+  if (gaAccess && gaAccess.clientId === clientId && gaAccess.until > Date.now() && hasAll(gaAccess.scopes, required)) {
+    return { accessToken: gaAccess.token, expiresIn: Math.round((gaAccess.until - Date.now()) / 1000), email: gaAccess.email, scopes: gaAccess.scopes };
   }
   const rec = gaLoad();
-  if (rec && rec.clientId === clientId && hasAll(rec.scopes || [], scopes)) {
+  if (rec && rec.clientId === clientId && hasAll(rec.scopes || [], required)) {
     let r;
     try {
       r = await tokenCall({ client_id: clientId, client_secret: clientSecret, refresh_token: rec.refreshToken, grant_type: 'refresh_token' });
@@ -534,10 +542,10 @@ ipcMain.handle('google-access', async (_event, opts) => {
     if (r.ok && typeof r.j.access_token === 'string') return gaAnswer(r.j.access_token, r.j.expires_in, clientId, rec.scopes, rec.email || '');
     // invalid_grant: the permission was taken back or ran out; ask again.
     if (r.j && r.j.error === 'invalid_grant') gaClear();
-    else return { error: `Google থেকে নতুন অনুমতি আনা যায়নি (${String((r.j && r.j.error) || 'HTTP')})। আবার চেষ্টা করুন।` };
+    else return { error: `Google থেকে নতুন অনুমতি আনা যায়নি (${String((r.j && r.j.error) || 'HTTP')})। আবার চেষ্টা করুন।`, code: String((r.j && r.j.error) || 'HTTP') };
   }
   if (!interactive) return null;
-  return gaAskInBrowser(clientId, clientSecret, scopes, String((opts && opts.hint) || (rec && rec.email) || '').slice(0, 200));
+  return gaAskInBrowser(clientId, clientSecret, scopes, required, String((opts && opts.hint) || (rec && rec.email) || '').slice(0, 200));
 });
 
 ipcMain.handle('google-access-drop-token', () => {

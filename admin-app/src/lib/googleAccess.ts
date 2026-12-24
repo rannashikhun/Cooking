@@ -28,6 +28,10 @@ export const SCOPES = {
 } as const;
 export type ScopeKey = keyof typeof SCOPES;
 const ALL: ScopeKey[] = ['blogger', 'drive', 'monitoring'];
+/** Posting needs these two; the usage meter's permission is asked for too, but its box may be left unticked. */
+const NEEDED: ScopeKey[] = ['blogger', 'drive'];
+/** Desktop sign-in answers that mean the software's own Google key is wrong, not that the person said no. */
+const KEY_PROBLEMS = new Set(['invalid_client', 'unauthorized_client', 'setup', 'invalid_request', 'redirect_uri_mismatch']);
 
 /**
  * "Desktop app" OAuth clients (Google Cloud → APIs & Services → Credentials), by Firebase project id. Google treats
@@ -197,12 +201,19 @@ async function ask(interactive: boolean): Promise<Held> {
   const bridge = desktopBridge();
   if (bridge) {
     const client = desktopClient();
+    let keyProblem = false;
     if (client && bridge.googleAccess) {
-      const call = () => bridge.googleAccess!({ clientId: client.id, clientSecret: client.secret, scopes, interactive, hint: saved?.email || '' });
+      const required = NEEDED.map((k) => SCOPES[k]);
+      const call = () => bridge.googleAccess!({ clientId: client.id, clientSecret: client.secret, scopes, required, interactive, hint: saved?.email || '' });
       const r = interactive ? await inBrowser(call) : await call();
       if (!r) throw new GoogleNeedsAskError();
-      if (r.error !== undefined || !r.accessToken) throw new Error(r.error || 'Google থেকে অনুমতি পাওয়া যায়নি।');
-      return { token: r.accessToken, until: Date.now() + Math.max(60, Math.min(r.expiresIn || 3600, 3600) - 120) * 1000, email: r.email || '' };
+      if (r.error === undefined && r.accessToken) {
+        return { token: r.accessToken, until: Date.now() + Math.max(60, Math.min(r.expiresIn || 3600, 3600) - 120) * 1000, email: r.email || '' };
+      }
+      keyProblem = KEY_PROBLEMS.has(String(r.code || ''));
+      // Anything but a problem with the software's own key is the real answer (for example: boxes left unticked).
+      if (!keyProblem || !interactive) throw new Error(r.error || 'Google থেকে অনুমতি পাওয়া যায়নি।');
+      console.warn('[google] desktop sign-in key problem, asking the older way:', r.code);
     }
     if (!interactive) throw new GoogleNeedsAskError();
     const { conn } = fb();
@@ -266,10 +277,12 @@ async function ask(interactive: boolean): Promise<Held> {
     user = res.data;
   }
   const granted = new Set(user.scopes || []);
-  if (!scopes.every((s) => granted.has(s))) {
+  const needed = NEEDED.map((k) => SCOPES[k]);
+  if (!needed.every((s) => granted.has(s)) || (interactive && !scopes.every((s) => granted.has(s)))) {
     if (!interactive) throw new GoogleNeedsAskError();
     const more = await GoogleSignin.addScopes({ scopes });
-    if (!more || !isSuccessResponse(more)) throw new Error('Google থেকে সব অনুমতি পাওয়া যায়নি। আবার চেষ্টা করে সব ঘরে টিক দিন।');
+    const got = new Set((more && isSuccessResponse(more) ? more.data.scopes : user.scopes) || []);
+    if (!needed.every((s) => got.has(s))) throw new Error('Google থেকে সাইটে পোস্ট করার অনুমতি পাওয়া যায়নি। আবার চেষ্টা করে Google-এর পাতায় সব ঘরে টিক দিন।');
   }
   const { accessToken } = await GoogleSignin.getTokens();
   if (!accessToken) throw new Error('Google থেকে অনুমতি পাওয়া যায়নি।');

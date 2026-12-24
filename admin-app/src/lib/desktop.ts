@@ -11,8 +11,10 @@ export interface DesktopBridge {
    * Google permission kept by the app shell (refresh token encrypted by Windows). Resolves null when there is none and
    * interactive is false; with interactive true it opens the browser to ask once.
    */
-  googleAccess?: (opts: { clientId: string; clientSecret: string; scopes: string[]; interactive: boolean; hint?: string }) => Promise<
-    { accessToken: string; expiresIn: number; email: string; error?: undefined } | { error: string; accessToken?: undefined; expiresIn?: undefined; email?: undefined } | null
+  googleAccess?: (opts: { clientId: string; clientSecret: string; scopes: string[]; required?: string[]; interactive: boolean; hint?: string }) => Promise<
+    | { accessToken: string; expiresIn: number; email: string; scopes?: string[]; error?: undefined; code?: undefined }
+    | { error: string; code?: string; accessToken?: undefined; expiresIn?: undefined; email?: undefined; scopes?: undefined }
+    | null
   >;
   googleAccessDropToken?: () => Promise<boolean>;
   googleAccessForget?: () => Promise<boolean>;

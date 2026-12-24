@@ -25,6 +25,7 @@ import { disconnectGoogle, GoogleApiError, googleErrorText, tryQuietGoogleAccess
 import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
+import { SITE_URL } from '../lib/appConfig';
 
 type Phase =
   | { k: 'idle' }
@@ -82,7 +83,7 @@ export function BloggerPostSheet({
   useEffect(() => {
     readAppConfig()
       .then((c) => setBloggerUrl(c.bloggerUrl))
-      .catch(() => setBloggerUrl('https://ranna-shikhun.blogspot.com'));
+      .catch(() => setBloggerUrl(SITE_URL));
   }, []);
 
   // When Google is already connected (saved from before), look on the blog straight away without showing Google's page.

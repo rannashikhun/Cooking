@@ -1,10 +1,11 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
+import { toBn } from '../lib/format';
 import { C, IconBtn, Muted, T, useWide, type IconName } from '../ui/kit';
 import { DashboardScreen } from './DashboardScreen';
 import { VisitorsScreen } from './VisitorsScreen';
@@ -21,8 +22,11 @@ import { PlansScreen } from './PlansScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { MessagesScreen } from './MessagesScreen';
+import { refreshBadges, startBadges, useBadges, type BadgeKey } from './badges';
+import { fixSiteUrlForApp } from '../lib/data/appConfigData';
 
-export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'people' | 'messages' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -40,11 +44,21 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
   { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, Comp: ReportsScreen },
   { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, Comp: CommentsScreen },
   { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
+  { key: 'messages', label: 'মেসেজ', icon: 'mail', adminOnly: true, Comp: MessagesScreen },
   { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
   { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
   { key: 'finance', label: 'আয় ও খরচ', icon: 'dollar-sign', adminOnly: true, Comp: FinanceScreen },
   { key: 'settings', label: 'সেটিংস', icon: 'settings', adminOnly: false, Comp: SettingsScreen },
 ];
+
+/** Which menu item shows which waiting-work number. */
+const BADGE_OF: Partial<Record<SectionKey, BadgeKey>> = {
+  orders: 'orders',
+  messages: 'messages',
+  drafts: 'drafts',
+  postDrafts: 'postDrafts',
+  reports: 'reports',
+};
 
 export function Shell() {
   const { role, user } = useAuth();
@@ -54,10 +68,23 @@ export function Shell() {
   const [current, setCurrent] = useState<SectionKey>(allowed[0].key);
   const [menuOpen, setMenuOpen] = useState(false);
   const sec = allowed.find((x) => x.key === current) ?? allowed[0];
+  const badges = useBadges();
   const go = (k: SectionKey) => {
+    // Work done on the page just left changes its number, so count that one again.
+    const left = BADGE_OF[current];
+    if (left && k !== current) void refreshBadges(left);
     setCurrent(k);
     setMenuOpen(false);
   };
+  useEffect(() => startBadges(role === 'admin'), [role]);
+  const fixed = useRef(false);
+  useEffect(() => {
+    // Phones read new free recipes from the site address in the app settings; make sure it is one they can read.
+    if (role !== 'admin' || fixed.current) return;
+    fixed.current = true;
+    void fixSiteUrlForApp();
+  }, [role]);
+  const waiting = allowed.reduce((sum, x) => sum + ((BADGE_OF[x.key] && badges[BADGE_OF[x.key]!]) || 0), 0);
 
   const nav = (
     <View style={{ flex: 1 }}>
@@ -92,9 +119,10 @@ export function Shell() {
               })}
             >
               <Feather name={x.icon} size={18} color={on ? '#E3C77E' : '#B9CFBE'} />
-              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'}>
+              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }}>
                 {x.label}
               </T>
+              <CountBubble n={BADGE_OF[x.key] ? badges[BADGE_OF[x.key]!] || 0 : 0} />
             </Pressable>
           );
         })}
@@ -124,7 +152,14 @@ export function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: C.sidebar }}>
-        <IconBtn icon="menu" color="#fff" onPress={() => setMenuOpen(true)} label="মেনু" />
+        <View>
+          <IconBtn icon="menu" color="#fff" onPress={() => setMenuOpen(true)} label="মেনু" />
+          {waiting ? (
+            <View style={{ position: 'absolute', top: 2, right: 0 }} pointerEvents="none">
+              <CountBubble n={waiting} />
+            </View>
+          ) : null}
+        </View>
         <Feather name={sec.icon} size={17} color="#C8DCCB" />
         <T size={16} weight="bold" color="#fff" style={{ flex: 1 }}>
           {sec.label}
@@ -136,6 +171,18 @@ export function Shell() {
       <SideDrawer visible={menuOpen} onClose={() => setMenuOpen(false)}>
         {nav}
       </SideDrawer>
+    </View>
+  );
+}
+
+/** A small red number, like a notification count. Nothing when there is nothing waiting. */
+function CountBubble({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#D93025', alignItems: 'center', justifyContent: 'center' }}>
+      <T size={11.5} weight="bold" color="#fff">
+        {n > 99 ? '৯৯+' : toBn(n)}
+      </T>
     </View>
   );
 }

@@ -15,8 +15,9 @@ import {
 import { bnDate, errText, toBn } from '../lib/format';
 import { Badge, Btn, C, Card, Chips, Field, Loading, Muted, Note, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
+import { SITE_URL } from '../lib/appConfig';
 
-const DEFAULT_BLOG = 'https://ranna-shikhun.blogspot.com';
+const DEFAULT_BLOG = SITE_URL;
 
 // Kept while the admin app is open, so moving between pages doesn't read everything again.
 let cache: { at: number; items: CommentRecipe[]; blogError: string; counts: Record<string, number> } | null = null;

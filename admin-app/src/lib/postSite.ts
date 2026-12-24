@@ -15,6 +15,7 @@ import { readAppConfig } from './data/appConfigData';
 import type { PostRow } from './data/postData';
 import type { PostKind } from './data/postDraftData';
 import { googleFetch } from './googleAccess';
+import { SITE_URL } from './appConfig';
 
 const API = 'https://www.googleapis.com/blogger/v3';
 
@@ -66,7 +67,7 @@ export async function siteBlogId(): Promise<string> {
   } catch {
     /* fall back below */
   }
-  return (blogIdCache = await blogIdFor(url || 'https://ranna-shikhun.blogspot.com'));
+  return (blogIdCache = await blogIdFor(url || SITE_URL));
 }
 
 /** Every tip and blog post on the site (published or draft there), by its data-rs-id. */

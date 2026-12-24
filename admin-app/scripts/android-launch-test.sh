@@ -107,6 +107,42 @@ case "$SLINE" in
     adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|POSTSSTEP" | tail -40 || true
     echo "::error::The tips and blog page did not work on the phone: $SLINE"; exit 1 ;;
 esac
+
+# The site's recipe feed on the phone: the site address must work (the phone app reads new recipes from it).
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=feed' $PKG" >/dev/null
+for i in $(seq 1 30); do
+  sleep 3
+  adb logcat -d | grep -q "FEEDCHECK" && break
+done
+FLINE=$(adb logcat -d | grep "FEEDCHECK" | tail -1)
+echo "Site feed check: $FLINE"
+case "$FLINE" in
+  *"FEEDCHECK OK"*) ;;
+  *) echo "::error::The site's recipe feed could not be read on the phone: $FLINE"; exit 1 ;;
+esac
+
+# The new plan editor (yearly plan) and the category editor with icons: they open on the phone without closing the app.
+for ED in plan category; do
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$ED' $PKG" >/dev/null
+  for i in $(seq 1 15); do
+    sleep 2
+    adb logcat -d | grep -q "EDITORCHECK" && break
+  done
+  sleep 4
+  adb exec-out screencap -p > "$OUT/layout-$ED.png" || true
+  ELINE=$(adb logcat -d | grep "EDITORCHECK" | tail -1)
+  echo "Editor check: $ELINE"
+  PID=$(adb shell pidof "$PKG" | tr -d '\r')
+  case "$ELINE" in
+    *"EDITORCHECK OK"*) [ -n "$PID" ] || { echo "::error::The $ED editor closed the app"; exit 1; } ;;
+    *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -30 || true
+       echo "::error::The $ED editor check did not work on the phone: $ELINE"; exit 1 ;;
+  esac
+done
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).

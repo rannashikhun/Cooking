@@ -112,6 +112,32 @@ export interface AdSettings {
   interstitialEvery: number;
 }
 
+/**
+ * The website's address. The old blogspot address (https://ranna-shikhun.blogspot.com) now forwards to
+ * http://www.rannashikhun.com (plain http) before reaching https, and Android refuses that step, so a phone app told
+ * to read the blogspot address could never load new recipes. Every place that saves or uses the address uses this one.
+ */
+export const SITE_URL = 'https://www.rannashikhun.com';
+/** The blog's own blogspot address; still the one the Blogger API knows for sure. */
+export const BLOGSPOT_URL = 'https://ranna-shikhun.blogspot.com';
+const OLD_SITE_HOSTS = new Set(['ranna-shikhun.blogspot.com', 'rannashikhun.com', 'www.rannashikhun.com']);
+
+/** The address to save for the app: the blog's old addresses become https://www.rannashikhun.com. */
+export function canonicalBlogUrl(url: string): string {
+  const clean = String(url || '').trim().replace(/\/+$/, '');
+  const m = /^https?:\/\/([^/\s]+)(\/.*)?$/i.exec(clean);
+  if (!m) return clean;
+  const host = m[1].toLowerCase();
+  if (OLD_SITE_HOSTS.has(host) && !(m[2] || '').replace(/\/+$/, '')) return SITE_URL;
+  return clean;
+}
+
+/** True when the saved address is one phones can't read (the old blogspot one, or plain http). */
+export function needsSiteUrlFix(raw: unknown): boolean {
+  const v = typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
+  return !!v && canonicalBlogUrl(v) !== v;
+}
+
 export const DEFAULT_AD_SETTINGS: AdSettings = {
   useTestAds: true,
   bannerId: '',
@@ -184,7 +210,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   showCategoryBar: true,
   guestFreeLimit: 10,
   adUnlocksPerDay: 3,
-  bloggerUrl: 'https://ranna-shikhun.blogspot.com',
+  bloggerUrl: SITE_URL,
   catalogRefreshDays: 7,
   catalogVersion: 0,
   ads: DEFAULT_AD_SETTINGS,
@@ -293,7 +319,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     showCategoryBar: bool(r.showCategoryBar, true),
     guestFreeLimit: int(r.guestFreeLimit, 0, 100, d.guestFreeLimit),
     adUnlocksPerDay: int(r.adUnlocksPerDay, 0, 20, d.adUnlocksPerDay),
-    bloggerUrl: /^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(str(r.bloggerUrl, 200)) ? str(r.bloggerUrl, 200).replace(/\/+$/, '') : d.bloggerUrl,
+    bloggerUrl: /^https:\/\/[a-z0-9.-]+(\/[^\s]*)?$/i.test(str(r.bloggerUrl, 200)) ? canonicalBlogUrl(str(r.bloggerUrl, 200)) : d.bloggerUrl,
     catalogRefreshDays: int(r.catalogRefreshDays, 1, 30, d.catalogRefreshDays),
     catalogVersion: typeof r.catalogVersion === 'number' && Number.isInteger(r.catalogVersion) && r.catalogVersion > 0 ? r.catalogVersion : 0,
     ads: {

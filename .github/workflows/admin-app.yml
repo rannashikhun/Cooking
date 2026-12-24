@@ -5,7 +5,7 @@ name: App admin test builds
 # The APK is signed with the debug key, so it is for testing only.
 on:
   push:
-    branches: [claude/project-thread-tu0zve, claude/project-thread-65r3ro, claude/project-thread-hrr47z, claude/project-thread-is2l75, claude/project-thread-018nqu]
+    branches: [claude/project-thread-tu0zve, claude/project-thread-65r3ro, claude/project-thread-hrr47z, claude/project-thread-is2l75, claude/project-thread-018nqu, claude/project-thread-ffcith]
     paths:
       - "admin-app/**"
       - ".github/workflows/admin-app.yml"
@@ -138,6 +138,19 @@ jobs:
           EXPO_PUBLIC_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: node scripts/build-win.mjs
 
+      - name: The PC software has its own Google sign-in key
+        working-directory: admin-app/windows
+        env:
+          HAS_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET != '' }}
+        run: |
+          # The desktop client id is only built in when the secret was given (lib/googleAccess.ts).
+          if [ "$HAS_SECRET" = "true" ]; then
+            grep -rlq "236481050131-77i9hc24h10d43j5a87linh367gbrc39" app/web || { echo "Desktop Google key missing from the build"; exit 1; }
+            echo "Desktop Google key is in the build."
+          else
+            echo "::warning::GOOGLE_DESKTOP_CLIENT_SECRET is not set; the PC asks in the browser every hour."
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-admin-windows
@@ -148,7 +161,7 @@ jobs:
     needs: [android, android-launch-test, windows]
     # Pushes to the tips-and-blog drafts branch only build and test; the test release is updated by hand (Run workflow).
     # A manual run publishes unless publish is switched off (test runs of a branch).
-    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref_name != 'claude/project-thread-018nqu')
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref_name != 'claude/project-thread-018nqu' && github.ref_name != 'claude/project-thread-ffcith')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

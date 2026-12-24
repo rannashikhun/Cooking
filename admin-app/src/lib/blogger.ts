@@ -14,7 +14,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RecipeBody, RecipeCard } from './data/recipeData';
 import { slugProblem, slugTitle } from './blogSlug';
-import { googleFetch } from './googleAccess';
+import { GoogleApiError, googleFetch } from './googleAccess';
+import { BLOGSPOT_URL, SITE_URL, canonicalBlogUrl } from './appConfig';
 
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.rannashikhun.app';
 export const ID_RE = /^[a-z][a-z0-9-]{2,59}$/;
@@ -121,14 +122,28 @@ export function postProblems(card: RecipeCard, body: RecipeBody): string[] {
 const blogIds = new Map<string, string>();
 
 export async function blogIdFor(bloggerUrl: string): Promise<string> {
-  const key = bloggerUrl.replace(/\/+$/, '');
+  const key = canonicalBlogUrl(bloggerUrl || SITE_URL);
   const hit = blogIds.get(key);
   if (hit) return hit;
-  const res = await googleFetch(`${API}/blogs/byurl?url=${encodeURIComponent(key + '/')}&fields=id`);
-  const j = (await res.json()) as { id?: string };
-  if (!j.id) throw new Error('এই ঠিকানায় কোনো Blogger ব্লগ পাওয়া যায়নি।');
-  blogIds.set(key, j.id);
-  return j.id;
+  // The site's own domain and its blogspot address are the same blog; Blogger knows the blogspot one for sure.
+  const tries = key === SITE_URL ? [key, BLOGSPOT_URL] : [key];
+  let last: unknown = null;
+  for (const url of tries) {
+    try {
+      const res = await googleFetch(`${API}/blogs/byurl?url=${encodeURIComponent(url + '/')}&fields=id`);
+      const j = (await res.json()) as { id?: string };
+      if (j.id) {
+        blogIds.set(key, j.id);
+        return j.id;
+      }
+    } catch (e) {
+      // Only "not found" tries the next address; a sign-in or permission problem is the real answer.
+      if (!(e instanceof GoogleApiError) || e.status !== 404) throw e;
+      last = e;
+    }
+  }
+  if (last) throw last;
+  throw new Error('এই ঠিকানায় কোনো Blogger ব্লগ পাওয়া যায়নি।');
 }
 
 export interface ExistingPost {

@@ -1,7 +1,8 @@
 /** Dashboard card: how much of today's free Firestore quota is used. */
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
+import { Linking, View } from 'react-native';
+import { desktopBridge } from '../lib/desktop';
+import { GoogleApiError, currentGoogleAccount, disconnectGoogle, googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
 import { SPARK_LIMITS, usageLastDays, usageToday, type UsageDay, type UsageKind, type UsageToday } from '../lib/data/usageData';
 import { bnDate, bnNum, toBn } from '../lib/format';
 import { Btn, C, Card, H2, Loading, Muted, Note, Row, T } from '../ui/kit';
@@ -32,15 +33,29 @@ export function UsageCard() {
   const [days, setDays] = useState<UsageDay[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [fix, setFix] = useState<'enable' | 'account' | ''>('');
 
   const load = useCallback(async () => {
     setBusy(true);
     setErr('');
+    setFix('');
     try {
       setToday(await usageToday());
       setDays(await usageLastDays(7).catch(() => null));
     } catch (e) {
-      setErr(googleErrorText(e, 'Cloud Monitoring API'));
+      const who = currentGoogleAccount();
+      if (e instanceof GoogleApiError && (e.reason === 'SERVICE_DISABLED' || e.reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(e.message))) {
+        setFix('enable');
+        setErr(`Google Cloud-এ "Cloud Monitoring API" বন্ধ আছে, তাই আজকের হিসাব আনা যাচ্ছে না। নিচের বোতাম চাপলে চালু করার পাতা খুলবে, সেখানে "Enable" চাপুন। তারপর এক-দুই মিনিট পর "আবার দেখুন" চাপুন।`);
+      } else if (e instanceof GoogleApiError && e.status === 403 && (e.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || /insufficient.*scope/i.test(e.message))) {
+        setFix('account');
+        setErr('Google-এর পাতায় "Cloud Monitoring" (খরচের হিসাব দেখা) ঘরে টিক দেওয়া হয়নি। নিচের বোতাম চেপে আবার যুক্ত করুন, আর এবার সব ঘরে টিক দিন।');
+      } else if (e instanceof GoogleApiError && e.status === 403) {
+        setFix('account');
+        setErr(`যুক্ত Google অ্যাকাউন্ট${who ? ` (${who})` : ''} Firebase প্রজেক্টের হিসাব দেখতে পারে না। যে অ্যাকাউন্টে Firebase প্রজেক্ট ranna-shikhun-app খোলা হয়েছে, সেটা যুক্ত করুন। Google বলেছে: ${e.message}`);
+      } else {
+        setErr(googleErrorText(e, 'Cloud Monitoring API'));
+      }
     } finally {
       setBusy(false);
     }
@@ -69,6 +84,33 @@ export function UsageCard() {
       ) : null}
       {busy && !today ? <Loading text="হিসাব আনা হচ্ছে…" /> : null}
       {err ? <Note tone="error" text={err} /> : null}
+      {fix === 'enable' ? (
+        <Btn
+          small
+          icon="external-link"
+          label="চালু করার পাতা খুলুন"
+          onPress={() => {
+            const url = 'https://console.cloud.google.com/apis/library/monitoring.googleapis.com?project=ranna-shikhun-app';
+            const b = desktopBridge();
+            if (b) void b.openExternal(url);
+            else void Linking.openURL(url);
+          }}
+          style={{ alignSelf: 'flex-start', marginBottom: 8 }}
+        />
+      ) : null}
+      {fix === 'account' ? (
+        <Btn
+          small
+          kind="secondary"
+          icon="user"
+          label="অন্য Google অ্যাকাউন্ট যুক্ত করুন"
+          onPress={async () => {
+            await disconnectGoogle();
+            void load();
+          }}
+          style={{ alignSelf: 'flex-start', marginBottom: 8 }}
+        />
+      ) : null}
       {today ? (
         <View style={{ gap: 10 }}>
           <Bar kind="reads" used={today.reads} />

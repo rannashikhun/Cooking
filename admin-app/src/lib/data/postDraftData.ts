@@ -242,3 +242,23 @@ export async function dismissPostDraft(kind: PostKind, slug: string, title: stri
     expiresAt: FOREVER(),
   });
 }
+
+// ---------- The menu's number ("খসড়া টিপস ও ব্লগ") ----------
+
+let countCache: { key: string; count: number } | null = null;
+
+/** How many tip and blog drafts wait. Reads the database again only when GitHub's lists changed or force is true. */
+export async function countPostDrafts(isAdmin: boolean, force = false): Promise<number> {
+  const texts = await Promise.all(
+    (['tip', 'blog'] as PostKind[]).map(async (k) => {
+      const res = await fetch(`${DRAFTS_BASE}/${POST_DIR[k]}/index.json?t=${Date.now()}`, { cache: 'no-store' } as RequestInit);
+      return res.ok ? res.text() : String(res.status);
+    })
+  );
+  const key = texts.join('\n');
+  if (!force && countCache && countCache.key === key) return countCache.count;
+  const [t, b] = await Promise.all([listPostDrafts('tip', isAdmin), listPostDrafts('blog', isAdmin)]);
+  const count = t.items.length + b.items.length;
+  countCache = { key, count };
+  return count;
+}

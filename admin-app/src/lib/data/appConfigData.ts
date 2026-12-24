@@ -1,6 +1,6 @@
 import { collection, doc, getCountFromServer, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { fb } from '../firebase';
-import { normalizeAppConfig, type AppConfig } from '../appConfig';
+import { canonicalBlogUrl, needsSiteUrlFix, normalizeAppConfig, type AppConfig } from '../appConfig';
 import { signalApp } from './appPulse';
 
 export type ConfigState =
@@ -80,4 +80,30 @@ export async function catalogReadsPerPhone(): Promise<number> {
     count(collection(db, 'blogPosts')).catch(() => 0),
   ]);
   return premium + cats + tips + blog + 2;
+}
+
+/**
+ * Phones read the site's recipe list from appConfig/main.bloggerUrl. The old blogspot address there forwards through
+ * plain http, which Android refuses, so phones never saw new free recipes. When the admin app opens it puts the
+ * site's https address there instead (one small read; a write only when it still holds the old address) and tells
+ * open apps to read it again. Returns true when it changed something.
+ */
+export async function fixSiteUrlForApp(): Promise<boolean> {
+  try {
+    const { db, paths, auth } = fb();
+    const ref = doc(db, paths.appConfig[0], paths.appConfig[1]);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return false;
+    const raw = snap.get('bloggerUrl');
+    if (!needsSiteUrlFix(raw)) return false;
+    await updateDoc(ref, {
+      bloggerUrl: canonicalBlogUrl(String(raw)),
+      updatedBy: auth.currentUser?.uid || '',
+      updatedAt: serverTimestamp(),
+    });
+    await signalApp();
+    return true;
+  } catch {
+    return false;
+  }
 }

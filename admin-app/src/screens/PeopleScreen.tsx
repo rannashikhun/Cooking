@@ -8,7 +8,6 @@ import {
   grantPlan,
   isPaidActive,
   listUsers,
-  sendUserNotice,
   type PeopleFilter,
   type UserDetail,
   type UserRow,
@@ -18,6 +17,7 @@ import { OrderRow } from './OrdersScreen';
 import { TIER_LABEL, bnDate, daysLeft, errText, toBn, toMillis } from '../lib/format';
 import { Badge, Btn, C, Card, Chips, Divider, Field, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
+import { Conversation } from './MessagesScreen';
 
 const FILTERS: { key: PeopleFilter; label: string }[] = [
   { key: 'all', label: 'নতুন ইউজার' },
@@ -166,8 +166,6 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
   const [tier, setTier] = useState<'standard' | 'pro'>('standard');
   const [days, setDays] = useState(30);
   const [quota, setQuota] = useState(30);
-  const [title, setTitle] = useState('');
-  const [msg, setMsg] = useState('');
 
   const [orders, setOrders] = useState<PayOrder[] | null>(null);
 
@@ -215,23 +213,6 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
       ui.toast('প্ল্যান বন্ধ করা হয়েছে');
       load();
       onChanged();
-    } catch (e) {
-      ui.toast(errText(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const notify = async () => {
-    if (!title.trim() || !msg.trim()) return ui.toast('শিরোনাম আর বার্তা দুটোই লিখুন', 'error');
-    const ok = await ui.confirm({ title: 'বার্তাটি পাঠাবেন?', message: `"${title.trim()}" ইউজারের অ্যাপের নোটিফিকেশনে দেখাবে।`, ok: 'পাঠান' });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      await sendUserNotice(uid, title, msg);
-      ui.toast('বার্তা পাঠানো হয়েছে');
-      setTitle('');
-      setMsg('');
     } catch (e) {
       ui.toast(errText(e), 'error');
     } finally {
@@ -307,10 +288,9 @@ function UserSheet({ uid, onClose, onChanged }: { uid: string; onClose: () => vo
           </Card>
 
           <Card style={{ marginTop: 12 }}>
-            <H2>বার্তা পাঠান</H2>
-            <Field label="শিরোনাম" value={title} onChange={setTitle} max={140} autoCapitalize="sentences" />
-            <Field label="বার্তা" value={msg} onChange={setMsg} max={400} multiline autoCapitalize="sentences" />
-            <Btn label="অ্যাপে পাঠান" icon="send" kind="secondary" busy={busy} onPress={notify} style={{ alignSelf: 'flex-start' }} />
+            <H2>মেসেজ</H2>
+            <Muted size={12} style={{ marginBottom: 10 }}>ইউজারের অ্যাপে "এডমিনের সাথে কথা" পাতায় যাবে, সেখানে নতুন বার্তার সংখ্যা দেখাবে। উনি সেখান থেকে উত্তর দিতে পারবেন।</Muted>
+            <Conversation uid={r.uid} who={{ name: r.name || r.email || r.phone, contact: [r.email, r.phone].filter(Boolean).join(' · ') }} />
           </Card>
         </>
       )}

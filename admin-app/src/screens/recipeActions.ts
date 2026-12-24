@@ -13,6 +13,7 @@ import { deleteRecipe } from '../lib/data/recipeData';
 import { errText } from '../lib/format';
 import { googleErrorText } from '../lib/googleAccess';
 import type { UiApi } from '../ui/kit';
+import { SITE_URL } from '../lib/appConfig';
 
 interface Target {
   id: string;
@@ -22,7 +23,7 @@ interface Target {
 
 async function blogPost(recipeId: string): Promise<{ blogId: string; post: ExistingPost | null }> {
   const cfg = await readAppConfig().catch(() => null);
-  const blogId = await blogIdFor(cfg?.bloggerUrl || 'https://ranna-shikhun.blogspot.com');
+  const blogId = await blogIdFor(cfg?.bloggerUrl || SITE_URL);
   return { blogId, post: await findPost(blogId, rsIdFor(recipeId)) };
 }
 

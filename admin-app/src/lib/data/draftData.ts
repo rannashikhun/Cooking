@@ -319,3 +319,48 @@ export async function deleteHidden(id: string): Promise<void> {
   else b.delete(doc(db, fb().paths.recycleBin, HIDE + id));
   await b.commit();
 }
+
+// ---------- The menu's number ("খসড়া রেসিপি") ----------
+
+let countCache: { key: string; count: number } | null = null;
+
+/**
+ * How many new drafts wait on GitHub. The list file is read from GitHub (free); the database is read only for the
+ * drafts in it (dismissed marks and same-title recipes), and only again when the list changed or force is true.
+ */
+export async function countNewDrafts(force = false): Promise<number> {
+  const res = await fetch(`${DRAFTS_BASE}/index.json?t=${Date.now()}`, { cache: 'no-store' } as RequestInit);
+  if (res.status === 404) return 0;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (!force && countCache && countCache.key === text) return countCache.count;
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return 0;
+  }
+  const arr = Array.isArray(raw) ? raw : Array.isArray((raw as { drafts?: unknown })?.drafts) ? (raw as { drafts: unknown[] }).drafts : [];
+  const bySlug = new Map<string, string>();
+  for (const x of arr as Record<string, unknown>[]) {
+    const slug = String(x?.slug || '').trim();
+    if (SLUG_RE.test(slug) && !bySlug.has(slug)) bySlug.set(slug, String(x.title || slug).slice(0, 140).trim());
+  }
+  const { db, paths } = fb();
+  const slugs = [...bySlug.keys()];
+  const gone = new Set<string>();
+  for (let i = 0; i < slugs.length; i += 30) {
+    const ids = slugs.slice(i, i + 30).map((s) => SKIP + s);
+    const snap = await getDocs(query(collection(db, paths.recycleBin), where(documentId(), 'in', ids))).catch(() => null);
+    snap?.docs.forEach((d) => gone.add(d.id.slice(SKIP.length)));
+  }
+  const titles = [...new Set(slugs.filter((s) => !gone.has(s)).map((s) => bySlug.get(s) || '').filter(Boolean))];
+  const taken = new Set<string>();
+  for (let i = 0; i < titles.length; i += 30) {
+    const snap = await getDocs(query(collection(db, paths.recipes), where('title', 'in', titles.slice(i, i + 30)))).catch(() => null);
+    snap?.docs.forEach((d) => taken.add(String(d.get('title') || '').trim()));
+  }
+  const count = slugs.filter((s) => !gone.has(s) && !taken.has(bySlug.get(s) || '')).length;
+  countCache = { key: text, count };
+  return count;
+}

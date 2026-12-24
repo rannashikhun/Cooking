@@ -302,7 +302,7 @@ export function CustomizeScreen(_: SectionProps) {
                   label="Blogger সাইটের ঠিকানা"
                   value={draft.bloggerUrl}
                   onChange={(v) => set({ bloggerUrl: v.trim() })}
-                  placeholder="https://ranna-shikhun.blogspot.com"
+                  placeholder="https://www.rannashikhun.com"
                   hint="ফ্রি রেসিপি অ্যাপে এই Blogger সাইট থেকে আসে। https:// দিয়ে শুরু হতে হবে।"
                   max={200}
                 />

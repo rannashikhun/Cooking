@@ -14,6 +14,8 @@ import { displayImageUrl, pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Field, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 import { PushToAppCard } from './PushToApp';
+import { CATEGORY_ICONS, iconEmoji, inferIconKey } from '../lib/categoryIcons';
+import { signalApp } from '../lib/data/appPulse';
 
 const ICON_MAX = 150000;
 
@@ -46,7 +48,21 @@ export function CategoriesScreen(_: SectionProps) {
     setBusy(true);
     try {
       await swapCategoryOrder(a, b);
+      void signalApp({ catalog: true });
       await load();
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeCat = async (cat: Category) => {
+    setBusy(true);
+    try {
+      if (await confirmRemove(ui, cat)) {
+        await load();
+      }
     } catch (e) {
       ui.toast(errText(e), 'error');
     } finally {
@@ -57,6 +73,7 @@ export function CategoriesScreen(_: SectionProps) {
   const newCat = (): Category => ({
     id: '',
     name: '',
+    iconKey: '',
     iconImageUrl: '',
     orderIndex: cats && cats.length ? Math.max(...cats.map((c) => c.orderIndex)) + 1 : 0,
     isActive: true,
@@ -83,7 +100,13 @@ export function CategoriesScreen(_: SectionProps) {
               <T size={13} color={C.faint} style={{ width: 22, textAlign: 'center' }}>
                 {toBn(i + 1)}
               </T>
-              <Thumb uri={displayImageUrl(c.iconImageUrl)} size={40} />
+              {c.iconImageUrl ? (
+                <Thumb uri={displayImageUrl(c.iconImageUrl)} size={40} />
+              ) : (
+                <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#F1EFE9', alignItems: 'center', justifyContent: 'center' }}>
+                  <T size={22}>{iconEmoji(c.iconKey, c.name)}</T>
+                </View>
+              )}
               <View style={{ flex: 1 }}>
                 <T size={15} weight="semibold">{c.name}</T>
                 {!c.isActive ? <Badge label="লুকানো" tone="gray" /> : null}
@@ -91,6 +114,7 @@ export function CategoriesScreen(_: SectionProps) {
               <IconBtn icon="arrow-up" disabled={i === 0 || busy} onPress={() => moveCat(i, -1)} label="উপরে" />
               <IconBtn icon="arrow-down" disabled={i === cats.length - 1 || busy} onPress={() => moveCat(i, 1)} label="নিচে" />
               <IconBtn icon="edit-2" color={C.text} onPress={() => setEdit(c)} label="এডিট" />
+              <IconBtn icon="trash-2" color={C.accent} disabled={busy} onPress={() => removeCat(c)} label="মুছুন" />
             </View>
           ))}
         </Card>
@@ -111,7 +135,7 @@ export function CategoriesScreen(_: SectionProps) {
   );
 }
 
-function CategoryEditor({ cat, names, onClose, onDone }: { cat: Category; names: string[]; onClose: () => void; onDone: () => void }) {
+export function CategoryEditor({ cat, names, onClose, onDone }: { cat: Category; names: string[]; onClose: () => void; onDone: () => void }) {
   const ui = useUi();
   const [c, setC] = useState<Category>(cat);
   const [saving, setSaving] = useState(false);
@@ -135,7 +159,8 @@ function CategoryEditor({ cat, names, onClose, onDone }: { cat: Category; names:
           });
         }
       }
-      await saveCategory({ ...c, name });
+      await saveCategory({ ...c, name, iconKey: c.iconKey || (cat.id ? '' : inferIconKey(name)) });
+      void signalApp({ catalog: true });
       if (moveRecipes) {
         const moved = await renameCategoryInRecipes(cat.name, name);
         ui.toast(`সেভ হয়েছে, ${toBn(moved)}টি রেসিপি নতুন নামে গেছে`);
@@ -152,20 +177,8 @@ function CategoryEditor({ cat, names, onClose, onDone }: { cat: Category; names:
   const remove = async () => {
     setSaving(true);
     try {
-      const n = await countRecipesInCategory(cat.name);
-      const ok = await ui.confirm({
-        title: 'ক্যাটাগরি মুছে ফেলবেন?',
-        message:
-          n > 0
-            ? `এই ক্যাটাগরিতে ${toBn(n)}টি রেসিপি আছে। ক্যাটাগরি মুছলে রেসিপিগুলো থাকবে, কিন্তু ক্যাটাগরি বারে দেখাবে না। চাইলে আগে লুকিয়ে রাখতে পারেন।`
-            : 'এই ক্যাটাগরিতে কোনো রেসিপি নেই।',
-        ok: 'মুছে ফেলুন',
-        danger: true,
-      });
-      if (!ok) return setSaving(false);
-      await deleteCategory(cat.id);
-      ui.toast('ক্যাটাগরি মুছে ফেলা হয়েছে');
-      onDone();
+      if (await confirmRemove(ui, cat)) onDone();
+      else setSaving(false);
     } catch (e) {
       ui.toast(errText(e), 'error');
       setSaving(false);
@@ -207,9 +220,37 @@ function CategoryEditor({ cat, names, onClose, onDone }: { cat: Category; names:
           />
           {c.iconImageUrl ? <Btn label="সরান" small kind="ghost" onPress={() => up({ iconImageUrl: '' })} /> : null}
         </Row>
+        <T size={13} weight="semibold" style={{ marginBottom: 6 }}>অ্যাপের আইকন {c.iconImageUrl ? '(ছবি দেওয়া আছে, তাই ছবিটাই দেখাবে)' : ''}</T>
+        <Row wrap gap={6} style={{ marginBottom: 12 }}>
+          {CATEGORY_ICONS.map((x) => {
+            const on = (c.iconKey || inferIconKey(c.name)) === x.key;
+            return (
+              <Btn key={x.key} label={`${x.emoji} ${x.label}`} small kind={on ? 'primary' : 'secondary'} onPress={() => up({ iconKey: x.key })} />
+            );
+          })}
+        </Row>
         <Toggle label="অ্যাপে দেখাবে" hint="বন্ধ করলে ক্যাটাগরি বারে লুকানো থাকবে, রেসিপি মুছবে না।" value={c.isActive} onChange={(v) => up({ isActive: v })} />
         <NumField label="সাজানোর ক্রম (ছোট সংখ্যা আগে)" value={c.orderIndex} onChange={(n) => up({ orderIndex: n })} max={10000} />
       </Card>
     </Sheet>
   );
+}
+
+/** Asks, then deletes the category and tells open apps. Recipes keep their category name. Returns true when deleted. */
+async function confirmRemove(ui: ReturnType<typeof useUi>, cat: Category): Promise<boolean> {
+  const n = await countRecipesInCategory(cat.name);
+  const ok = await ui.confirm({
+    title: `"${cat.name}" মুছে ফেলবেন?`,
+    message:
+      n > 0
+        ? `এই ক্যাটাগরিতে ${toBn(n)}টি রেসিপি আছে। ক্যাটাগরি মুছলে রেসিপিগুলো মুছবে না, শুধু এই ক্যাটাগরিটা অ্যাপের ক্যাটাগরি বার থেকে সরে যাবে। চাইলে না মুছে "অ্যাপে দেখাবে" বন্ধ করে লুকিয়ে রাখতে পারেন।`
+        : 'এই ক্যাটাগরিতে কোনো রেসিপি নেই। অ্যাপ থেকে সরে যাবে।',
+    ok: 'মুছে ফেলুন',
+    danger: true,
+  });
+  if (!ok) return false;
+  await deleteCategory(cat.id);
+  void signalApp({ catalog: true });
+  ui.toast('ক্যাটাগরি মুছে ফেলা হয়েছে, অ্যাপ খোলা থাকলে কয়েক সেকেন্ডে সরে যাবে');
+  return true;
 }

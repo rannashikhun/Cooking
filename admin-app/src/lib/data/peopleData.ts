@@ -253,6 +253,21 @@ export async function savePlan(p: Plan): Promise<void> {
   await setDoc(doc(db, paths.plans, p.id), fields);
 }
 
+/** Removes a plan from the membership page. Orders already made keep their own copy of the plan. */
+export async function deletePlan(id: string): Promise<void> {
+  const { db, paths } = fb();
+  const { deleteDoc } = await import('firebase/firestore');
+  await deleteDoc(doc(db, paths.plans, id));
+}
+
+/** A free id for a new plan, like "pro-yearly" or "standard-90d". */
+export function newPlanId(tier: Plan['tier'], days: number, taken: string[]): string {
+  const base = days === 365 ? `${tier}-yearly` : days === 30 ? `${tier}-monthly` : `${tier}-${days}d`;
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
 // ---------- Expenses ----------
 
 export interface Expense {

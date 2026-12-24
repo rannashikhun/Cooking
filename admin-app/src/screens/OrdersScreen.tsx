@@ -85,7 +85,7 @@ export function OrderRow({ o, onPress }: { o: PayOrder; onPress?: () => void }) 
     <Row style={{ paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.border }}>
       <View style={{ flex: 1 }}>
         <T size={14} weight="semibold" numberOfLines={1}>
-          {o.userName || o.userEmail || 'নাম নেই'} · {o.planName || TIER_LABEL[o.planTier] || o.planTier}
+          {o.userName || o.userEmail || 'নাম নেই'} · {o.planName || TIER_LABEL[o.planTier] || o.planTier} · {o.durationDays >= 365 ? 'বার্ষিক' : `${toBn(o.durationDays)} দিন`}
         </T>
         <Muted size={12}>
           {bnDate(o.createdAt, true)} · {o.method || '—'}

@@ -16,6 +16,7 @@ import { signalApp } from './appPulse';
 import { readAppConfig } from './appConfigData';
 import { dismissRepoDraft, loadHidden, loadRepoDraft, removeHiddenInto, type DraftItem } from './draftData';
 import { checkRecipe, saveRecipe, type RecipeBody, type RecipeCard } from './recipeData';
+import { SITE_URL } from '../appConfig';
 
 export type PublishOutcome =
   | { ok: true; title: string; url?: string; warning?: string }
@@ -138,7 +139,7 @@ export async function publishDrafts(drafts: DraftItem[], onStep: (t: string) => 
   } catch {
     /* fall back below */
   }
-  const blogId = await blogIdFor(bloggerUrl || 'https://ranna-shikhun.blogspot.com');
+  const blogId = await blogIdFor(bloggerUrl || SITE_URL);
 
   const items: PublishOutcome[] = [];
   let anyLive = false;

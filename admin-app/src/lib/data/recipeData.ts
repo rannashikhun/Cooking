@@ -290,6 +290,8 @@ export async function deleteRecipe(id: string): Promise<void> {
 export interface Category {
   id: string;
   name: string;
+  /** The app's built-in picture (lib/categoryIcons.ts); '' = the app guesses from the name. */
+  iconKey: string;
   iconImageUrl: string;
   orderIndex: number;
   isActive: boolean;
@@ -302,6 +304,7 @@ export async function listCategories(): Promise<Category[]> {
     .map((d) => ({
       id: d.id,
       name: d.get('name') || '',
+      iconKey: typeof d.get('iconKey') === 'string' ? String(d.get('iconKey')).slice(0, 40) : '',
       iconImageUrl: d.get('iconImageUrl') || '',
       orderIndex: Number.isInteger(d.get('orderIndex')) ? d.get('orderIndex') : 0,
       isActive: d.get('isActive') !== false,
@@ -319,6 +322,8 @@ export async function saveCategory(c: Category): Promise<string> {
   };
   if (c.iconImageUrl) fields.iconImageUrl = c.iconImageUrl;
   else if (c.id) fields.iconImageUrl = deleteField();
+  if (c.iconKey) fields.iconKey = c.iconKey.slice(0, 40);
+  else if (c.id) fields.iconKey = deleteField();
   if (!c.id) {
     const ref = doc(collection(db, paths.categories));
     await setDoc(ref, { ...fields, createdAt: serverTimestamp() });

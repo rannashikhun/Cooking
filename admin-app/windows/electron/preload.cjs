@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('rsAdmin', {
       clientId: String((opts && opts.clientId) || ''),
       clientSecret: String((opts && opts.clientSecret) || ''),
       scopes: opts && Array.isArray(opts.scopes) ? opts.scopes.map(String) : [],
+      required: opts && Array.isArray(opts.required) ? opts.required.map(String) : [],
       interactive: !!(opts && opts.interactive),
       hint: String((opts && opts.hint) || ''),
     }),

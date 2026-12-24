@@ -18,6 +18,11 @@ import { listPostDrafts, loadPostDraft, type PostDraft } from '../lib/data/postD
 import { PostEditor } from './PostDraftsScreen';
 import { emptyPost, listPosts, postRowProblem, type PostRow } from '../lib/data/postData';
 import { PostRowEditor } from './PostsScreen';
+import { BLOGSPOT_URL, SITE_URL, canonicalBlogUrl } from '../lib/appConfig';
+import { PlanEditor } from './PlansScreen';
+import { CategoryEditor } from './CategoriesScreen';
+import { newPlanId } from '../lib/data/peopleData';
+import { CATEGORY_ICONS, inferIconKey } from '../lib/categoryIcons';
 
 const ITEMS = ['ড্যাশবোর্ড', 'ভিজিটর', 'অ্যাপ কাস্টমাইজ', 'রেসিপি', 'ক্যাটাগরি', 'ইউজার', 'প্ল্যান', 'অর্ডার', 'আয় ও খরচ', 'সেটিংস'];
 
@@ -67,7 +72,7 @@ function CommentsCheck() {
       connectFirebase(await loadConnection());
       const p = parseReportMessage(SAMPLE_REPORT);
       if (!p || p.recipeId !== 'test-recipe' || p.reason !== 'spam' || p.note !== 'লিংক দিয়েছে' || !p.hasImage) throw new Error('report parse');
-      const list = await blogRecipes('https://ranna-shikhun.blogspot.com');
+      const list = await blogRecipes(SITE_URL);
       const counts = await Promise.all(list.slice(0, 8).map((r) => countComments(r.id)));
       let best = 0;
       counts.forEach((n, i) => {
@@ -87,6 +92,44 @@ function CommentsCheck() {
     <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
       <T size={13}>{text}</T>
       {pick ? <RecipeCommentsSheet recipeId={pick.id} title={pick.title} onClose={() => undefined} /> : null}
+    </View>
+  );
+}
+
+/**
+ * show=feed: reads the site's recipe feed on the phone the way the phone app does, from the site address
+ * (https://www.rannashikhun.com) and from the old blogspot address, which forwards through plain http. Shows why the
+ * admin app now saves the site address for phones. Changes nothing.
+ */
+function FeedCheck() {
+  const [text, setText] = useState('সাইটের রেসিপি তালিকা পরীক্ষা চলছে…');
+  useEffect(() => {
+    const read = async (base: string) => {
+      try {
+        const res = await fetch(`${base}/feeds/posts/default?max-results=150&alt=json`);
+        if (!res.ok) return `HTTP${res.status}`;
+        const j = (await res.json()) as { feed?: { entry?: unknown[] } };
+        return `ok:${j.feed?.entry?.length ?? 0}`;
+      } catch (e) {
+        return `fail:${(e instanceof Error ? e.message : String(e)).replace(/\s+/g, '_').slice(0, 80)}`;
+      }
+    };
+    (async () => {
+      if (canonicalBlogUrl(BLOGSPOT_URL) !== SITE_URL || canonicalBlogUrl('https://www.rannashikhun.com/') !== SITE_URL) throw new Error('canonical');
+      const site = await read(SITE_URL);
+      const old = await read(BLOGSPOT_URL);
+      const line = `FEEDCHECK ${site.startsWith('ok:') ? 'OK' : 'ERR'} site=${site} blogspot=${old}`;
+      console.log(line);
+      setText(line);
+    })().catch((e) => {
+      const line = `FEEDCHECK ERR ${e instanceof Error ? e.message : String(e)}`;
+      console.log(line);
+      setText(line);
+    });
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
+      <T size={13}>{text}</T>
     </View>
   );
 }
@@ -163,8 +206,44 @@ function PostsCheck() {
   );
 }
 
+/**
+ * show=plan / show=category: the new yearly plan editor and the category editor with its icon picker, with made-up
+ * values, so the test can take screenshots. Checks the plan id and icon guesses. Saves nothing.
+ */
+function EditorCheck({ which }: { which: 'plan' | 'category' }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    const bad: string[] = [];
+    if (newPlanId('standard', 365, ['basic', 'standard', 'pro']) !== 'standard-yearly') bad.push('yearly id');
+    if (newPlanId('pro', 365, ['pro-yearly']) !== 'pro-yearly-2') bad.push('second id');
+    if (inferIconKey('মাছের রেসিপি') !== 'fish' || inferIconKey('বিরিয়ানি') !== 'biryani') bad.push('icon guess');
+    if (CATEGORY_ICONS.length < 15) bad.push('icon list');
+    const line = `EDITORCHECK ${bad.length ? 'ERR ' + bad.join(',') : 'OK'} ${which}`;
+    console.log(line);
+    setText(line);
+  }, [which]);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, padding: 16, paddingTop: 48 }}>
+      <T size={13}>{text}</T>
+      {which === 'plan' ? (
+        <PlanEditor
+          plan={{ id: 'standard-yearly', name: 'স্ট্যান্ডার্ড', tier: 'standard', priceLabel: '৳৯৯৯', priceAmount: 999, durationLabel: 'বার্ষিক', durationDays: 365, recipeLimit: 10, subtitle: 'পরীক্ষা', features: ['পরীক্ষা'], accentColor: 'gold', isActive: true, orderIndex: 4 }}
+          isNew
+          taken={['basic', 'standard', 'pro']}
+          onClose={() => undefined}
+          onSaved={() => undefined}
+        />
+      ) : (
+        <CategoryEditor cat={{ id: 'fish', name: 'মাছ', iconKey: 'fish', iconImageUrl: '', orderIndex: 1, isActive: true }} names={['মাংস']} onClose={() => undefined} onDone={() => undefined} />
+      )}
+    </View>
+  );
+}
+
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'draft') return <DraftCheck />;
+  if (show === 'feed') return <FeedCheck />;
+  if (show === 'plan' || show === 'category') return <EditorCheck which={show} />;
   if (show === 'posts') return <PostsCheck />;
   if (show === 'postdraft') return <PostDraftCheck />;
   if (show === 'comments') return <CommentsCheck />;
