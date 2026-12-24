@@ -1,4 +1,4 @@
-# v18 (prepared 2026-12-24) - home category circles
+# v18 (LIVE 2026-12-24 ~08:42Z UTC, "Update successful") - home category circles
 
 Goal: PC hero shows the 5 categories with the most recipes (one row); mobile shows every category.
 New labels get an icon automatically (catIcon), unknown ones get 🍽️.
