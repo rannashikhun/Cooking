@@ -1,0 +1,11 @@
+/* v19 (2026-12-24): PC brand like mobile (Hind Siliguri, two colours); footer social icons */
+@media (min-width:901px){.rs-header .rs-brand span:not(.rs-logo),.rs-drawer-top .rs-brand span:not(.rs-logo){font-family:'Hind Siliguri',system-ui,sans-serif!important;font-weight:700!important;letter-spacing:0}.rs-header .rs-brand .rs-b1,.rs-drawer-top .rs-brand .rs-b1{color:#2C1108}.rs-header .rs-brand .rs-b2,.rs-drawer-top .rs-brand .rs-b2{color:#1B4D24}html.rs-dark .rs-header .rs-brand .rs-b1,html.rs-dark .rs-drawer-top .rs-brand .rs-b1{color:#EBC4B7}html.rs-dark .rs-header .rs-brand .rs-b2,html.rs-dark .rs-drawer-top .rs-brand .rs-b2{color:#8DC292}}
+.rs-fbrand{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.rs-fbrand .rs-brand{margin:0}
+.rs-soc{display:inline-flex;align-items:center;gap:8px}
+.rs-soc a{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff!important;text-decoration:none;transition:transform .15s}
+.rs-soc a:hover{transform:translateY(-2px)}
+.rs-soc svg{width:15px;height:15px;fill:currentColor;display:block}
+.rs-soc .fb{background:#1877F2}.rs-soc .yt{background:#FF0000}.rs-soc .tt{background:#111}
+.rs-soc .yt svg{width:16px;height:16px}
+/* v19 end */
