@@ -24,6 +24,8 @@ type TProps = {
   color?: string;
   muted?: boolean;
   recipe?: boolean;
+  /** Heading font of the website (Noto Serif Bengali, bold). */
+  display?: boolean;
   center?: boolean;
   lines?: number;
   style?: StyleProp<TextStyle>;
@@ -32,7 +34,7 @@ type TProps = {
 };
 
 /** App text: uses the font and size chosen in the admin software. */
-export function T({ children, size = 15, bold, color, muted, recipe, center, lines, style, selectable, onPress }: TProps) {
+export function T({ children, size = 15, bold, color, muted, recipe, display, center, lines, style, selectable, onPress }: TProps) {
   const th = useAppTheme();
   const fam = recipe ? th.recipeFont : th.font;
   const scale = recipe ? th.recipeScale : th.scale;
@@ -43,7 +45,7 @@ export function T({ children, size = 15, bold, color, muted, recipe, center, lin
       onPress={onPress}
       style={[
         {
-          fontFamily: bold ? fam.bold : fam.regular,
+          fontFamily: display ? 'NotoSerifBengali_700Bold' : bold ? fam.bold : fam.regular,
           fontSize: size * scale,
           lineHeight: size * scale * 1.55,
           color: color || (muted ? th.colors.muted : th.colors.text),

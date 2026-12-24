@@ -384,7 +384,7 @@ export default function PremiumScreen() {
           ListFooterComponent={
             list.length ? (
               <>
-                <Pagination page={page} totalPages={totalPages} onChange={goPage} />
+                <Pagination page={page} totalPages={totalPages} onChange={goPage} total={list.length} unit="প্রিমিয়াম রেসিপি" />
                 <AdBanner />
               </>
             ) : undefined

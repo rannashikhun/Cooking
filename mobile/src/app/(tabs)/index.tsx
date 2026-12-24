@@ -1,35 +1,45 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from '../../lib/nav';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
-import { CategoryStrip } from '../../components/CategoryStrip';
+import { BlogMini, CategoryCircles, FeaturedCarousel, HomeHero, SectionHead, TipMini, openRecipesWith } from '../../components/HomeParts';
 import { MoreCard, RecipeCard } from '../../components/RecipeCard';
-import { SearchBox } from '../../components/SearchBox';
+import { Pagination } from '../../components/Pagination';
 import { DataError } from '../../components/DataError';
-import { Card, Empty, Loader, Pic, SectionTitle, T } from '../../components/ui';
+import { Empty, Loader, Pic, T } from '../../components/ui';
 import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useUi } from '../../context/UiContext';
 import type { AppBanner, AppHomeSection } from '../../lib/appConfig';
+import type { Recipe } from '../../lib/types';
 import { openBannerLink } from '../../lib/links';
 import { searchRecipes } from '../../lib/interest';
 import { localStore } from '../../lib/localStore';
 import { toBengaliDigits } from '../../lib/format';
+import { LOOK, pageBg } from '../../lib/look';
 import { AdBanner } from '../../components/AdBanner';
 
 const DISMISSED_KEY = 'dismissed-notices';
 
+/**
+ * The home page, laid out like the website's home: a welcome card with the
+ * search, then the sections the admin app turns on, in its order.
+ */
 export default function Home() {
-  const { theme, colors, radius } = useAppTheme();
+  const { theme, colors } = useAppTheme();
   const bottomSpace = useBottomSpace(true);
   const onBarScroll = useTabBarScroll();
   const { recipes, categories, tips, blogPosts, loaded, error, reload } = useData();
+  const { setFilter } = useUi();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
   const results = useMemo(() => (q.trim() ? searchRecipes(recipes, q) : []), [recipes, q]);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const latestY = useRef(0);
+  const [latestPage, setLatestPage] = useState(1);
 
   const [dismissed, setDismissed] = useState<string[]>(() => {
     try {
@@ -45,6 +55,13 @@ export default function Home() {
   };
   const notices = theme.notices.filter((n) => n.show && (n.title || n.text) && !dismissed.includes(n.id));
   const banners = theme.banners.filter((b) => b.show && (b.imageUrl || b.title || b.text));
+  const tipCats = useMemo(() => [...new Set(tips.map((t) => t.category).filter(Boolean))], [tips]);
+  const activeCats = categories.filter((c) => c.isActive !== false);
+
+  const openAll = (filter: string) => {
+    setFilter(filter);
+    openRecipesWith('');
+  };
 
   const renderSection = (sec: AppHomeSection) => {
     if (!sec.show) return null;
@@ -53,50 +70,78 @@ export default function Home() {
       case 'banners':
         return banners.length ? <BannerSlider key={sec.key} banners={banners} width={width} /> : null;
       case 'categories': {
-        const list = categories.slice(0, sec.count > 0 ? sec.count : categories.length);
+        const list = activeCats.slice(0, sec.count > 0 ? sec.count : activeCats.length);
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} bar={BAR.categories} />
-            <CategoryStrip categories={list} />
+            <SectionHead title={sec.title} sub="পছন্দের ধরন বেছে নিন" icon="silverware-fork-knife" tint="#2E6FD8" soft="#E8F0FD" onAction={() => openAll('সব')} />
+            <CategoryCircles categories={list} recipes={recipes} />
           </View>
         );
       }
       case 'featured': {
         const list = recipes.filter((r) => r.isFeatured).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} wide bar={BAR.featured} /> : null;
+        if (!list.length) return null;
+        return (
+          <View key={sec.key}>
+            <SectionHead title={sec.title} sub="আজকের বাছাই করা রেসিপি" icon="star-four-points" tint={LOOK.orange} soft={LOOK.orangeSoft} onAction={() => openRecipesWith('popular')} />
+            <FeaturedCarousel list={list} width={width} />
+          </View>
+        );
       }
       case 'premium': {
         const list = recipes.filter((r) => r.isPremium).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="প্রিমিয়াম" moreLabel="আরও প্রিমিয়াম রেসিপি" bar={BAR.premium} /> : null;
+        if (!list.length) return null;
+        const more = () => (theme.showPremiumTab ? router.navigate('/premium') : openRecipesWith('premium'));
+        return (
+          <View key={sec.key} style={{ marginTop: 22, marginHorizontal: 10, borderRadius: 24, backgroundColor: LOOK.goldSoft, borderWidth: 1, borderColor: LOOK.goldLine, paddingBottom: 16 }}>
+            <SectionHead title={sec.title} sub="বিশেষ রেসিপিগুলো একটি ছোট বিজ্ঞাপন দেখে খুলে নিন" icon="crown" tint={LOOK.gold} soft="#FFFFFF" inset={12} onAction={more} />
+            <RecipeRow list={list} onMore={more} moreLabel="আরও প্রিমিয়াম রেসিপি" inset={12} />
+          </View>
+        );
       }
       case 'free': {
         const list = recipes.filter((r) => !r.isPremium).slice(0, n);
-        return list.length ? <Row key={sec.key} title={sec.title} list={list} moreFilter="বিনামূল্যে" moreLabel="আরও ফ্রি রেসিপি" bar={BAR.free} /> : null;
+        if (!list.length) return null;
+        return (
+          <View key={sec.key}>
+            <SectionHead title={sec.title} sub="কোনো বিজ্ঞাপন ছাড়াই সরাসরি দেখুন" icon="leaf" tint="#1E7B34" soft={LOOK.greenSoft} onAction={() => openRecipesWith('free')} />
+            <RecipeRow list={list} onMore={() => openRecipesWith('free')} moreLabel="আরও ফ্রি রেসিপি" />
+          </View>
+        );
       }
       case 'latest': {
-        const list = recipes.slice(0, n);
-        return list.length ? <LatestList key={sec.key} title={sec.title} list={list} /> : null;
+        if (!recipes.length) return null;
+        const size = sec.count > 0 ? sec.count : 10;
+        const pages = Math.max(1, Math.ceil(recipes.length / size));
+        const page = Math.min(latestPage, pages);
+        const list = recipes.slice((page - 1) * size, page * size);
+        return (
+          <View key={sec.key} onLayout={(e) => (latestY.current = e.nativeEvent.layout.y)}>
+            <SectionHead title={sec.title} sub="সবশেষে যোগ হওয়া রেসিপিগুলো" icon="fire" tint="#C2410C" soft="#FDECEA" onAction={() => openAll('সব')} />
+            <Grid list={list} width={width} />
+            <Pagination
+              page={page}
+              totalPages={pages}
+              total={recipes.length}
+              unit="রেসিপি"
+              onChange={(p) => {
+                setLatestPage(p);
+                requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, latestY.current - 8), animated: true }));
+              }}
+            />
+          </View>
+        );
       }
       case 'tips': {
         const list = tips.slice(0, n);
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} bar={BAR.tips} action="সব টিপস" onAction={() => router.push('/tips')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+            <SectionHead title={sec.title} sub="রান্নাঘরের ছোট ছোট কৌশল" icon="lightbulb-on-outline" tint="#C77700" soft="#FFF3D6" action="সব টিপস" onAction={() => router.push('/tips')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}>
               {list.map((t) => (
-                <Card key={t.id} onPress={() => router.push(`/tips/${t.id}`)} style={{ width: 230, padding: 14, gap: 6 }}>
-                  <T bold size={12} color={colors.accent}>
-                    {t.category}
-                  </T>
-                  <T bold lines={2}>
-                    {t.title}
-                  </T>
-                  <T muted size={13} lines={3}>
-                    {t.summary}
-                  </T>
-                </Card>
+                <TipMini key={t.id} tip={t} order={tipCats} />
               ))}
             </ScrollView>
           </View>
@@ -107,20 +152,10 @@ export default function Home() {
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionTitle title={sec.title} bar={BAR.blog} action="সব লেখা" onAction={() => router.push('/blog')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+            <SectionHead title={sec.title} sub="রান্না নিয়ে পড়ার মতো লেখা" icon="book-open-page-variant-outline" tint="#B0306A" soft="#FCE8F1" action="সব লেখা" onAction={() => router.push('/blog')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}>
               {list.map((p) => (
-                <Card key={p.id} onPress={() => router.push(`/blog/${p.id}`)} style={{ width: 240, padding: 0, overflow: 'hidden' }}>
-                  <Pic uri={p.imageUrl} style={{ width: '100%', height: 120, borderTopLeftRadius: radius, borderTopRightRadius: radius }} />
-                  <View style={{ padding: 12, gap: 4 }}>
-                    <T bold lines={2}>
-                      {p.title}
-                    </T>
-                    <T muted size={12} lines={2}>
-                      {p.excerpt}
-                    </T>
-                  </View>
-                </Card>
+                <BlogMini key={p.id} post={p} />
               ))}
             </ScrollView>
           </View>
@@ -131,12 +166,13 @@ export default function Home() {
     }
   };
 
-  const toneColor = (tone: string) => (tone === 'warning' ? colors.accent : tone === 'offer' ? colors.gold : colors.primary);
+  const toneColor = (tone: string) => (tone === 'warning' ? colors.accent : tone === 'offer' ? LOOK.gold : colors.primary);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: pageBg(colors.background) }}>
       <AppHeader />
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: bottomSpace }}
         onScroll={onBarScroll}
@@ -144,13 +180,11 @@ export default function Home() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload(); setTimeout(() => setRefreshing(false), 1200); }} />}
       >
-        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-          <SearchBox value={q} onChangeText={setQ} placeholder="কোন রেসিপি খুঁজছেন?" />
-        </View>
+        <HomeHero q={q} onChangeQ={setQ} recipeCount={recipes.length} categoryCount={activeCats.length} tipCount={tips.length} />
 
         {q.trim() ? (
-          <View style={{ paddingTop: 12 }}>
-            <T muted size={12.5} style={{ paddingHorizontal: 18, marginBottom: 8 }}>
+          <View style={{ paddingTop: 14 }}>
+            <T size={13} color={LOOK.muted} style={{ paddingHorizontal: 18, marginBottom: 8 }}>
               “{q.trim()}” খুঁজে {toBengaliDigits(results.length)}টি রেসিপি পাওয়া গেছে
             </T>
             {results.length ? (
@@ -168,15 +202,15 @@ export default function Home() {
             {notices.map((nt) => (
               <View
                 key={nt.id}
-                style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: toneColor(nt.tone) + '14', borderColor: toneColor(nt.tone) + '55', borderWidth: 1, borderRadius: radius, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
+                style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: '#FFFFFF', borderColor: toneColor(nt.tone) + '40', borderWidth: 1, borderLeftWidth: 4, borderLeftColor: toneColor(nt.tone), borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
               >
                 <Ionicons name={nt.tone === 'warning' ? 'alert-circle' : nt.tone === 'offer' ? 'pricetag' : 'megaphone'} size={18} color={toneColor(nt.tone)} style={{ marginTop: 3 }} />
                 <View style={{ flex: 1 }}>
-                  {nt.title ? <T bold size={14}>{nt.title}</T> : null}
-                  {nt.text ? <T size={13}>{nt.text}</T> : null}
+                  {nt.title ? <T bold size={14} color={LOOK.ink}>{nt.title}</T> : null}
+                  {nt.text ? <T size={13} color={LOOK.muted}>{nt.text}</T> : null}
                 </View>
                 <Pressable onPress={() => dismiss(nt.id)} hitSlop={10}>
-                  <Ionicons name="close" size={18} color={colors.muted} />
+                  <Ionicons name="close" size={18} color={LOOK.muted} />
                 </Pressable>
               </View>
             ))}
@@ -194,132 +228,49 @@ export default function Home() {
   );
 }
 
-/** The coloured mark beside each home section's name, one colour per section. */
-const BAR = {
-  featured: '#E0A21B',
-  categories: '#2E86DE',
-  premium: '#8E44AD',
-  free: '#1E9E4A',
-  tips: '#F26B1D',
-  blog: '#C2185B',
-};
-
-function Row({
-  title,
-  list,
-  wide,
-  moreFilter,
-  moreLabel,
-  bar,
-}: {
-  bar?: string;
-  title: string;
-  list: import('../../lib/types').Recipe[];
-  wide?: boolean;
-  moreFilter?: string;
-  moreLabel?: string;
-}) {
-  const { setFilter } = useUi();
-  const w = wide ? 260 : 170;
-  const openMore = moreFilter
-    ? () => {
-        setFilter(moreFilter);
-        router.navigate('/recipes');
-      }
-    : undefined;
+/** A sideways row of recipe cards, ending with a card that opens the rest. */
+function RecipeRow({ list, onMore, moreLabel, inset = 16 }: { list: Recipe[]; onMore: () => void; moreLabel: string; inset?: number }) {
   return (
-    <View>
-      <SectionTitle title={title} bar={bar} action={openMore ? 'সব দেখুন' : undefined} onAction={openMore} />
-      <FlatList
-        horizontal
-        data={list}
-        keyExtractor={(r) => r.id}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}
-        renderItem={({ item }) => <RecipeCard recipe={item} width={w} layout={wide ? 'wide' : 'grid'} />}
-        ListFooterComponent={openMore ? <MoreCard width={wide ? 150 : 130} label={moreLabel || 'আরও রেসিপি'} onPress={openMore} /> : undefined}
-        ListFooterComponentStyle={{ marginLeft: 12 }}
-      />
-    </View>
+    <FlatList
+      horizontal
+      data={list}
+      keyExtractor={(r) => r.id}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 8, gap: 12 }}
+      renderItem={({ item }) => <RecipeCard recipe={item} width={172} layout="grid" />}
+      ListFooterComponent={<MoreCard width={136} label={moreLabel} onPress={onMore} />}
+      ListFooterComponentStyle={{ marginLeft: 12 }}
+    />
   );
 }
 
-/** Newest recipes, one under another, then a button to the full recipe list. */
-function LatestList({ title, list }: { title: string; list: import('../../lib/types').Recipe[] }) {
-  const { colors } = useAppTheme();
-  const { setFilter } = useUi();
-  const openAll = () => {
-    setFilter('সব');
-    router.navigate({ pathname: '/recipes', params: { page: '1' } });
-  };
+/** Two recipe cards side by side, row after row, like the website's grid. */
+function Grid({ list, width }: { list: Recipe[]; width: number }) {
+  const cols = width >= 720 ? 3 : 2;
+  const rows: Recipe[][] = [];
+  for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
   return (
-    <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginTop: 24, marginBottom: 12, gap: 10 }}>
-        <View style={{ width: 4, height: 22, borderRadius: 2, backgroundColor: colors.accent }} />
-        <View style={{ flex: 1 }}>
-          <T bold size={18}>
-            {title}
-          </T>
-          <T muted size={12}>
-            সবশেষে যোগ হওয়া রেসিপিগুলো
-          </T>
+    <View style={{ paddingHorizontal: 12, gap: 12 }}>
+      {rows.map((row, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+          {row.map((r) => (
+            <RecipeCard key={r.id} recipe={r} layout="tile" />
+          ))}
+          {row.length < cols ? Array.from({ length: cols - row.length }).map((_, k) => <View key={`e${k}`} style={{ flex: 1 }} />) : null}
         </View>
-        <View style={{ backgroundColor: colors.accent + '14', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-          <T bold size={11.5} color={colors.accent}>
-            নতুন
-          </T>
-        </View>
-      </View>
-      {list.map((r) => (
-        <RecipeCard key={r.id} recipe={r} layout="list" />
       ))}
-      <MoreRecipesButton onPress={openAll} />
     </View>
   );
 }
 
-/** The button under the newest recipes: a small centred pill between two thin lines. */
-function MoreRecipesButton({ onPress }: { onPress: () => void }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 8 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: '#E9E5DE' }} />
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          height: 38,
-          paddingLeft: 16,
-          paddingRight: 5,
-          borderRadius: 19,
-          borderWidth: 1.5,
-          borderColor: colors.primary + '33',
-          backgroundColor: pressed ? colors.primary + '10' : '#FFFFFF',
-          transform: [{ scale: pressed ? 0.97 : 1 }],
-        })}
-      >
-        <T bold size={13} color={colors.primary} style={{ lineHeight: 18 }}>
-          আরও রেসিপি দেখুন
-        </T>
-        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="arrow-forward" size={15} color="#FFF" />
-        </View>
-      </Pressable>
-      <View style={{ flex: 1, height: 1, backgroundColor: '#E9E5DE' }} />
-    </View>
-  );
-}
-
+/** The admin's banners, one at a time, with the site's orange dots under them. */
 function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number }) {
-  const { colors, radius, theme } = useAppTheme();
+  const { colors } = useAppTheme();
   const [index, setIndex] = useState(0);
   const w = width - 32;
   const h = Math.round((w * 9) / 16);
   return (
-    <View style={{ marginTop: 14 }}>
+    <View style={{ marginTop: 18 }}>
       <ScrollView
         horizontal
         pagingEnabled
@@ -331,12 +282,12 @@ function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number 
       >
         {banners.map((b) => (
           <Pressable key={b.id} onPress={() => openBannerLink(b.linkType, b.linkValue)} disabled={b.linkType === 'none'}>
-            <View style={{ width: w, height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: colors.primary }}>
+            <View style={{ width: w, height: h, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.primary }}>
               {b.imageUrl ? <Pic uri={b.imageUrl} style={{ position: 'absolute', width: w, height: h }} /> : null}
               {b.title || b.text ? (
-                <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, backgroundColor: b.imageUrl ? 'rgba(0,0,0,0.42)' : 'transparent' }}>
+                <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: b.imageUrl ? 'rgba(20,12,4,0.5)' : 'transparent' }}>
                   {b.title ? (
-                    <T bold size={18} color="#FFF" lines={2}>
+                    <T display size={19} color="#FFF" lines={2} style={{ lineHeight: 29 }}>
                       {b.title}
                     </T>
                   ) : null}
@@ -352,9 +303,9 @@ function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number 
         ))}
       </ScrollView>
       {banners.length > 1 ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 }}>
           {banners.map((b, i) => (
-            <View key={b.id} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? colors.primary : '#D1D5DB' }} />
+            <View key={b.id} style={{ width: i === index ? 20 : 7, height: 7, borderRadius: 4, backgroundColor: i === index ? LOOK.orange : '#E8D9C6' }} />
           ))}
         </View>
       ) : null}

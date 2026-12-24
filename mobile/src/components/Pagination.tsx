@@ -1,121 +1,187 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAppTheme } from '../context/ThemeContext';
 import { toBengaliDigits } from '../lib/format';
+import { LOOK } from '../lib/look';
 import { T } from './ui';
 
-/** Page numbers to show: first, last, current ±1, with gaps marked as null. */
-function pageList(page: number, total: number): (number | null)[] {
-  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-  const set = new Set([1, total, page - 1, page, page + 1]);
-  const sorted = [...set].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+const BTN = 40;
+const SPACE = 6;
+const GAP_W = 18;
+
+/**
+ * Page numbers to show, like the website: every page when there are few,
+ * otherwise the first, the last and the pages around the current one
+ * (`near` pages on each side), with "…" for the gaps.
+ */
+function pageList(page: number, total: number, near: number): (number | null)[] {
   const out: (number | null)[] = [];
-  sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push(null);
-    out.push(p);
-  });
+  let last = 0;
+  for (let k = 1; k <= total; k++) {
+    if (!(total <= 5 || k === 1 || k === total || Math.abs(k - page) <= near)) continue;
+    if (k - last > 1) out.push(null);
+    out.push(k);
+    last = k;
+  }
   return out;
 }
 
 /**
- * Page switcher: one rounded card with round back / next buttons on the
- * sides, the page numbers in between and a thin progress line under them.
+ * The website's pager (www.rannashikhun.com): rounded square buttons,
+ * "আগের" on the left, the page numbers, "পরের পাতা" on the right, the
+ * current page filled in orange, and a line under it with the total.
+ * On a narrow phone the side buttons drop their words and, if still
+ * needed, fewer page numbers are shown, so it always stays on one line.
  */
-export function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
-  const { colors } = useAppTheme();
+export function Pagination({
+  page,
+  totalPages,
+  onChange,
+  total,
+  unit = 'রেসিপি',
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (p: number) => void;
+  /** How many items the whole list has, for the line under the numbers. */
+  total?: number;
+  /** What the items are called in that line: রেসিপি, টিপস, লেখা. */
+  unit?: string;
+}) {
+  const { scale } = useAppTheme();
+  const [width, setWidth] = useState(0);
   if (totalPages <= 1) return null;
-  const first = page <= 1;
-  const last = page >= totalPages;
-  const Side = ({ dir }: { dir: -1 | 1 }) => {
-    const off = dir < 0 ? first : last;
-    const solid = dir > 0;
-    return (
-      <Pressable
-        disabled={off}
-        onPress={() => onChange(page + dir)}
-        accessibilityLabel={dir < 0 ? 'আগের পাতা' : 'পরের পাতা'}
-        hitSlop={4}
-        style={({ pressed }) => ({
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: off ? '#F4F3F0' : solid ? (pressed ? colors.primaryDark : colors.primary) : pressed ? colors.primary + '14' : colors.primary + '0D',
-        })}
-      >
-        <Ionicons name={dir < 0 ? 'chevron-back' : 'chevron-forward'} size={19} color={off ? '#C9C6C0' : solid ? '#FFF' : colors.primary} />
-      </Pressable>
-    );
-  };
+  const cur = Math.min(Math.max(1, page), totalPages);
+  const hasPrev = cur > 1;
+  const hasNext = cur < totalPages;
+
+  // Pick the widest layout that fits the space we have.
+  const prevW = (words: boolean) => (hasPrev ? (words ? 30 + 34 * scale : BTN) + SPACE : 0);
+  const nextW = (words: boolean) => (hasNext ? (words ? 30 + 62 * scale : BTN) + SPACE : 0);
+  const listW = (near: number) =>
+    pageList(cur, totalPages, near).reduce<number>((sum, p) => sum + (p === null ? GAP_W : BTN) + SPACE, 0);
+  const options: { prevWords: boolean; nextWords: boolean; near: number }[] = [
+    { prevWords: true, nextWords: true, near: 1 },
+    { prevWords: false, nextWords: true, near: 1 },
+    { prevWords: false, nextWords: false, near: 1 },
+    { prevWords: false, nextWords: false, near: 0 },
+  ];
+  const pick =
+    (width > 0 && options.find((o) => prevW(o.prevWords) + nextW(o.nextWords) + listW(o.near) - SPACE <= width)) ||
+    (width > 0 ? options[options.length - 1] : options[0]);
+  const pages = pageList(cur, totalPages, pick.near);
+
   return (
-    <View
-      style={{
-        marginHorizontal: 16,
-        marginTop: 8,
-        marginBottom: 10,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: '#EEEAE3',
-        paddingHorizontal: 8,
-        paddingTop: 8,
-        paddingBottom: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 3 },
-        elevation: 2,
-        gap: 9,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Side dir={-1} />
-        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
-          {pageList(page, totalPages).map((p, i) =>
-            p === null ? (
-              <T key={`gap${i}`} muted size={12} style={{ width: 14, textAlign: 'center' }}>
-                ••
+    <View style={{ marginHorizontal: 16, marginTop: 14, marginBottom: 12, alignItems: 'center' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View accessibilityRole="tablist" accessibilityLabel="পাতা" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE }}>
+        {hasPrev ? <Side dir={-1} words={pick.prevWords} onPress={() => onChange(cur - 1)} /> : null}
+        {pages.map((p, i) =>
+          p === null ? (
+            <View key={`gap${i}`} style={{ width: GAP_W, alignItems: 'center' }}>
+              <T bold size={14} color={LOOK.muted}>
+                …
               </T>
-            ) : (
-              <Pressable
-                key={p}
-                onPress={() => onChange(p)}
-                style={{
-                  minWidth: 32,
-                  height: 32,
-                  paddingHorizontal: 4,
-                  borderRadius: 16,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: p === page ? colors.accent : 'transparent',
-                }}
-              >
-                <T bold size={13.5} color={p === page ? '#FFF' : '#5B544A'} style={{ lineHeight: 18 }}>
+            </View>
+          ) : p === cur ? (
+            <View
+              key={p}
+              accessibilityLabel={`পাতা ${toBengaliDigits(p)}, এখন খোলা`}
+              style={{
+                minWidth: BTN,
+                height: BTN,
+                paddingHorizontal: 8,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: LOOK.orange,
+                borderWidth: 1,
+                borderColor: LOOK.orange,
+                shadowColor: LOOK.orange,
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 4,
+              }}
+            >
+              <T bold size={14.5} color="#FFFFFF">
+                {toBengaliDigits(p)}
+              </T>
+            </View>
+          ) : (
+            <Pressable
+              key={p}
+              onPress={() => onChange(p)}
+              accessibilityLabel={`পাতা ${toBengaliDigits(p)}`}
+              style={({ pressed }) => ({
+                minWidth: BTN,
+                height: BTN,
+                paddingHorizontal: 8,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? LOOK.orangeSoft : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: pressed ? '#F6C9A5' : LOOK.line,
+              })}
+            >
+              {({ pressed }) => (
+                <T bold size={14.5} color={pressed ? LOOK.orange : LOOK.ink}>
                   {toBengaliDigits(p)}
                 </T>
-              </Pressable>
-            )
-          )}
-        </View>
-        <Side dir={1} />
+              )}
+            </Pressable>
+          )
+        )}
+        {hasNext ? <Side dir={1} words={pick.nextWords} onPress={() => onChange(cur + 1)} /> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
-        <T size={11} bold color={first ? '#C9C6C0' : colors.primary} onPress={first ? undefined : () => onChange(page - 1)}>
-          আগের পাতা
+      {total ? (
+        <T size={12.5} color={LOOK.muted} center style={{ marginTop: 10 }}>
+          মোট {toBengaliDigits(total)}টি {unit} · পাতা {toBengaliDigits(cur)} / {toBengaliDigits(totalPages)}
         </T>
-        <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: '#F1EEE9', overflow: 'hidden' }}>
-          <View style={{ width: `${(page / totalPages) * 100}%`, height: 4, borderRadius: 2, backgroundColor: colors.accent }} />
-        </View>
-        <T muted size={11}>
-          {toBengaliDigits(page)} / {toBengaliDigits(totalPages)}
+      ) : (
+        <T size={12.5} color={LOOK.muted} center style={{ marginTop: 10 }}>
+          পাতা {toBengaliDigits(cur)} / {toBengaliDigits(totalPages)}
         </T>
-        <View style={{ width: 1, height: 10, backgroundColor: '#E5E1DA' }} />
-        <T size={11} bold color={last ? '#C9C6C0' : colors.primary} onPress={last ? undefined : () => onChange(page + 1)}>
-          পরের পাতা
-        </T>
-      </View>
+      )}
     </View>
+  );
+}
+
+/** "আগের" / "পরের পাতা" button; only the arrow when space is short. */
+function Side({ dir, words, onPress }: { dir: -1 | 1; words: boolean; onPress: () => void }) {
+  const label = dir < 0 ? 'আগের' : 'পরের পাতা';
+  const icon = dir < 0 ? 'chevron-back' : 'chevron-forward';
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={dir < 0 ? 'আগের পাতা' : 'পরের পাতা'}
+      hitSlop={4}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        minWidth: BTN,
+        height: BTN,
+        paddingHorizontal: words ? 13 : 0,
+        borderRadius: 12,
+        backgroundColor: pressed ? LOOK.orangeSoft : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: pressed ? '#F6C9A5' : LOOK.line,
+      })}
+    >
+      {({ pressed }) => (
+        <>
+          {dir < 0 ? <Ionicons name={icon} size={16} color={pressed ? LOOK.orange : LOOK.ink} /> : null}
+          {words ? (
+            <T bold size={14} color={pressed ? LOOK.orange : LOOK.ink}>
+              {label}
+            </T>
+          ) : null}
+          {dir > 0 ? <Ionicons name={icon} size={16} color={pressed ? LOOK.orange : LOOK.ink} /> : null}
+        </>
+      )}
+    </Pressable>
   );
 }

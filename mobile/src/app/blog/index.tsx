@@ -113,7 +113,7 @@ export default function Blog() {
           <>
             {list.length > 0 ? (
               <View style={{ marginHorizontal: -16 }}>
-                <Pagination page={page} totalPages={totalPages} onChange={goPage} />
+                <Pagination page={page} totalPages={totalPages} onChange={goPage} total={list.length} unit="লেখা" />
               </View>
             ) : null}
             <AdBanner style={{ marginHorizontal: 0 }} />
