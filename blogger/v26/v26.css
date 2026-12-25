@@ -5,7 +5,7 @@ body.rs-v26 .rs-post-head{display:block}
 body.rs-v26 .rs-rh-pic .rs-hero{aspect-ratio:auto;max-height:none;height:100%;width:100%;margin:0;border-radius:18px;box-shadow:0 8px 22px rgba(43,32,18,.12)}
 body.rs-v26 .rs-rh-pic .rs-hero .rs-cover,body.rs-v26 .rs-rh-pic .rs-hero img{width:100%;height:100%;object-fit:cover;display:block}
 body.rs-v26 .rs-rh-pic .rs-badge{display:none}
-body.rs-v26 .rs-post-main > .rs-sheet{margin-top:0}
+body.rs-v26.rs-read .rs-post-grid.rs-rgrid .rs-post-main > .rs-sheet{margin-top:0}
 @media (min-width:700px){
 body.rs-v26 .rs-post-head.rs-rh-has{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;align-items:center}
 body.rs-v26 .rs-rh-pic{aspect-ratio:4/3;align-self:center}
@@ -13,7 +13,9 @@ body.rs-v26 .rs-rh-pic{aspect-ratio:4/3;align-self:center}
 @media (min-width:1024px){
 body.rs-v26 .rs-post-grid.rs-rgrid{grid-template-columns:minmax(0,1fr) 300px;gap:28px;max-width:none;margin:0}
 body.rs-v26 .rs-rside{display:flex;flex-direction:column;gap:18px;align-self:start}
-body.rs-v26 .rs-rside.rs-stick{position:sticky;top:calc(var(--rs-header-h,64px) + 18px)}
+body.rs-v26 .rs-rside.rs-stick{position:sticky}
+body.rs-v26 .rs-related .rs-grid > *:nth-child(n+4){display:none}
+body.rs-v26.rs-read .rs-related .rs-card-img{aspect-ratio:16/9;height:auto}
 body.rs-v26 .rs-post-main > .rs-appband{display:none}
 body.rs-v26 .rs-sheet{padding:34px 38px 28px}
 body.rs-v26 .rs-title{font-size:32px}

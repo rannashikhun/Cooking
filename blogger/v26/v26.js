@@ -44,7 +44,7 @@ var items = [];
 qa('.rs-art-body h2.rs-sh', sheet).forEach(function (h) { items.push([h, h.textContent.trim()]); });
 if (!items.length) qa('.rs-art-body ol.rs-steps > li', sheet).forEach(function (li) {
 var lab = q('.rs-stl, .rs-stt', li), t = (lab ? lab.textContent : (q('.rs-st', li) || li).textContent).trim().replace(/[:\u0983]\s*$/, '');
-if (!lab) { var w = t.split(/\s+/); t = w.slice(0, 6).join(' ') + (w.length > 6 ? '\u2026' : ''); }
+if (!lab) { var s1 = t.split(/[\u0964.!?]/)[0].trim(); if (s1.length >= 8 && s1.length <= 48) t = s1; else { var w = t.split(/\s+/); t = w.slice(0, 6).join(' ') + (w.length > 6 ? '\u2026' : ''); } }
 items.push([li, t]);
 });
 var toc = null;
@@ -110,8 +110,13 @@ catW.style.display = '';
 fit();
 };
 x.send();
+if (window.ResizeObserver) new ResizeObserver(fit).observe(side);
 /* keep the sidebar in view while reading, when it fits the screen */
-var fit = function () { side.classList.toggle('rs-stick', side.offsetHeight + 120 < window.innerHeight); };
+var fit = function () {
+var hh = 82, h = side.offsetHeight, vh = window.innerHeight;
+side.classList.add('rs-stick');
+side.style.top = (h + hh + 20 <= vh ? hh : vh - h - 20) + 'px';
+};
 window.addEventListener('resize', fit);
 fit();
 return true;
