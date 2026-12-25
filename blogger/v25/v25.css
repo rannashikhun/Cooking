@@ -65,7 +65,7 @@ body.rs-read ol.rs-steps li{padding:13px 14px 13px 12px;gap:11px;border-radius:1
 body.rs-read .rs-art-body p.rs-wrapup{padding:13px 15px;border-radius:16px}
 .rs-endrow{flex-direction:column;align-items:stretch;text-align:center;margin-top:24px;padding:16px 14px}
 .rs-endrow .b{justify-content:center}
-.rs-endrow .b a,.rs-endrow .b button{flex:1 1 0;min-width:130px}
+.rs-endrow .b a,.rs-endrow .b button{flex:1 1 0;min-width:0;padding:9px 12px;white-space:nowrap}
 body.rs-read .rs-related[data-n="3"] .rs-grid>*:nth-child(n+3),body.rs-read .rs-related[data-n="5"] .rs-grid>*:nth-child(n+5){display:none}
 }
 html.rs-dark body.rs-read-tip.no-hero .rs-sheet{background-image:linear-gradient(180deg,#3E382C 0,rgba(62,56,44,0) 260px)}
