@@ -72,6 +72,7 @@ case "$CLINE" in
   *) echo "::error::The comments page check did not work on the phone: $CLINE"; exit 1 ;;
 esac
 echo "Reply box check: $(adb logcat -d | grep "REPLYCHECK" | tail -1)"
+echo "Admin picture check: $(adb logcat -d | grep "PHOTOCHECK" | tail -1)"
 
 # Tips and blog drafts check: opens two made-up drafts from admin-app/test-fixtures the way "খসড়া টিপস ও ব্লগ" does.
 adb shell am force-stop "$PKG"

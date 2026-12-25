@@ -19,6 +19,8 @@ const t = async (name, p) => { n++; try { await p; ok++; console.log('PASS', nam
 const reply = (uid, extra = {}) => ({ authorUid: uid, authorName: 'রান্না শিখুন (অ্যাডমিন)', text: 'ধন্যবাদ!', parentCommentId: 'c1', replyToUid: 'bob', replyToName: 'Bob', createdAt: serverTimestamp(), ...extra });
 // Works today, without the patch: the admin app's fallback.
 await t('admin reply without byAdmin', assertSucceeds(setDoc(doc(admin, 'recipes/r1/comments/a1'), reply('adm'))));
+await t('admin reply with Google profile picture', assertSucceeds(setDoc(doc(admin, 'recipes/r1/comments/a7'), reply('adm', { authorPhotoUrl: 'https://lh3.googleusercontent.com/a/x=s96-c' }))));
+await t('admin reply with small saved picture', assertSucceeds(setDoc(doc(admin, 'recipes/r1/comments/a8'), reply('adm', { authorPhotoUrl: 'data:image/jpeg;base64,' + 'A'.repeat(100000) }))));
 if (patched) {
   await t('admin reply with byAdmin', assertSucceeds(setDoc(doc(admin, 'recipes/r1/comments/a2'), reply('adm', { byAdmin: true }))));
   await t('user cannot set byAdmin', assertFails(setDoc(doc(amy, 'recipes/r1/comments/a3'), reply('amy', { byAdmin: true }))));
