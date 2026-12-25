@@ -9,6 +9,9 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { T } from './ui';
 
+// ক্যাটাগরি is not a page: it opens the side menu on its category list (their ask, Dec 25).
+const MENU_TAB = 'categories';
+
 const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
   { name: 'index', label: 'হোম', icon: 'home' },
   { name: 'recipes', label: 'রেসিপি', icon: 'book' },
@@ -26,10 +29,11 @@ const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
  */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { theme } = useAppTheme();
-  const { tabBarCompact } = useUi();
-  const active = state.routes[state.index]?.name;
-  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab).filter((t) => state.routes.some((r) => r.name === t.name));
+  const { tabBarCompact, openMenu, menuOpen } = useUi();
+  const active = menuOpen ? MENU_TAB : state.routes[state.index]?.name;
+  const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab).filter((t) => t.name === MENU_TAB || state.routes.some((r) => r.name === t.name));
   const onPick = (name: string) => {
+    if (name === MENU_TAB) return openMenu('cats');
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
     const focused = active === name;
@@ -193,13 +197,15 @@ export function useTabBarScroll() {
  */
 export function FloatingBottomNav({ hidden, away }: { hidden: boolean; away?: boolean }) {
   const { theme } = useAppTheme();
+  const { openMenu, menuOpen } = useUi();
   const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
   const go = (name: string) => {
+    if (name === MENU_TAB) return openMenu('cats');
     const path = name === 'index' ? '/' : `/${name}`;
     router.navigate(path as any);
   };
   // `away`: slide the whole menu off the screen instead of shrinking it (the recipe page).
-  return <FloatingBar tabs={tabs} active={null} compact={away ? false : hidden} hidden={away ? hidden : false} gold={false} onPick={go} />;
+  return <FloatingBar tabs={tabs} active={menuOpen ? MENU_TAB : null} compact={away ? false : hidden} hidden={away ? hidden : false} gold={false} onPick={go} />;
 }
 
 /**

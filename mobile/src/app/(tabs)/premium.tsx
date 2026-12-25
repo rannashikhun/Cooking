@@ -25,7 +25,9 @@ import type { Recipe } from '../../lib/types';
 /** Cards per page (rows of two). */
 const PAGE_SIZE = 8;
 /** Remembers the last grid or list choice on this page. */
-const VIEW_KEY = 'premium:view';
+const VIEW_KEY = 'premium:view2';
+
+type PRow = { key: string; kind: 'bar' } | { key: string; kind: 'cards'; items: Recipe[]; index: number };
 
 const GOLD = '#E9B949';
 const GOLD_LIGHT = '#FCE7A8';
@@ -195,7 +197,7 @@ export default function PremiumScreen() {
   const [cat, setCat] = useState<string>('সব');
   const [q, setQ] = useState('');
   const { view, next: switchView } = useRecipeView(VIEW_KEY);
-  const listRef = useRef<FlatList<Recipe[]>>(null);
+  const listRef = useRef<FlatList<PRow>>(null);
 
   const all = useMemo(() => recipes.filter((r) => r.isPremium), [recipes]);
   const cats = useMemo(() => {
@@ -210,9 +212,10 @@ export default function PremiumScreen() {
     : byCat;
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const rows: Recipe[][] = [];
   const per = view === 'grid' ? 2 : 1;
-  for (let i = 0; i < shown.length; i += per) rows.push(shown.slice(i, i + per));
+  // The first row is the category bar; it stays at the top while the list scrolls (their ask, Dec 25).
+  const rows: PRow[] = all.length ? [{ key: '_bar', kind: 'bar' }] : [];
+  for (let i = 0; i < shown.length; i += per) rows.push({ key: shown.slice(i, i + per).map((r) => r.id).join('-'), kind: 'cards', items: shown.slice(i, i + per), index: i / per });
 
   const goPage = (p: number) => {
     setPage(p);
@@ -240,6 +243,58 @@ export default function PremiumScreen() {
       ? `ছোট একটি বিজ্ঞাপন দেখে প্রিমিয়াম রেসিপি খুলতে পারবেন। আজ আরও ${toBengaliDigits(left)}টি খোলা যাবে।`
       : 'আজকের বিজ্ঞাপন দেখে খোলার সুযোগ শেষ। কাল আবার খুলতে পারবেন, আর আগে খোলা রেসিপিগুলো খোলাই থাকবে।'
     : 'লগইন করে ছোট একটি বিজ্ঞাপন দেখে প্রিমিয়াম রেসিপি খুলতে পারবেন।';
+
+  // Category chips and the view button, kept at the top of the screen while the list scrolls.
+  const bar = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingRight: 16, marginBottom: 14, backgroundColor: '#FBF7EE', borderBottomWidth: 1, borderBottomColor: '#F1E4C2' }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
+            {['সব', ...cats].map((c) => {
+              const n = c === 'সব' ? all.length : all.filter((r) => r.category === c).length;
+              const active = c === cat;
+              return (
+                <Pressable
+                  key={c}
+                  onPress={() => pickCat(c)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingLeft: 6,
+                    paddingRight: 14,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    backgroundColor: active ? INK_2 : '#FFF8E6',
+                    borderWidth: 1,
+                    borderColor: active ? GOLD : '#EED9A4',
+                  }}
+                >
+                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: active ? '#FFF8E6' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                    {c === 'সব' ? (
+                      <MaterialCommunityIcons name="crown" size={15} color={GOLD_DEEP} />
+                    ) : (
+                      <CategoryIcon
+                        iconKey={categories.find((x) => x.name === c)?.iconKey}
+                        iconImageUrl={categories.find((x) => x.name === c)?.iconImageUrl}
+                        name={c}
+                        size={22}
+                      />
+                    )}
+                  </View>
+                  <T bold={active} size={12.5} color={active ? GOLD_LIGHT : '#6B4E05'}>
+                    {c === 'সব' ? 'সব রেসিপি' : c}
+                  </T>
+                  <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? GOLD : '#FCEBC0' }}>
+                    <T bold size={10.5} color={active ? '#3A2A00' : GOLD_DEEP} style={{ lineHeight: 14 }}>
+                      {toBengaliDigits(n)}
+                    </T>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+      <ViewSwitch view={view} onPress={switchView} gold />
+    </View>
+  );
 
   const contentW = Math.min(screenW, 640);
   const tileW = (contentW - 16 * 2 - 12) / 2;
@@ -282,59 +337,16 @@ export default function PremiumScreen() {
         <SearchBox value={q} onChangeText={onSearch} placeholder="প্রিমিয়াম রেসিপি খুঁজুন..." />
       </View>
 
-      {/* Category chips */}
-      {cats.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 18, paddingBottom: 4 }}>
-          {['সব', ...cats].map((c) => {
-            const active = c === cat;
-            return (
-              <Pressable
-                key={c}
-                onPress={() => pickCat(c)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingLeft: 6,
-                  paddingRight: 14,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: active ? INK_2 : '#FFF8E6',
-                  borderWidth: 1,
-                  borderColor: active ? GOLD : '#EED9A4',
-                }}
-              >
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: active ? '#FFF8E6' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                  {c === 'সব' ? (
-                    <MaterialCommunityIcons name="crown" size={15} color={GOLD_DEEP} />
-                  ) : (
-                    <CategoryIcon
-                      iconKey={categories.find((x) => x.name === c)?.iconKey}
-                      iconImageUrl={categories.find((x) => x.name === c)?.iconImageUrl}
-                      name={c}
-                      size={22}
-                    />
-                  )}
-                </View>
-                <T bold={active} size={12.5} color={active ? GOLD_LIGHT : '#6B4E05'}>
-                  {c === 'সব' ? 'সব রেসিপি' : c}
-                </T>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
-
-      <View style={{ marginTop: 16 }}>
+      <View style={{ marginTop: 18, marginBottom: -4 }}>
         <SectionHead
           title={query ? `খোঁজার ফল: ${toBengaliDigits(list.length)}টি` : cat === 'সব' ? 'সব প্রিমিয়াম রেসিপি' : cat}
           icon={query ? 'magnify' : 'silverware-fork-knife'}
           right={
-            list.length ? (
-              <View style={{ marginLeft: 6 }}>
-                <ViewSwitch view={view} onPress={switchView} gold />
-              </View>
-            ) : null
+            <View style={{ backgroundColor: '#FFF3D1', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, marginLeft: 6 }}>
+              <T bold size={11.5} color={GOLD_DEEP}>
+                {toBengaliDigits(list.length)}টি
+              </T>
+            </View>
           }
         />
       </View>
@@ -351,12 +363,17 @@ export default function PremiumScreen() {
           key={view}
           ref={listRef}
           data={rows}
-          keyExtractor={(row) => row.map((r) => r.id).join('-')}
+          keyExtractor={(row) => row.key}
+          stickyHeaderIndices={all.length ? [1] : undefined}
           contentContainerStyle={{ paddingBottom: bottomSpace, width: '100%', maxWidth: 640, alignSelf: 'center' }}
           onScroll={onBarScroll}
           scrollEventThrottle={32}
           ListHeaderComponent={all.length ? header : undefined}
-          renderItem={({ item, index }) => (
+          renderItem={({ item: row }) => {
+            if (row.kind === 'bar') return all.length ? bar : null;
+            const item = row.items;
+            const index = row.index;
+            return (
             <>
               {view === 'grid' ? (
                 <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginBottom: 14 }}>
@@ -372,13 +389,16 @@ export default function PremiumScreen() {
               {/* One list ad after every few cards, counted by cards, not rows. */}
               {item.some((_, j) => adDueAfter(index * per + j)) ? <AdInList index={item.map((_, j) => index * per + j).find((k) => adDueAfter(k)) ?? 0} /> : null}
             </>
-          )}
+            );
+          }}
           ListFooterComponent={
             list.length ? (
               <>
                 <Pagination page={page} totalPages={totalPages} onChange={goPage} total={list.length} unit="প্রিমিয়াম রেসিপি" />
                 <AdBanner />
               </>
+            ) : all.length ? (
+              <Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text="অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।" />
             ) : undefined
           }
           ListEmptyComponent={

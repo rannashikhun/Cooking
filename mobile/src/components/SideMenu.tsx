@@ -21,11 +21,11 @@ type Item = { icon: keyof typeof Ionicons.glyphMap; label: string; subtitle: str
 
 /** The menu that slides in from the left, like the website's mobile menu. */
 export function SideMenu() {
-  const { menuOpen, closeMenu, setFilter, bumpInterest, filter } = useUi();
+  const { menuOpen, menuTab, closeMenu, setFilter, bumpInterest, filter } = useUi();
   const pathname = usePathname();
   const { colors, theme } = useAppTheme();
   const { user, unreadMessages, signOut } = useAuth();
-  const { categories, recipes } = useData();
+  const { categories, recipes, tips, blogPosts } = useData();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panelW = Math.min(310, width * 0.84);
@@ -37,7 +37,7 @@ export function SideMenu() {
   useEffect(() => {
     if (menuOpen) {
       // Open on the tab that holds the page the person is on.
-      setTab(pathname === '/recipes' || pathname === '/' ? 'cats' : linkPaths.some((p) => onPath(p)) ? 'links' : 'cats');
+      setTab(menuTab === 'cats' || pathname === '/recipes' || pathname === '/' ? 'cats' : linkPaths.some((p) => onPath(p)) ? 'links' : 'cats');
       setVisible(true);
       Animated.parallel([
         Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
@@ -57,9 +57,7 @@ export function SideMenu() {
   };
 
   const items: Item[] = [
-    { icon: 'bulb-outline', label: 'রান্নার টিপস', subtitle: 'ছোট ছোট কাজের কৌশল', go: () => router.push('/tips'), path: '/tips' },
     { icon: 'diamond-outline', label: 'প্রিমিয়াম রেসিপি', subtitle: 'সব প্রিমিয়াম রেসিপি এক জায়গায়', go: () => router.navigate('/premium'), path: '/premium' },
-    { icon: 'book-outline', label: 'ব্লগ', subtitle: 'রান্নার গল্প ও টিপস', go: () => router.push('/blog'), path: '/blog' },
     { icon: 'mail-outline', label: 'যোগাযোগ', subtitle: 'সরাসরি বার্তা ও সহায়তা', go: () => router.push('/about'), path: '/about' },
   ];
   const mine: Item[] = user
@@ -69,7 +67,7 @@ export function SideMenu() {
       ]
     : [];
   const onPath = (p: string) => pathname === p || pathname.startsWith(p + '/');
-  const linkPaths = [...items, ...mine].map((it) => it.path).filter(Boolean) as string[];
+  const linkPaths = [...items, ...mine, { path: '/tips' }, { path: '/blog' }].map((it) => it.path).filter(Boolean) as string[];
   const onRecipes = pathname === '/recipes';
 
   const count = (name: string) => recipes.filter((r) => r.category === name).length;
@@ -178,6 +176,50 @@ export function SideMenu() {
             </View>
             {pathname === '/profile' ? <HereTag color={colors.primary} /> : <Ionicons name="chevron-forward" size={18} color={colors.primary} />}
           </Pressable>
+
+          {/* টিপস and ব্লগ, side by side under the profile card, like the website's menu (their ask, Dec 25). */}
+          <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
+            {(
+              [
+                ['/tips', 'টিপস', 'bulb', '#B7791F', '#FFF6E0', '#F3DFAE', tips.length],
+                ['/blog', 'ব্লগ', 'create', '#6B4FA8', '#F3EEFB', '#DCD0F2', blogPosts.length],
+              ] as const
+            ).map(([path, label, icon, ink, soft, line, n]) => {
+              const on = onPath(path);
+              return (
+                <Pressable
+                  key={path}
+                  onPress={() => (on ? closeMenu() : go(() => router.push(path)))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 9,
+                    paddingHorizontal: 10,
+                    paddingVertical: 10,
+                    borderRadius: 16,
+                    backgroundColor: on ? ink : pressed ? line : soft,
+                    borderWidth: 1,
+                    borderColor: on ? ink : line,
+                  })}
+                >
+                  <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: on ? 'rgba(255,255,255,0.2)' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={icon} size={18} color={on ? '#FFFFFF' : ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T bold size={14} color={on ? '#FFFFFF' : '#2B2722'} lines={1}>
+                      {label}
+                    </T>
+                    <T size={10.5} color={on ? 'rgba(255,255,255,0.85)' : ink} lines={1}>
+                      {toBengaliDigits(n)}টি লেখা
+                    </T>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
 
           {/* Two tabs under the profile: categories, one under another, and useful links */}
           <View style={{ marginTop: 16, flexDirection: 'row', backgroundColor: '#F4F2EE', borderRadius: 14, padding: 4 }}>

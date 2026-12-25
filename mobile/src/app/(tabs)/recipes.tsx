@@ -24,7 +24,8 @@ import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { useRecipeView, ViewSwitch } from '../../components/ViewSwitch';
 
 const PAGE_SIZE = 12;
-const VIEW_KEY = 'recipes:view';
+// New key: the big-photo view is the default now (Dec 25), even where another view was picked before.
+const VIEW_KEY = 'recipes:view2';
 
 type Access = '' | 'free' | 'premium';
 type Row = { key: string; kind: 'cards'; items: Recipe[] } | { key: string; kind: 'ad'; index: number };

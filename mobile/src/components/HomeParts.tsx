@@ -265,7 +265,7 @@ export function HomeHero({
           </View>
 
           {/* Numbers */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
             <Stat icon="book-open-page-variant-outline" value={recipeCount} label="রেসিপি" />
             <Stat icon="shape-outline" value={categoryCount} label="ক্যাটাগরি" />
             <Stat icon="lightbulb-on-outline" value={tipCount} label="টিপস" />

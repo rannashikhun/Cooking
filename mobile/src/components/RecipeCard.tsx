@@ -214,7 +214,6 @@ export function RecipeCard({
           </View>
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 7 }}>
-          <CategoryLine recipe={recipe} cat={cat} size={12} />
           <T display size={19} color={LOOK.ink} lines={2} style={{ lineHeight: 30 }}>
             {recipe.title}
           </T>
@@ -227,7 +226,8 @@ export function RecipeCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {recipe.cookTime ? <Fact icon="time-outline" text={cookTimeLabel(recipe.cookTime)} /> : null}
-              {recipe.servings ? <Fact icon="people-outline" text={recipe.servings} /> : null}
+              {/* The category sits here in place of servings (their ask, Dec 25). */}
+              {recipe.category ? <CatFact name={recipe.category} cat={cat} /> : null}
               {recipe.rating > 0 ? <Fact icon="star" text={toBengaliDigits(recipe.rating.toFixed(1))} star /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: gold ? '#C69214' : LOOK.orange, borderRadius: 999, paddingLeft: 13, paddingRight: 5, height: 36 }}>
@@ -377,6 +377,18 @@ function Fact({ icon, text, star }: { icon: React.ComponentProps<typeof Ionicons
       <Ionicons name={icon} size={13} color={star ? '#D9A21B' : LOOK.orange} />
       <T bold size={11.5} color={LOOK.ink} lines={1}>
         {text}
+      </T>
+    </View>
+  );
+}
+
+/** The recipe's category as a pill with its icon, for the big view. */
+function CatFact({ name, cat }: { name: string; cat?: Pick<RecipeCategory, 'iconKey' | 'iconImageUrl'> }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: LOOK.greenSoft, borderRadius: 999, paddingLeft: 5, paddingRight: 9, height: 26, maxWidth: 170 }}>
+      <CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={name} size={16} />
+      <T bold size={11.5} color={LOOK.green} lines={1} style={{ flexShrink: 1 }}>
+        {name}
       </T>
     </View>
   );

@@ -8,13 +8,14 @@ import { T } from './ui';
 /** How a recipe list is drawn: two to a row, one per row with a small photo, or a big photo with the details under it. */
 export type RecipeView = 'grid' | 'list' | 'big';
 
-const ORDER: RecipeView[] = ['grid', 'list', 'big'];
+// The big-photo view comes first and is the default (their ask, Dec 25).
+const ORDER: RecipeView[] = ['big', 'grid', 'list'];
 
-/** The view a list was left in, remembered on this phone under `key`. */
-export function useRecipeView(key: string) {
+/** The view a list was left in, remembered on this phone under `key` (big photo when nothing was picked yet). */
+export function useRecipeView(key: string, fallback: RecipeView = 'big') {
   const [view, setView] = useState<RecipeView>(() => {
     const saved = localStore.getItem(key);
-    return saved === 'list' || saved === 'big' ? saved : 'grid';
+    return saved === 'list' || saved === 'big' || saved === 'grid' ? saved : fallback;
   });
   const next = () => {
     const v = ORDER[(ORDER.indexOf(view) + 1) % ORDER.length];
@@ -31,7 +32,7 @@ const ICON: Record<RecipeView, { name: string; family: 'ion' | 'mci'; label: str
 };
 
 /**
- * One button that steps through the three views (গ্রিড → লিস্ট → বড় ছবি).
+ * One button that steps through the three views (বড় ছবি → গ্রিড → লিস্ট).
  * It shows the view that is on now, with three small dots for where it is in the round.
  */
 export function ViewSwitch({ view, onPress, gold }: { view: RecipeView; onPress: () => void; gold?: boolean }) {
