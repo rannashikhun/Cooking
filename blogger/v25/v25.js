@@ -140,15 +140,13 @@ bi.style.width = (v * 100).toFixed(1) + '%';
 }
 window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(prog); } }, { passive: true });
 prog();
-/* more posts: whole rows, "read" wording */
+/* more posts: whole rows only */
 var rel = q('.rs-related', post);
 if (rel) {
 var fix = function () {
 var g = q('.rs-grid', rel);
 if (!g || !g.children.length) return false;
 rel.setAttribute('data-n', g.children.length);
-var w = document.createTreeWalker(g, 4, null, false), n;
-while ((n = w.nextNode())) if (n.nodeValue.indexOf('\u09b0\u09c7\u09b8\u09bf\u09aa\u09bf \u09a6\u09c7\u0996\u09c1\u09a8') >= 0) n.nodeValue = n.nodeValue.replace('\u09b0\u09c7\u09b8\u09bf\u09aa\u09bf \u09a6\u09c7\u0996\u09c1\u09a8', '\u09aa\u09c1\u09b0\u09cb\u099f\u09be \u09aa\u09dc\u09c1\u09a8');
 return true;
 };
 if (!fix() && window.MutationObserver) {
