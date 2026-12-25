@@ -38,7 +38,7 @@ export type RelatedPost = { id: string; title: string; readTime?: string; catego
 type Block =
   | { kind: 'p'; text: string }
   | { kind: 'h'; text: string }
-  | { kind: 'step'; n: string; text: string }
+  | { kind: 'step'; n: string; text: string; title?: string }
   | { kind: 'note'; text: string };
 
 const STEP = /^\s*([০-৯0-9]{1,2})\s*[.)।:-]\s+/;
@@ -73,8 +73,12 @@ export function parsePost(content: string): Block[] {
         inStep = true;
       } else if (inStep) {
         // A line right under a point, in the same block, belongs to that point.
-        const last = out[out.length - 1] as { kind: 'step'; n: string; text: string };
-        last.text += '\n' + line;
+        const last = out[out.length - 1] as { kind: 'step'; n: string; text: string; title?: string };
+        // A short first line with no full stop is the point's own heading.
+        if (last.title === undefined && last.text.length <= 70 && !ENDS.test(last.text)) {
+          last.title = last.text;
+          last.text = line;
+        } else last.text += last.text ? '\n' + line : line;
       } else {
         para.push(line);
       }
@@ -114,6 +118,23 @@ function Body({ blocks, kind }: { blocks: Block[]; kind: PostKind }) {
               </T>
             </View>
           );
+        if (b.kind === 'step' && b.title && kind === 'blog')
+          // On the blog a titled point reads as a numbered heading with its text under it, as on the site.
+          return (
+            <View key={i} style={{ gap: 10, marginTop: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                <View style={{ width: 9, height: 9, backgroundColor: k.mark, transform: [{ rotate: '45deg' }], borderRadius: 1.5, marginTop: 11 }} />
+                <T recipe bold size={19} color={INK} style={{ flex: 1, lineHeight: 30 }}>
+                  {toBengaliDigits(b.n)}. {b.title}
+                </T>
+              </View>
+              {b.text.split('\n').map((line, j) => (
+                <T key={j} recipe size={18} color={BODY} selectable style={{ lineHeight: 34 }}>
+                  {line}
+                </T>
+              ))}
+            </View>
+          );
         if (b.kind === 'step')
           return (
             <View key={i} style={{ flexDirection: 'row', gap: 12, backgroundColor: '#FDF6E6', borderWidth: 1, borderColor: '#F2E3BF', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 13 }}>
@@ -122,9 +143,18 @@ function Body({ blocks, kind }: { blocks: Block[]; kind: PostKind }) {
                   {toBengaliDigits(b.n)}
                 </T>
               </View>
-              <T recipe size={17} color={BODY} selectable style={{ flex: 1, lineHeight: 31 }}>
-                {b.text}
-              </T>
+              <View style={{ flex: 1, gap: 6 }}>
+                {b.title ? (
+                  <T recipe bold size={17.5} color={INK} style={{ lineHeight: 30 }}>
+                    {b.title}
+                  </T>
+                ) : null}
+                {b.text ? (
+                  <T recipe size={17} color={BODY} selectable style={{ lineHeight: 31 }}>
+                    {b.text}
+                  </T>
+                ) : null}
+              </View>
             </View>
           );
         if (b.kind === 'note')

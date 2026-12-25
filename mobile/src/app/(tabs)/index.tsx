@@ -35,7 +35,7 @@ export default function Home() {
   const bottomSpace = useBottomSpace(true);
   const onBarScroll = useTabBarScroll();
   const { recipes, categories, tips, blogPosts, loaded, error, reload } = useData();
-  const { setFilter } = useUi();
+  const { setFilter, openMenu } = useUi();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
@@ -90,7 +90,7 @@ export default function Home() {
         if (!activeCats.length) return null;
         return (
           <View key={sec.key}>
-            <SectionHead title={sec.title} sub="পছন্দের ধরন বেছে নিন" icon="shape-outline" tint="#2E6FD8" soft="#E8F0FD" onAction={() => openAll('সব')} />
+            <SectionHead title={sec.title} sub="পছন্দের ধরন বেছে নিন" icon="shape-outline" tint="#2E6FD8" soft="#E8F0FD" onAction={() => openMenu('cats')} />
             <CategoryCircles categories={activeCats} recipes={recipes} limit={sec.count} />
           </View>
         );

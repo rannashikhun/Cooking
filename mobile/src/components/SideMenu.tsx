@@ -272,7 +272,11 @@ export function SideMenu() {
                 <T bold size={11} color={colors.primary}>{toBengaliDigits(recipes.length)}টি</T>
                 {onRecipes && filter === 'সব' ? <HereTag color={colors.primary} /> : <Ionicons name="chevron-forward" size={16} color={colors.primary} />}
               </Pressable>
-              {categories.map((c) => {
+              {/* Categories with the most recipes first, as on the recipe page. */}
+              {[...categories]
+                .map((c, i) => ({ c, i, n: recipes.filter((r) => r.category === c.name).length }))
+                .sort((a, b) => b.n - a.n || a.i - b.i)
+                .map(({ c }) => {
                 const on = onRecipes && filter === c.name;
                 return (
                 <Pressable
