@@ -8,6 +8,8 @@ tag: sv('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>'),
 clock: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
 user: sv('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4"/>'),
 share: sv('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>'),
+bulb: sv('<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>'),
+pen: sv('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'),
 list: sv('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>')
 };
 var NUM = /^\s*([\u09E6-\u09EF0-9]{1,2})\s*[.\u0964)]\s*/;
@@ -147,6 +149,12 @@ var fix = function () {
 var g = q('.rs-grid', rel);
 if (!g || !g.children.length) return false;
 rel.setAttribute('data-n', g.children.length);
+qa('.rs-card-img', g).forEach(function (im) {
+if (q('img', im) || q('.rs-ph', im)) return;
+var bk = q('.rs-badge.blog', im) ? 'blog' : 'tip';
+im.classList.add('rs-noimg', bk);
+im.appendChild(el('span', 'rs-ph', bk === 'blog' ? IC.pen : IC.bulb));
+});
 return true;
 };
 if (!fix() && window.MutationObserver) {

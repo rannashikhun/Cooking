@@ -33,6 +33,14 @@ body.rs-read .rs-art-body p.rs-wrapup{padding:16px 20px;border-radius:18px;backg
 .rs-endrow .b a{background:var(--rs-primary);border-color:var(--rs-primary);color:#fff}
 .rs-endrow .rs-svg{width:16px;height:16px}
 body.rs-read .rs-related .rs-card-meta::after{content:"\09AA\09C1\09B0\09CB\099F\09BE\0020\09AA\09DC\09C1\09A8\0020\203A"}
+body.rs-read .rs-related .rs-card-img.rs-noimg{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 25%,#FFF6DD 0,#F8E7BF 55%,#F0D7A0 100%)}
+body.rs-read .rs-related .rs-card-img.rs-noimg.blog{background:radial-gradient(circle at 30% 25%,#F8F4FE 0,#E9DFF8 55%,#D9CAF1 100%)}
+.rs-ph .rs-svg{width:62px;height:62px;color:#C98A1E;stroke-width:1.4}
+.rs-noimg.blog .rs-ph .rs-svg{color:#6A4BA8}
+html.rs-dark body.rs-read .rs-related .rs-card-img.rs-noimg{background:radial-gradient(circle at 30% 25%,#4A4232 0,#3E382D 60%,#36312A 100%)}
+html.rs-dark body.rs-read .rs-related .rs-card-img.rs-noimg.blog{background:radial-gradient(circle at 30% 25%,#463F52 0,#3B3545 60%,#332F3A 100%)}
+html.rs-dark .rs-ph .rs-svg{color:#D6A04A}
+html.rs-dark .rs-noimg.blog .rs-ph .rs-svg{color:#A58FE0}
 .rs-rprog{position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none}
 .rs-rprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2A6B35,#E9A23B);border-radius:0 3px 3px 0}
 @media (min-width:901px){
