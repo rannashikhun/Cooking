@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -14,7 +14,6 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useUi } from '../../context/UiContext';
 import { timestampToMillis, toBengaliDigits } from '../../lib/format';
-import { localStore } from '../../lib/localStore';
 import { cookMinutes, matchesFilter, searchRecipes, sortRecipes, type RecipeSort } from '../../lib/interest';
 import { recordCategoryInterestClick } from '../../lib/service';
 import type { Recipe } from '../../lib/types';
@@ -22,6 +21,7 @@ import { AdBanner } from '../../components/AdBanner';
 import { CARD_SHADOW, LOOK, pageBg } from '../../lib/look';
 import { AdInList, adDueAfter } from '../../components/AdInList';
 import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
+import { useRecipeView, ViewSwitch } from '../../components/ViewSwitch';
 
 const PAGE_SIZE = 12;
 const VIEW_KEY = 'recipes:view';
@@ -29,14 +29,6 @@ const VIEW_KEY = 'recipes:view';
 type Access = '' | 'free' | 'premium';
 type Row = { key: string; kind: 'cards'; items: Recipe[] } | { key: string; kind: 'ad'; index: number };
 
-/** The sort and filter chips under the heading. */
-const OPTIONS: { id: string; label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] }[] = [
-  { id: 'new', label: 'নতুন', icon: 'new-box' },
-  { id: 'popular', label: 'জনপ্রিয়', icon: 'fire' },
-  { id: 'quick', label: '৩০ মিনিটের কম', icon: 'timer-outline' },
-  { id: 'free', label: 'ফ্রি', icon: 'leaf' },
-  { id: 'premium', label: 'প্রিমিয়াম', icon: 'crown' },
-];
 
 /**
  * All recipes, twelve to a page, two to a row (or one per row as a list).
@@ -56,7 +48,7 @@ export default function RecipesScreen() {
   const [sort, setSort] = useState<RecipeSort>('');
   const [access, setAccess] = useState<Access>('');
   const [quick, setQuick] = useState(false);
-  const [view, setView] = useState<'grid' | 'list'>(() => (localStore.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'));
+  const { view, next: switchView } = useRecipeView(VIEW_KEY);
   const [scrolled, setScrolled] = useState(false);
   const listRef = useRef<FlatList<Row>>(null);
   const chipsRef = useRef<ScrollViewInstance>(null);
@@ -132,17 +124,6 @@ export default function RecipesScreen() {
     }
     setFilter(name);
   };
-  const optionOn = (id: string) => (id === 'new' || id === 'popular' ? sort === id : id === 'quick' ? quick : access === id);
-  const toggleOption = (id: string) => {
-    if (id === 'new' || id === 'popular') setSort((cur) => (cur === id ? '' : id));
-    else if (id === 'quick') setQuick((v) => !v);
-    else setAccess((cur) => (cur === id ? '' : (id as Access)));
-  };
-  const switchView = () => {
-    const next = view === 'grid' ? 'list' : 'grid';
-    setView(next);
-    localStore.setItem(VIEW_KEY, next);
-  };
   const anyOption = Boolean(sort || access || quick);
   const clearAll = () => {
     setFilter('সব');
@@ -150,7 +131,20 @@ export default function RecipesScreen() {
     setAccess('');
     setQuick(false);
   };
-  const chips = [{ id: '_all', name: 'সব', iconKey: 'all', iconImageUrl: undefined as string | undefined }, ...categories.filter((c) => c.isActive !== false)];
+  // Categories with the most recipes come first (their ask); admin order breaks ties.
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    recipes.forEach((r) => r.category && (m[r.category] = (m[r.category] || 0) + 1));
+    return m;
+  }, [recipes]);
+  const chips = [
+    { id: '_all', name: 'সব', iconKey: 'all', iconImageUrl: undefined as string | undefined },
+    ...categories
+      .filter((c) => c.isActive !== false)
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => (counts[b.c.name] || 0) - (counts[a.c.name] || 0) || a.i - b.i)
+      .map((x) => x.c),
+  ];
   const heading = filter !== 'সব' ? filter : access === 'free' ? 'ফ্রি রেসিপি' : access === 'premium' ? 'প্রিমিয়াম রেসিপি' : quick ? '৩০ মিনিটের রেসিপি' : sort === 'popular' ? 'জনপ্রিয় রেসিপি' : 'সব রেসিপি';
   const subline = q.trim()
     ? `“${q.trim()}” খুঁজে পাওয়া রেসিপি`
@@ -168,8 +162,11 @@ export default function RecipesScreen() {
           scrolled ? { shadowColor: '#7A5020', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4, borderBottomWidth: 1, borderBottomColor: LOOK.line } : null,
         ]}
       >
-        <View style={{ paddingHorizontal: 16 }}>
-          <SearchBox value={q} onChangeText={setQ} placeholder="রেসিপির নাম বা উপকরণ লিখুন..." />
+        <View style={{ paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SearchBox value={q} onChangeText={setQ} placeholder="রেসিপির নাম বা উপকরণ লিখুন..." />
+          </View>
+          <ViewSwitch view={view} onPress={switchView} />
         </View>
         <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingHorizontal: 16 }}>
           {chips.map((c) => {
@@ -229,42 +226,14 @@ export default function RecipesScreen() {
                   </T>
                 </View>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
-                  {OPTIONS.map((o) => {
-                    const on = optionOn(o.id);
-                    const tint = o.id === 'premium' ? LOOK.gold : o.id === 'free' ? '#1E7B34' : o.id === 'popular' ? '#C2410C' : LOOK.ink;
-                    return (
-                      <Pressable
-                        key={o.id}
-                        onPress={() => toggleOption(o.id)}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, height: 32, borderRadius: 999, backgroundColor: on ? tint : '#FFFFFF', borderWidth: 1, borderColor: on ? tint : LOOK.line }}
-                      >
-                        <MaterialCommunityIcons name={o.icon} size={14} color={on ? '#FFF' : tint} />
-                        <T size={12.5} bold color={on ? '#FFF' : tint}>
-                          {o.label}
-                        </T>
-                      </Pressable>
-                    );
-                  })}
-                  {filter !== 'সব' || anyOption ? (
-                    <Pressable onPress={clearAll} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, height: 32, borderRadius: 999, backgroundColor: LOOK.orangeSoft }}>
-                      <Ionicons name="close" size={14} color={LOOK.orange} />
-                      <T size={12.5} bold color={LOOK.orange}>
-                        মুছুন
-                      </T>
-                    </Pressable>
-                  ) : null}
-                </ScrollView>
-                <Pressable
-                  onPress={switchView}
-                  accessibilityLabel={view === 'grid' ? 'লিস্ট আকারে দেখুন' : 'গ্রিড আকারে দেখুন'}
-                  hitSlop={6}
-                  style={{ width: 36, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LOOK.line }}
-                >
-                  <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={17} color={LOOK.ink} />
+              {filter !== 'সব' || anyOption ? (
+                <Pressable onPress={clearAll} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, height: 30, borderRadius: 999, backgroundColor: LOOK.orangeSoft }}>
+                  <Ionicons name="close" size={14} color={LOOK.orange} />
+                  <T size={12.5} bold color={LOOK.orange}>
+                    বাছাই মুছে সব রেসিপি দেখুন
+                  </T>
                 </Pressable>
-              </View>
+              ) : null}
             </View>
           }
           renderItem={({ item: row }) =>
@@ -278,7 +247,7 @@ export default function RecipesScreen() {
                 {row.items.length === 1 ? <View style={{ flex: 1 }} /> : null}
               </View>
             ) : (
-              <RecipeCard recipe={row.items[0]} layout="list" showSubtitle />
+              <RecipeCard recipe={row.items[0]} layout={view === 'big' ? 'big' : 'list'} showSubtitle />
             )
           }
           contentContainerStyle={{ paddingTop: 6, paddingBottom: bottomSpace }}
@@ -298,7 +267,7 @@ export default function RecipesScreen() {
               <DataError />
             ) : (
               <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LOOK.line, ...CARD_SHADOW }}>
-                <Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text={anyOption ? 'ওপরের বাছাই বদলে বা "মুছুন" চেপে দেখুন।' : 'অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।'} />
+                <Empty icon="search-outline" title="কোনো রেসিপি পাওয়া যায়নি" text={anyOption ? 'ওপরের "বাছাই মুছে" বোতাম চেপে দেখুন।' : 'অন্য শব্দ বা অন্য ক্যাটাগরি দিয়ে দেখুন।'} />
               </View>
             )
           }

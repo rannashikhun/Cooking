@@ -42,7 +42,12 @@ export default function RecipeDetail() {
   const { width } = useWindowDimensions();
   const recipe = recipes.find((r) => r.id === id);
   const { content, loading, lockReason, freeUsed, counts, freeIds, premiumIds, retry } = useRecipeAccess(recipe, toast);
-  const { hidden, onScroll } = useHideOnScroll();
+  const { hidden, onScroll } = useHideOnScroll(true);
+  // The "রান্না শুরু করুন" button drops down into the menu's place while the menu is hidden.
+  const cookDrop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(cookDrop, { toValue: hidden ? 70 : 0, duration: 220, useNativeDriver: true }).start();
+  }, [hidden, cookDrop]);
   const insets = useSafeAreaInsets();
   const bottomInset = insets.bottom;
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -337,7 +342,7 @@ export default function RecipeDetail() {
       </View>
 
       {content && content.steps.length ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(bottomInset, 8) + 8 + 60 + 10, alignItems: 'center' }}>
+        <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(bottomInset, 8) + 8 + 60 + 10, alignItems: 'center', transform: [{ translateY: cookDrop }] }}>
           <Pressable
             onPress={() => setCooking(true)}
             style={({ pressed }) => ({
@@ -358,10 +363,10 @@ export default function RecipeDetail() {
             <MaterialCommunityIcons name="chef-hat" size={19} color="#FFF" />
             <T bold size={14.5} color="#FFF">রান্না শুরু করুন</T>
           </Pressable>
-        </View>
+        </Animated.View>
       ) : null}
 
-      <FloatingBottomNav hidden={hidden} />
+      <FloatingBottomNav hidden={hidden} away />
 
       <OfflineFullSheet open={offlineFull} onClose={() => setOfflineFull(false)} onSwap={swapOffline} />
 

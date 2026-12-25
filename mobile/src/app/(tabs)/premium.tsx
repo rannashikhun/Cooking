@@ -10,7 +10,8 @@ import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { DataError } from '../../components/DataError';
 import { Pagination } from '../../components/Pagination';
-import { AccessBadge } from '../../components/RecipeCard';
+import { AccessBadge, RecipeCard } from '../../components/RecipeCard';
+import { useRecipeView, ViewSwitch } from '../../components/ViewSwitch';
 import { SearchBox } from '../../components/SearchBox';
 import { Empty, Loader, Pic, T } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +19,6 @@ import { useData } from '../../context/DataContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { adUnlocksLeftToday, hasPremiumAccess } from '../../lib/access';
 import { cookTimeLabel, toBengaliDigits } from '../../lib/format';
-import { localStore } from '../../lib/localStore';
 import { openRecipe } from '../../lib/premiumGate';
 import type { Recipe } from '../../lib/types';
 
@@ -194,7 +194,7 @@ export default function PremiumScreen() {
   const [page, setPage] = useState(1);
   const [cat, setCat] = useState<string>('সব');
   const [q, setQ] = useState('');
-  const [view, setView] = useState<'grid' | 'list'>(() => (localStore.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'));
+  const { view, next: switchView } = useRecipeView(VIEW_KEY);
   const listRef = useRef<FlatList<Recipe[]>>(null);
 
   const all = useMemo(() => recipes.filter((r) => r.isPremium), [recipes]);
@@ -221,11 +221,6 @@ export default function PremiumScreen() {
   const pickCat = (c: string) => {
     setCat(c);
     setPage(1);
-  };
-  const switchView = () => {
-    const next = view === 'grid' ? 'list' : 'grid';
-    setView(next);
-    localStore.setItem(VIEW_KEY, next);
   };
   const onSearch = (t: string) => {
     setQ(t);
@@ -336,14 +331,9 @@ export default function PremiumScreen() {
           icon={query ? 'magnify' : 'silverware-fork-knife'}
           right={
             list.length ? (
-              <Pressable
-                onPress={switchView}
-                accessibilityLabel={view === 'grid' ? 'লিস্ট আকারে দেখুন' : 'গ্রিড আকারে দেখুন'}
-                hitSlop={6}
-                style={{ width: 34, height: 30, marginLeft: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF8E6', borderWidth: 1, borderColor: '#EED9A4' }}
-              >
-                <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={17} color={GOLD_DEEP} />
-              </Pressable>
+              <View style={{ marginLeft: 6 }}>
+                <ViewSwitch view={view} onPress={switchView} gold />
+              </View>
             ) : null
           }
         />
@@ -374,6 +364,8 @@ export default function PremiumScreen() {
                     <PremiumTile key={r.id} recipe={r} width={tileW} />
                   ))}
                 </View>
+              ) : view === 'big' ? (
+                <RecipeCard recipe={item[0]} layout="big" frame="gold" />
               ) : (
                 <PremiumRow recipe={item[0]} />
               )}

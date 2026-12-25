@@ -13,8 +13,8 @@ const TABS: { name: string; label: string; icon: string; family?: 'mci' }[] = [
   { name: 'index', label: 'হোম', icon: 'home' },
   { name: 'recipes', label: 'রেসিপি', icon: 'book' },
   { name: 'premium', label: 'প্রিমিয়াম', icon: 'crown', family: 'mci' },
+  { name: 'categories', label: 'ক্যাটাগরি', icon: 'grid' },
   { name: 'favorites', label: 'প্রিয়', icon: 'heart' },
-  { name: 'profile', label: 'প্রোফাইল', icon: 'person' },
 ];
 
 /**
@@ -191,18 +191,23 @@ export function useTabBarScroll() {
  * The same floating menu for pages outside the tabs (the recipe page). No tab
  * is marked there. It shrinks to icons while the person scrolls down.
  */
-export function FloatingBottomNav({ hidden }: { hidden: boolean }) {
+export function FloatingBottomNav({ hidden, away }: { hidden: boolean; away?: boolean }) {
   const { theme } = useAppTheme();
   const tabs = TABS.filter((t) => t.name !== 'premium' || theme.showPremiumTab);
   const go = (name: string) => {
     const path = name === 'index' ? '/' : `/${name}`;
     router.navigate(path as any);
   };
-  return <FloatingBar tabs={tabs} active={null} compact={hidden} gold={false} onPick={go} />;
+  // `away`: slide the whole menu off the screen instead of shrinking it (the recipe page).
+  return <FloatingBar tabs={tabs} active={null} compact={away ? false : hidden} hidden={away ? hidden : false} gold={false} onPick={go} />;
 }
 
-/** Tracks scroll direction: true while the person scrolls down (to hide bars). */
-export function useHideOnScroll() {
+/**
+ * Tracks scroll direction: true while the person scrolls down (to hide bars).
+ * With `whileReading`, the menu stays fully hidden once the page is scrolled
+ * at all, and only comes back at the very top or the very end of the page.
+ */
+export function useHideOnScroll(whileReading = false) {
   const [hidden, setHidden] = useState(false);
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -215,11 +220,12 @@ export function useHideOnScroll() {
     const dy = yNow - last.current;
     const atEnd = yNow + layoutMeasurement.height >= contentSize.height - 40;
     if (yNow < 40 || atEnd) setHidden(false);
+    else if (whileReading) setHidden(true);
     else if (dy > 8) setHidden(true);
     else if (dy < -8) setHidden(false);
     if (Math.abs(dy) > 8 || yNow < 40) last.current = yNow;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setHidden(false), 1400);
+    if (!whileReading) timer.current = setTimeout(() => setHidden(false), 1400);
   };
   return { hidden, onScroll };
 }

@@ -138,7 +138,8 @@ export default function Home() {
       }
       case 'latest': {
         if (!recipes.length) return null;
-        const size = sec.count > 0 ? sec.count : 10;
+        // Eleven to a page (their ask, Dec 25): one big card, then five rows of two.
+        const size = 11;
         const pages = Math.max(1, Math.ceil(recipes.length / size));
         const page = Math.min(latestPage, pages);
         const list = recipes.slice((page - 1) * size, page * size);
@@ -175,15 +176,18 @@ export default function Home() {
       }
       case 'blog': {
         const list = blogPosts.slice(0, n);
-        if (!list.length) return null;
         return (
           <View key={sec.key}>
             <SectionHead title={sec.title} sub="রান্না নিয়ে পড়ার মতো লেখা" icon="book-open-page-variant-outline" tint="#B0306A" soft="#FCE8F1" action="সব লেখা" onAction={() => router.push('/blog')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}>
-              {list.map((p) => (
-                <BlogMini key={p.id} post={p} />
-              ))}
-            </ScrollView>
+            {list.length ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 12 }}>
+                {list.map((p) => (
+                  <BlogMini key={p.id} post={p} />
+                ))}
+              </ScrollView>
+            ) : (
+              <BlogInvite />
+            )}
           </View>
         );
       }
@@ -191,6 +195,17 @@ export default function Home() {
         return null;
     }
   };
+
+  // The blog row always comes right after the tips row (their ask, Dec 25).
+  const homeSections = useMemo(() => {
+    const blog = theme.homeSections.find((x) => x.key === 'blog');
+    const rest = theme.homeSections.filter((x) => x.key !== 'blog');
+    const b: AppHomeSection = { key: 'blog', title: blog?.title || 'রান্নার ব্লগ', show: true, count: blog?.count || 5 };
+    const at = rest.findIndex((x) => x.key === 'tips');
+    if (at >= 0) rest.splice(at + 1, 0, b);
+    else rest.push(b);
+    return rest;
+  }, [theme.homeSections]);
 
   const toneColor = (tone: string) => (tone === 'warning' ? colors.accent : tone === 'offer' ? LOOK.gold : colors.primary);
 
@@ -241,7 +256,7 @@ export default function Home() {
               </View>
             ))}
             <RecentRow list={recent} />
-            {theme.homeSections.map((sec, i) => (
+            {homeSections.map((sec, i) => (
               <React.Fragment key={sec.key}>
                 {renderSection(sec)}
                 {i === 2 ? <AdBanner /> : null}
@@ -349,5 +364,30 @@ function BannerSlider({ banners, width }: { banners: AppBanner[]; width: number 
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** When there are no blog posts yet: one card that opens the blog page. */
+function BlogInvite() {
+  return (
+    <Pressable
+      onPress={() => router.push('/blog')}
+      style={({ pressed }) => ({ marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F3D3E2', transform: [{ scale: pressed ? 0.985 : 1 }] })}
+    >
+      <View style={{ width: 50, height: 50, borderRadius: 17, backgroundColor: '#FCE8F1', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="reader-outline" size={24} color="#B0306A" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <T bold size={15} color={LOOK.ink}>
+          রান্নার ব্লগ পড়ুন
+        </T>
+        <T size={12} color={LOOK.muted}>
+          রান্না, বাজার আর ঘরোয়া খাবার নিয়ে লেখা
+        </T>
+      </View>
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#FCE8F1', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="arrow-forward" size={16} color="#B0306A" />
+      </View>
+    </Pressable>
   );
 }

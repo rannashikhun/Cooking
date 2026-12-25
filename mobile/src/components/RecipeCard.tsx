@@ -13,7 +13,7 @@ import { Pic, T } from './ui';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CARD_SHADOW, LOOK } from '../lib/look';
 
-export type RecipeCardLayout = 'grid' | 'list' | 'wide' | 'feature' | 'tile' | 'hero';
+export type RecipeCardLayout = 'grid' | 'list' | 'wide' | 'feature' | 'tile' | 'hero' | 'big';
 
 /** True when this person can read a premium recipe now: a premium account, an admin, or unlocked with an ad. */
 export function usePremiumOpen() {
@@ -185,6 +185,66 @@ export function RecipeCard({
     );
   }
 
+  if (layout === 'big') {
+    // The "বড় ছবি" view of the recipe lists: a large, whole 16:9 thumbnail,
+    // then the name, the short description and the details under it.
+    const gold = frame === 'gold';
+    return (
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={recipe.title}
+        style={({ pressed }) => [
+          {
+            marginHorizontal: 16,
+            marginBottom: 18,
+            borderRadius: 24,
+            backgroundColor: gold ? '#FFFDF7' : '#FFFFFF',
+            borderWidth: 1,
+            borderColor: gold ? LOOK.goldLine : LOOK.line,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
+          },
+          CARD_SHADOW,
+        ]}
+      >
+        <View style={{ margin: 8, marginBottom: 0, borderRadius: 18, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
+          <View style={{ position: 'absolute', top: 10, left: 10 }}>
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} />
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 7 }}>
+          <CategoryLine recipe={recipe} cat={cat} size={12} />
+          <T display size={19} color={LOOK.ink} lines={2} style={{ lineHeight: 30 }}>
+            {recipe.title}
+          </T>
+          {recipe.subtitle ? (
+            <T size={13.5} lines={3} color={LOOK.muted} style={{ lineHeight: 21 }}>
+              {recipe.subtitle}
+            </T>
+          ) : null}
+          <View style={{ height: 1, backgroundColor: LOOK.line, marginVertical: 4 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {recipe.cookTime ? <Fact icon="time-outline" text={cookTimeLabel(recipe.cookTime)} /> : null}
+              {recipe.servings ? <Fact icon="people-outline" text={recipe.servings} /> : null}
+              {recipe.rating > 0 ? <Fact icon="star" text={toBengaliDigits(recipe.rating.toFixed(1))} star /> : null}
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: gold ? '#C69214' : LOOK.orange, borderRadius: 999, paddingLeft: 13, paddingRight: 5, height: 36 }}>
+              <T bold size={12.5} color="#FFFFFF">
+                রান্না শিখুন
+              </T>
+              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+              </View>
+            </View>
+          </View>
+          {note ? <Note text={note} /> : null}
+        </View>
+      </Pressable>
+    );
+  }
+
   if (layout === 'feature') {
     return (
       <Pressable
@@ -307,6 +367,18 @@ export function RecipeCard({
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/** A small soft pill with an icon and a word, for the big view's details. */
+function Fact({ icon, text, star }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string; star?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: star ? '#FFF6DC' : LOOK.orangeSoft, borderRadius: 999, paddingHorizontal: 9, height: 26 }}>
+      <Ionicons name={icon} size={13} color={star ? '#D9A21B' : LOOK.orange} />
+      <T bold size={11.5} color={LOOK.ink} lines={1}>
+        {text}
+      </T>
+    </View>
   );
 }
 
