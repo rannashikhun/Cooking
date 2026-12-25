@@ -262,7 +262,11 @@ export function Pic({ uri, style, contentFit = 'cover' }: { uri?: string; style?
 export function Avatar({ uri, name, size = 40 }: { uri?: string; name?: string; size?: number }) {
   const { colors } = useAppTheme();
   const src = resolveImageUrl(uri);
-  if (src) return <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  // If the picture can't load (e.g. an old Google photo link), show the first letter instead of an empty circle.
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => setFailed(false), [src]);
+  if (src && !failed)
+    return <Image source={{ uri: src }} onError={() => setFailed(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#EEE' }} cachePolicy="memory-disk" />;
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
       <T bold size={size * 0.4} color="#FFF">
