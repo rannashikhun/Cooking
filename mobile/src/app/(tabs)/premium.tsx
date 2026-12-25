@@ -244,12 +244,11 @@ export default function PremiumScreen() {
       : 'আজকের বিজ্ঞাপন দেখে খোলার সুযোগ শেষ। কাল আবার খুলতে পারবেন, আর আগে খোলা রেসিপিগুলো খোলাই থাকবে।'
     : 'লগইন করে ছোট একটি বিজ্ঞাপন দেখে প্রিমিয়াম রেসিপি খুলতে পারবেন।';
 
-  // Category chips and the view button, kept at the top of the screen while the list scrolls.
+  // Category chips, kept at the top of the screen while the list scrolls.
   const bar = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingRight: 16, marginBottom: 14, backgroundColor: '#FBF7EE', borderBottomWidth: 1, borderBottomColor: '#F1E4C2' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginBottom: 14, backgroundColor: '#FBF7EE', borderBottomWidth: 1, borderBottomColor: '#F1E4C2' }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
             {['সব', ...cats].map((c) => {
-              const n = c === 'সব' ? all.length : all.filter((r) => r.category === c).length;
               const active = c === cat;
               return (
                 <Pressable
@@ -283,16 +282,11 @@ export default function PremiumScreen() {
                   <T bold={active} size={12.5} color={active ? GOLD_LIGHT : '#6B4E05'}>
                     {c === 'সব' ? 'সব রেসিপি' : c}
                   </T>
-                  <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? GOLD : '#FCEBC0' }}>
-                    <T bold size={10.5} color={active ? '#3A2A00' : GOLD_DEEP} style={{ lineHeight: 14 }}>
-                      {toBengaliDigits(n)}
-                    </T>
-                  </View>
+
                 </Pressable>
               );
             })}
           </ScrollView>
-      <ViewSwitch view={view} onPress={switchView} gold />
     </View>
   );
 
@@ -333,8 +327,12 @@ export default function PremiumScreen() {
       </View>
 
       {/* Search */}
-      <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-        <SearchBox value={q} onChangeText={onSearch} placeholder="প্রিমিয়াম রেসিপি খুঁজুন..." />
+      {/* The view button sits beside the search box, as on the recipe list (their ask, Dec 26). */}
+      <View style={{ marginHorizontal: 16, marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <SearchBox value={q} onChangeText={onSearch} placeholder="প্রিমিয়াম রেসিপি খুঁজুন..." />
+        </View>
+        <ViewSwitch view={view} onPress={switchView} gold />
       </View>
 
       <View style={{ marginTop: 18, marginBottom: -4 }}>

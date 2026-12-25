@@ -20,8 +20,8 @@ import { T } from './ui';
 export type PostKind = 'tip' | 'blog';
 
 const KIND = {
-  tip: { label: 'টিপস', icon: 'bulb-outline', ink: '#9A6A00', soft: '#FFF3D6', mark: '#E5A23A', share: 'টিপসটি কাজে লাগলে শেয়ার করুন', all: 'সব টিপস', more: 'আরও টিপস', path: '/tips' },
-  blog: { label: 'ব্লগ', icon: 'create-outline', ink: '#5B3FA0', soft: '#EFE9FB', mark: '#7B5CC4', share: 'লেখাটি ভালো লাগলে শেয়ার করুন', all: 'সব লেখা', more: 'আরও পোস্ট', path: '/blog' },
+  tip: { label: 'টিপস', icon: 'bulb-outline', ink: '#9A6A00', soft: '#FFF3D6', mark: '#E5A23A', share: 'টিপসটি কাজে লাগলে শেয়ার করুন', all: 'সব টিপস', more: 'আরও টিপস', moreCat: 'এই বিভাগের আরও টিপস দেখুন', path: '/tips' },
+  blog: { label: 'ব্লগ', icon: 'create-outline', ink: '#5B3FA0', soft: '#EFE9FB', mark: '#7B5CC4', share: 'লেখাটি ভালো লাগলে শেয়ার করুন', all: 'সব লেখা', more: 'আরও পোস্ট', moreCat: 'এই বিভাগের আরও লেখা দেখুন', path: '/blog' },
 } as const;
 
 /** Site reading colours. */
@@ -310,6 +310,23 @@ export function PostReader({
                 </View>
               </Pressable>
             ))}
+            {/* Opens the list on this post's category (their ask, Dec 26). */}
+            {category ? (
+              <Pressable
+                onPress={() => router.push({ pathname: k.path as any, params: { cat: category } })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 999, backgroundColor: pressed ? k.ink : k.soft, borderWidth: 1, borderColor: k.ink + '33' })}
+              >
+                {({ pressed }) => (
+                  <>
+                    <Ionicons name="albums-outline" size={17} color={pressed ? '#FFFFFF' : k.ink} />
+                    <T bold size={14} color={pressed ? '#FFFFFF' : k.ink} lines={1} style={{ flexShrink: 1 }}>
+                      {k.moreCat}
+                    </T>
+                    <Ionicons name="arrow-forward" size={16} color={pressed ? '#FFFFFF' : k.ink} />
+                  </>
+                )}
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

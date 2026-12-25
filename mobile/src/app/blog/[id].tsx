@@ -14,12 +14,12 @@ export default function BlogDetail() {
   const { blogPosts, loaded } = useData();
   const { width } = useWindowDimensions();
   const post = blogPosts.find((p) => p.id === id);
-  // Six more posts to read next: the same category first, then the newest.
+  // Five more posts to read next: the same category first, then the newest.
   const more = useMemo(() => {
     if (!post) return [];
     const others = sortByNewestCreatedAt(blogPosts).filter((p) => p.id !== post.id);
     const same = others.filter((p) => post.category && p.category === post.category);
-    return [...same, ...others.filter((p) => !same.includes(p))].slice(0, 6);
+    return [...same, ...others.filter((p) => !same.includes(p))].slice(0, 5);
   }, [blogPosts, post]);
   if (!loaded) return <Loader />;
   if (!post) return <Empty icon="newspaper-outline" title="লেখাটি পাওয়া যায়নি" />;

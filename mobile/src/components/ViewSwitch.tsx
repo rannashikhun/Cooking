@@ -35,7 +35,7 @@ const ICON: Record<RecipeView, { name: string; family: 'ion' | 'mci'; label: str
  * One button that steps through the three views (বড় ছবি → গ্রিড → লিস্ট).
  * It shows the view that is on now, with three small dots for where it is in the round.
  */
-export function ViewSwitch({ view, onPress, gold }: { view: RecipeView; onPress: () => void; gold?: boolean }) {
+export function ViewSwitch({ view, onPress, gold, compact }: { view: RecipeView; onPress: () => void; gold?: boolean; compact?: boolean }) {
   const now = ICON[view];
   const nextView = ORDER[(ORDER.indexOf(view) + 1) % ORDER.length];
   const ink = gold ? '#8A6410' : LOOK.ink;
@@ -49,10 +49,10 @@ export function ViewSwitch({ view, onPress, gold }: { view: RecipeView; onPress:
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        height: 40,
-        paddingLeft: 10,
-        paddingRight: 11,
-        borderRadius: 14,
+        height: compact ? 34 : 40,
+        paddingLeft: compact ? 8 : 10,
+        paddingRight: compact ? 9 : 11,
+        borderRadius: compact ? 12 : 14,
         backgroundColor: pressed ? (gold ? '#FCEFCB' : LOOK.orangeSoft) : gold ? '#FFF8E6' : '#FFFFFF',
         borderWidth: 1,
         borderColor: gold ? '#EED9A4' : LOOK.line,

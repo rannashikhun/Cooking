@@ -17,12 +17,12 @@ export default function TipDetail() {
   const sorted = useMemo(() => sortByNewestCreatedAt(tips), [tips]);
   const cats = useMemo(() => [...new Set(sorted.map((t) => t.category).filter(Boolean))], [sorted]);
   const tip = tips.find((t) => t.id === id);
-  // Six more tips to read next: the same category first, then the newest.
+  // Five more tips to read next: the same category first, then the newest.
   const more = useMemo(() => {
     if (!tip) return [];
     const others = sorted.filter((t) => t.id !== tip.id);
     const same = others.filter((t) => tip.category && t.category === tip.category);
-    return [...same, ...others.filter((t) => !same.includes(t))].slice(0, 6);
+    return [...same, ...others.filter((t) => !same.includes(t))].slice(0, 5);
   }, [sorted, tip]);
   if (!loaded) return <Loader />;
   if (!tip) return <Empty icon="bulb-outline" title="টিপসটি পাওয়া যায়নি" />;

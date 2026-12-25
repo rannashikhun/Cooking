@@ -16,6 +16,7 @@ export default function Tips() {
       summary: t.summary,
       category: t.category,
       readTime: t.readTime,
+      tone: tipToneFor(t.category, cats).main,
       thumb: (style, iconSize) => <TipThumb tip={t} tone={tipToneFor(t.category, cats)} style={style as any} iconSize={iconSize} />,
     }));
   }, [tips]);

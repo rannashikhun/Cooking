@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { toBengaliDigits } from '../lib/format';
@@ -8,6 +9,7 @@ import { FloatingBottomNav, useBottomSpace, useHideOnScroll } from './BottomBar'
 import { Pagination } from './Pagination';
 import { useRecipeView, ViewSwitch, type RecipeView } from './ViewSwitch';
 import { Empty, Loader, T } from './ui';
+import { useAppTheme } from '../context/ThemeContext';
 
 /**
  * The list page for tips and for blog posts (their ask, Dec 25): a coloured
@@ -22,11 +24,16 @@ export type PostItem = {
   summary?: string;
   category?: string;
   readTime?: string;
+  /** Date line for the blog's list view, already written out in Bangla. */
+  date?: string;
+  /** The tip's own colour, used by the tips' list view. */
+  tone?: string;
   /** Draws the post's thumbnail in the given box. */
   thumb: (style: StyleProp<ViewStyle>, iconSize: number) => React.ReactNode;
 };
 
-const PAGE_SIZE = 8;
+// Twelve posts a page (their ask, Dec 26).
+const PAGE_SIZE = 12;
 const PAGE = '#F4F1EA';
 const LINE = '#ECE4D4';
 const INK = '#1E1B16';
@@ -51,7 +58,7 @@ const KIND = {
     empty: 'এখনও কোনো টিপস নেই',
     emptyIcon: 'bulb-outline',
     path: '/tips',
-    viewKey: 'tips:view',
+    viewKey: 'tips:view2',
   },
   blog: {
     title: 'রান্না শিখুন ব্লগ',
@@ -71,7 +78,7 @@ const KIND = {
     empty: 'এখনও কোনো লেখা নেই',
     emptyIcon: 'newspaper-outline',
     path: '/blog',
-    viewKey: 'blog:view',
+    viewKey: 'blog:view2',
   },
 } as const;
 
@@ -81,8 +88,14 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
   const k = KIND[kind];
   const bottomSpace = useBottomSpace();
   const { hidden, onScroll } = useHideOnScroll();
-  const { view, next } = useRecipeView(k.viewKey);
-  const [cat, setCat] = useState('সব');
+  // The list view, drawn as these pages were before, is the default (their ask, Dec 26).
+  const { view, next } = useRecipeView(k.viewKey, 'list');
+  // "এই বিভাগের আরও..." on a post opens this list on that category.
+  const { cat: catParam } = useLocalSearchParams<{ cat?: string }>();
+  const [cat, setCat] = useState(catParam || 'সব');
+  useEffect(() => {
+    if (catParam) setCat(catParam);
+  }, [catParam]);
   const [page, setPage] = useState(1);
   const listRef = useRef<FlatList<Row>>(null);
   // Categories with the most posts first, each with its count.
@@ -102,7 +115,15 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
     setPage(p);
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
-  if (!loaded) return <Loader />;
+  // The view button sits on the right of the top bar (their ask, Dec 26).
+  const top = <Stack.Screen options={{ headerRight: () => <View style={{ marginRight: 8 }}><ViewSwitch view={view} onPress={next} compact /></View> }} />;
+  if (!loaded)
+    return (
+      <>
+        {top}
+        <Loader />
+      </>
+    );
 
   const per = view === 'grid' ? 2 : 1;
   const rows: Row[] = items.length ? [{ key: 'bar', kind: 'bar' }] : [];
@@ -147,7 +168,7 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
   );
 
   const bar = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingRight: 16, marginBottom: 12, backgroundColor: PAGE, borderBottomWidth: 1, borderBottomColor: LINE }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginBottom: 12, backgroundColor: PAGE, borderBottomWidth: 1, borderBottomColor: LINE }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
         {[['সব', items.length] as [string, number], ...cats].map(([c, n]) => {
           const on = c === cat;
@@ -169,12 +190,12 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
           );
         })}
       </ScrollView>
-      <ViewSwitch view={view} onPress={next} />
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE }}>
+      {top}
       <FlatList
         ref={listRef}
         style={{ flex: 1 }}
@@ -190,9 +211,11 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
             bar
           ) : (
             <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginBottom: 12 }}>
-              {item.items.map((p) => (
-                <PostCard key={p.id} post={p} view={view} kind={kind} />
-              ))}
+              {item.items.map((p) => {
+                const at = shown.indexOf(p);
+                if (view === 'list') return kind === 'tip' ? <OldTipCard key={p.id} post={p} number={(page - 1) * PAGE_SIZE + at + 1} /> : at === 0 ? <OldFeatured key={p.id} post={p} /> : <OldPostRow key={p.id} post={p} />;
+                return <PostCard key={p.id} post={p} view={view} kind={kind} />;
+              })}
               {item.items.length < per ? <View style={{ flex: 1 }} /> : null}
             </View>
           )
@@ -240,24 +263,6 @@ function ReadTime({ text, small }: { text?: string; small?: boolean }) {
 function PostCard({ post, view, kind }: { post: PostItem; view: RecipeView; kind: 'tip' | 'blog' }) {
   const k = KIND[kind];
   const open = () => router.push(`${k.path}/${post.id}` as any);
-  if (view === 'list')
-    return (
-      <Pressable onPress={open} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: 12, padding: 10, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LINE, transform: [{ scale: pressed ? 0.985 : 1 }], ...shadow })}>
-        <View style={{ width: 128, aspectRatio: 16 / 9, borderRadius: 12, overflow: 'hidden' }}>{post.thumb({ width: '100%', height: '100%' }, 24)}</View>
-        <View style={{ flex: 1, gap: 3 }}>
-          {post.category ? (
-            <T bold size={11} color={k.accent} lines={1} style={{ lineHeight: 15 }}>
-              {post.category}
-            </T>
-          ) : null}
-          <T bold size={14.5} color={INK} lines={2} style={{ lineHeight: 21 }}>
-            {post.title}
-          </T>
-          <View style={{ flex: 1 }} />
-          <ReadTime text={post.readTime} small />
-        </View>
-      </Pressable>
-    );
   if (view === 'grid')
     return (
       <Pressable onPress={open} style={({ pressed }) => ({ flex: 1, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LINE, overflow: 'hidden', transform: [{ scale: pressed ? 0.985 : 1 }], ...shadow })}>
@@ -306,6 +311,153 @@ function PostCard({ post, view, kind }: { post: PostItem; view: RecipeView; kind
             পড়ুন ›
           </T>
         </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/* The list view: the tips' and the blog's own listing as it was before (their ask, Dec 26). */
+
+const OLD_CARD = {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#EFEBE5',
+  shadowColor: '#000',
+  shadowOpacity: 0.05,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;
+
+function OldTipCard({ post, number }: { post: PostItem; number: number }) {
+  const tone = post.tone || '#1F5A2A';
+  return (
+    <Pressable
+      onPress={() => router.push(`/tips/${post.id}` as any)}
+      style={({ pressed }) => ({ ...OLD_CARD, flex: 1, flexDirection: 'row', gap: 13, padding: 13, borderRadius: 18, transform: [{ scale: pressed ? 0.985 : 1 }] })}
+    >
+      <View style={{ width: 76, alignItems: 'center', gap: 6 }}>
+        <View style={{ width: 76, height: 76, borderRadius: 16, overflow: 'hidden' }}>{post.thumb({ width: 76, height: 76, borderRadius: 16 }, 26)}</View>
+        <T bold size={11} color={tone} style={{ lineHeight: 14 }}>
+          #{toBengaliDigits(String(number).padStart(2, '0'))}
+        </T>
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        {post.category ? (
+          <T bold size={11} color={tone} lines={1} style={{ lineHeight: 15 }}>
+            {post.category}
+          </T>
+        ) : null}
+        <T bold size={15.5} lines={2} style={{ lineHeight: 22 }}>
+          {post.title}
+        </T>
+        {post.summary ? (
+          <T muted size={12.5} lines={2} style={{ lineHeight: 19 }}>
+            {post.summary}
+          </T>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 5 }}>
+          {post.readTime ? (
+            <>
+              <Ionicons name="time-outline" size={13} color="#9A9387" />
+              <T muted size={11.5} style={{ flex: 1 }}>
+                {post.readTime}
+              </T>
+            </>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          <T bold size={12} color={tone}>
+            পড়ুন
+          </T>
+          <Ionicons name="arrow-forward" size={13} color={tone} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function oldMeta(p: PostItem) {
+  return [p.readTime, p.date].filter(Boolean).join(' • ');
+}
+
+/** The page's first blog post: a large 16:9 picture with the text under it. */
+function OldFeatured({ post }: { post: PostItem }) {
+  const { colors } = useAppTheme();
+  const meta = oldMeta(post);
+  return (
+    <Pressable
+      onPress={() => router.push(`/blog/${post.id}` as any)}
+      style={({ pressed }) => ({ ...OLD_CARD, flex: 1, borderRadius: 20, overflow: 'hidden', transform: [{ scale: pressed ? 0.985 : 1 }] })}
+    >
+      <View style={{ width: '100%', aspectRatio: 16 / 9 }}>
+        {post.thumb({ width: '100%', height: '100%' }, 48)}
+        {post.category ? (
+          <View style={{ position: 'absolute', left: 12, top: 12, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <T bold size={11.5} color={colors.primary} style={{ lineHeight: 16 }}>
+              {post.category}
+            </T>
+          </View>
+        ) : null}
+      </View>
+      <View style={{ padding: 14, gap: 6 }}>
+        <T bold size={17.5} lines={2} style={{ lineHeight: 26 }}>
+          {post.title}
+        </T>
+        {post.summary ? (
+          <T muted size={13} lines={3} style={{ lineHeight: 20 }}>
+            {post.summary}
+          </T>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
+          {meta ? (
+            <>
+              <Ionicons name="time-outline" size={13} color="#9A9387" />
+              <T muted size={11.5} style={{ flex: 1 }} lines={1}>
+                {meta}
+              </T>
+            </>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          <T bold size={12} color={colors.primary}>
+            পুরোটা পড়ুন
+          </T>
+          <Ionicons name="arrow-forward" size={13} color={colors.primary} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The other blog posts: picture on the left, text on the right. */
+function OldPostRow({ post }: { post: PostItem }) {
+  const { colors } = useAppTheme();
+  const meta = oldMeta(post);
+  return (
+    <Pressable
+      onPress={() => router.push(`/blog/${post.id}` as any)}
+      style={({ pressed }) => ({ ...OLD_CARD, flex: 1, borderRadius: 18, padding: 10, flexDirection: 'row', gap: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}
+    >
+      <View style={{ width: 104, height: 96, borderRadius: 14, overflow: 'hidden' }}>{post.thumb({ width: 104, height: 96, borderRadius: 14 }, 24)}</View>
+      <View style={{ flex: 1, gap: 3, paddingVertical: 2 }}>
+        {post.category ? (
+          <T bold size={11} color={colors.primary} lines={1} style={{ lineHeight: 15 }}>
+            {post.category}
+          </T>
+        ) : null}
+        <T bold size={14.5} lines={2} style={{ lineHeight: 21 }}>
+          {post.title}
+        </T>
+        <View style={{ flex: 1 }} />
+        {meta ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="time-outline" size={12} color="#9A9387" />
+            <T muted size={11} lines={1} style={{ flex: 1 }}>
+              {meta}
+            </T>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
