@@ -4,6 +4,7 @@ import { Image, Pressable, View } from 'react-native';
 import { readAppConfig } from '../lib/data/appConfigData';
 import {
   ADMIN_REPLY_NAME,
+  adminReplyPhoto,
   RulesNotReady,
   appRecipes,
   countComments,
@@ -180,6 +181,15 @@ export function RecipeCommentsSheet({
   const [replyTo, setReplyTo] = useState<AdminComment | null>(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  const [photo, setPhoto] = useState<{ url: string; from: 'profile' | 'logo' | 'none' } | null>(null);
+
+  // The picture that goes with an admin reply, looked up once when the reply box first opens.
+  useEffect(() => {
+    if (!replyTo || photo) return;
+    void adminReplyPhoto()
+      .then(setPhoto)
+      .catch(() => setPhoto({ url: '', from: 'none' }));
+  }, [replyTo, photo]);
 
   const load = useCallback(async () => {
     setError('');
@@ -193,6 +203,7 @@ export function RecipeCommentsSheet({
           setReplyText('পরীক্ষার উত্তর, পাঠানো হবে না');
         }
         console.log(`REPLYCHECK OK comments=${l.length} replyBox=${first ? 'open' : 'none'}`);
+        void adminReplyPhoto().then((p) => console.log(`PHOTOCHECK OK from=${p.from}`), (e) => console.log(`PHOTOCHECK FAIL ${errText(e)}`));
       }
       onCount?.(l.length);
     } catch (e) {
@@ -256,7 +267,7 @@ export function RecipeCommentsSheet({
     if (!replyTo) return;
     setSending(true);
     try {
-      const r = await replyAsAdmin(replyTo, replyText, title);
+      const r = await replyAsAdmin(replyTo, replyText, title, photo?.url || '');
       setList((l) => {
         const next = [r.reply, ...(l || [])];
         onCount?.(next.length);
@@ -275,6 +286,23 @@ export function RecipeCommentsSheet({
   const replyBox = (c: AdminComment) =>
     replyTo?.id === c.id ? (
       <View style={{ marginTop: 10 }}>
+        <Row style={{ marginBottom: 8 }}>
+          <Thumb uri={photo?.url} size={30} radius={999} />
+          <View style={{ flex: 1 }}>
+            <T size={13} weight="semibold">
+              {ADMIN_REPLY_NAME}
+            </T>
+            <Muted size={11}>
+              {!photo
+                ? 'ছবি খোঁজা হচ্ছে…'
+                : photo.from === 'profile'
+                  ? 'অ্যাপে উত্তরের পাশে আপনার প্রোফাইলের ছবি দেখাবে।'
+                  : photo.from === 'logo'
+                    ? 'আপনার প্রোফাইলে ছবি নেই, তাই অ্যাপের লোগো দেখাবে।'
+                    : 'কোনো ছবি পাওয়া যায়নি, অ্যাপে নামের প্রথম অক্ষর দেখাবে।'}
+            </Muted>
+          </View>
+        </Row>
         <Field
           label={`${c.authorName}-কে উত্তর দিন`}
           value={replyText}
@@ -287,7 +315,7 @@ export function RecipeCommentsSheet({
         />
         <Row style={{ justifyContent: 'flex-end' }}>
           <Btn label="বাতিল" kind="ghost" small disabled={sending} onPress={() => setReplyTo(null)} />
-          <Btn label="উত্তর পাঠান" icon="send" small busy={sending} disabled={replyText.trim().length < 2 || replyText.length > 1000} onPress={() => void sendReply()} />
+          <Btn label="উত্তর পাঠান" icon="send" small busy={sending} disabled={!photo || replyText.trim().length < 2 || replyText.length > 1000} onPress={() => void sendReply()} />
         </Row>
       </View>
     ) : null;

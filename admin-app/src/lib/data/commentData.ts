@@ -36,6 +36,7 @@ import {
 } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import { fb } from '../firebase';
+import { readAppConfig } from './appConfigData';
 import { errText } from '../format';
 
 export const REPORT_PREFIX = '[মন্তব্য রিপোর্ট]';
@@ -158,9 +159,38 @@ export async function deleteCommentById(recipeId: string, id: string): Promise<n
 export const ADMIN_REPLY_NAME = 'রান্না শিখুন (অ্যাডমিন)';
 const ID_OK = /^[A-Za-z0-9_-]{1,128}$/;
 
+const PHOTO_MAX = 160_000;
+const photoOk = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= PHOTO_MAX && /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(v);
+
+/**
+ * The picture shown beside an admin reply in the app: the signed-in admin's own profile picture (Google account,
+ * or the photo on their user profile), else the app's logo from অ্যাপ কাস্টমাইজ. Empty if there is none.
+ */
+export async function adminReplyPhoto(): Promise<{ url: string; from: 'profile' | 'logo' | 'none' }> {
+  const { db, auth, paths } = fb();
+  const u = auth.currentUser;
+  if (!u) return { url: '', from: 'none' };
+  if (photoOk(u.photoURL)) return { url: u.photoURL, from: 'profile' };
+  try {
+    const snap = await getDoc(doc(db, paths.users, u.uid));
+    const p = snap.exists() ? snap.get('photoURL') : '';
+    if (photoOk(p)) return { url: p, from: 'profile' };
+  } catch {
+    // No profile to read: try the logo.
+  }
+  try {
+    const cfg = await readAppConfig();
+    if (photoOk(cfg?.logoUrl)) return { url: cfg.logoUrl, from: 'logo' };
+  } catch {
+    // No picture then; the app shows the first letter.
+  }
+  return { url: '', from: 'none' };
+}
+
 /**
  * Replies to a comment as the admin. It is saved like a reply written in the app (same fields, under the same top
- * comment), so the app shows it under that comment straight away, and the person gets the app's usual
+ * comment, with the admin's picture from adminReplyPhoto as authorPhotoUrl), so the app shows it under that comment straight away, and the person gets the app's usual
  * "new reply" notification.
  *
  * It also asks to mark the reply byAdmin: true, so an updated app can show an "অ্যাডমিন" badge. Until the
@@ -169,7 +199,8 @@ const ID_OK = /^[A-Za-z0-9_-]{1,128}$/;
 export async function replyAsAdmin(
   to: AdminComment,
   text: string,
-  recipeTitle: string
+  recipeTitle: string,
+  photoUrl = ''
 ): Promise<{ reply: AdminComment; badge: boolean; notified: boolean }> {
   const { db, auth, paths } = fb();
   const uid = auth.currentUser?.uid;
@@ -187,6 +218,8 @@ export async function replyAsAdmin(
     createdAt: serverTimestamp(),
   };
   if (ID_OK.test(to.authorUid)) base.replyToUid = to.authorUid;
+  // The app shows this picture beside the reply (its Avatar takes an https address or a small data URL).
+  if (photoOk(photoUrl)) base.authorPhotoUrl = photoUrl;
   const ref = doc(commentsOf(to.recipeId), id);
   let badge = true;
   try {
