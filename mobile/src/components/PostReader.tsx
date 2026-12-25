@@ -20,8 +20,8 @@ import { T } from './ui';
 export type PostKind = 'tip' | 'blog';
 
 const KIND = {
-  tip: { label: 'টিপস', icon: 'bulb-outline', ink: '#9A6A00', soft: '#FFF3D6', mark: '#E5A23A', share: 'টিপসটি কাজে লাগলে শেয়ার করুন', all: 'সব টিপস', more: 'আরও টিপস', moreCat: 'এই বিভাগের আরও টিপস দেখুন', path: '/tips' },
-  blog: { label: 'ব্লগ', icon: 'create-outline', ink: '#5B3FA0', soft: '#EFE9FB', mark: '#7B5CC4', share: 'লেখাটি ভালো লাগলে শেয়ার করুন', all: 'সব লেখা', more: 'আরও পোস্ট', moreCat: 'এই বিভাগের আরও লেখা দেখুন', path: '/blog' },
+  tip: { label: 'টিপস', icon: 'bulb-outline', ink: '#9A6A00', soft: '#FFF3D6', mark: '#E5A23A', share: 'টিপসটি কাজে লাগলে শেয়ার করুন', all: 'সব টিপস', more: 'আরও টিপস', moreCat: 'বিভাগের সব টিপস', path: '/tips' },
+  blog: { label: 'ব্লগ', icon: 'create-outline', ink: '#5B3FA0', soft: '#EFE9FB', mark: '#7B5CC4', share: 'লেখাটি ভালো লাগলে শেয়ার করুন', all: 'সব লেখা', more: 'আরও পোস্ট', moreCat: 'বিভাগের সব পোস্ট', path: '/blog' },
 } as const;
 
 /** Site reading colours. */
@@ -266,48 +266,34 @@ export function PostReader({
                 {k.more}
               </T>
             </View>
-            {/* One post per row, one under another (their ask). */}
+            {/* Compact rows like the app had before the big-picture cards (their ask, Dec 26). */}
             {related.map((p) => (
               <Pressable
                 key={p.id}
                 onPress={() => onOpenRelated(p.id)}
-                style={({ pressed }) => ({ borderRadius: 18, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, overflow: 'hidden', transform: [{ scale: pressed ? 0.985 : 1 }] })}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  gap: 12,
+                  alignItems: 'center',
+                  padding: 8,
+                  borderRadius: 16,
+                  backgroundColor: pressed ? '#F6F3EE' : '#FBFAF7',
+                  borderWidth: 1,
+                  borderColor: '#EFEBE5',
+                })}
               >
-                <View style={{ width: '100%', aspectRatio: 16 / 9 }}>
-                  {p.thumb}
-                  <View style={{ position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 9, height: 24 }}>
-                    <Ionicons name={k.icon} size={12} color={k.ink} />
-                    <T bold size={11} color={k.ink}>
-                      {k.label}
+                <View style={{ width: 96, height: 54, borderRadius: 12, overflow: 'hidden' }}>{p.thumb}</View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  {p.category ? (
+                    <T bold size={10.5} color={k.ink} lines={1}>
+                      {p.category}
                     </T>
-                  </View>
-                </View>
-                <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, gap: 6 }}>
-                  <T bold size={16} color={INK} lines={2} style={{ lineHeight: 26 }}>
+                  ) : null}
+                  <T bold size={13.5} color={INK} lines={2} style={{ lineHeight: 20 }}>
                     {p.title}
                   </T>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: LINE, paddingTop: 8 }}>
-                    {p.readTime ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Ionicons name="time-outline" size={13} color="#C2621B" />
-                        <T size={12} color={SOFT_TEXT}>
-                          {p.readTime}
-                        </T>
-                      </View>
-                    ) : null}
-                    {p.category ? (
-                      <View style={{ backgroundColor: PILL, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
-                        <T size={11} color="#4A4339" lines={1}>
-                          {p.category}
-                        </T>
-                      </View>
-                    ) : null}
-                    <View style={{ flex: 1 }} />
-                    <T bold size={13} color="#C2621B">
-                      পড়ুন ›
-                    </T>
-                  </View>
                 </View>
+                <Ionicons name="chevron-forward" size={16} color="#B8B1A6" />
               </Pressable>
             ))}
             {/* Opens the list on this post's category (their ask, Dec 26). */}
@@ -319,8 +305,8 @@ export function PostReader({
                 {({ pressed }) => (
                   <>
                     <Ionicons name="albums-outline" size={17} color={pressed ? '#FFFFFF' : k.ink} />
-                    <T bold size={14} color={pressed ? '#FFFFFF' : k.ink} lines={1} style={{ flexShrink: 1 }}>
-                      {k.moreCat}
+                    <T bold size={14} color={pressed ? '#FFFFFF' : k.ink} lines={2} style={{ flexShrink: 1, textAlign: 'center' }}>
+                      {`${category} ${k.moreCat}`}
                     </T>
                     <Ionicons name="arrow-forward" size={16} color={pressed ? '#FFFFFF' : k.ink} />
                   </>

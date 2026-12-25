@@ -45,7 +45,7 @@ export default function TipDetail() {
           title: t.title,
           readTime: t.readTime,
           category: t.category,
-          thumb: <TipThumb tip={t} tone={tipToneFor(t.category, cats)} style={{ width: '100%', height: '100%' }} iconSize={40} />,
+          thumb: <TipThumb tip={t} tone={tipToneFor(t.category, cats)} style={{ width: '100%', height: '100%' }} iconSize={22} />,
         }))}
         onOpenRelated={(rid) => router.push(`/tips/${rid}`)}
       />
