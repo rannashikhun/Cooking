@@ -73,7 +73,7 @@ nav.className = 'rs-rel-nav';
 nav.innerHTML = '<button type="button" class="p" aria-label="\u0986\u0997\u09c7\u09b0">' + AR('M15 6l-6 6 6 6') + '</button><button type="button" class="n" aria-label="\u09aa\u09b0\u09c7\u09b0">' + AR('M9 6l6 6-6 6') + '</button>';
 title.appendChild(nav);
 var bp = q('.p', nav), bn = q('.n', nav);
-var step = function (d) { var c0 = grid.children[0], w = c0 ? c0.getBoundingClientRect().width + 16 : grid.clientWidth; grid.scrollBy({ left: d * w, behavior: 'smooth' }); };
+var step = function (d) { var c0 = grid.children[0], w = c0 ? c0.getBoundingClientRect().width + 16 : grid.clientWidth, k = Math.max(1, Math.floor((grid.clientWidth + 16) / w)); grid.scrollBy({ left: d * k * w, behavior: 'smooth' }); };
 bp.addEventListener('click', function () { step(-1); });
 bn.addEventListener('click', function () { step(1); });
 var upd = function () { var max = grid.scrollWidth - grid.clientWidth - 2; bp.disabled = grid.scrollLeft <= 2; bn.disabled = grid.scrollLeft >= max; };

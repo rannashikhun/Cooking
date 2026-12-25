@@ -1,7 +1,7 @@
 /* v27 (2026-12-25): tip and blog reading pages: related posts row (10 posts, arrows on PC) */
 body.rs-v27 .rs-related .rs-sec-title{align-items:center}
 body.rs-v27 .rs-related .rs-sec-title .rs-more{margin-left:auto}
-body.rs-v27 .rs-rel-nav{display:none;gap:8px;margin-left:12px}
+body.rs-v27 .rs-rel-nav{display:none;gap:8px;margin-left:auto}
 body.rs-v27 .rs-rel-nav button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(31,58,40,.14);background:#fff;color:#1F3A28;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(31,58,40,.08);transition:background .15s,opacity .15s}
 body.rs-v27 .rs-rel-nav button:hover{background:#F1F6EE}
 body.rs-v27 .rs-rel-nav button[disabled]{opacity:.35;cursor:default;box-shadow:none}
