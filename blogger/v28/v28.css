@@ -1,0 +1,16 @@
+/* v28 (2026-12-25): tip and blog reading pages: mobile related cards same size as recipe pages */
+@media (max-width:599px){
+body.rs-v27 .rs-related .rs-grid.rs-rel-row{gap:12px}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row > .rs-card,body.rs-v27 .rs-related .rs-grid.rs-rel-row > .rs-rel-more{flex:0 0 180px!important;width:180px}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card-img{aspect-ratio:1.12/1!important;height:auto!important}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card-body{padding:10px 11px 12px!important}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card h3{font-size:16px!important;line-height:1.35}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card h3 a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-art-cat{display:none!important}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card-meta{flex-wrap:nowrap!important;align-items:center}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row .rs-card-meta::after{content:"\203A"!important;display:block!important;width:auto!important;flex:0 0 auto;margin:0 0 0 auto!important;padding:0!important;font-size:18px;line-height:1}
+body.rs-v27 .rs-related .rs-grid.rs-rel-row > .rs-rel-more{padding:16px 12px}
+body.rs-v27 .rs-rel-more .i{width:44px;height:44px}
+body.rs-v27 .rs-rel-more b{font-size:15px}
+}
+/* v28 end */
