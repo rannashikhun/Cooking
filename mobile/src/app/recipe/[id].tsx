@@ -783,7 +783,7 @@ function OfflineFullSheet({ open, onClose, onSwap }: { open: boolean; onClose: (
           </View>
           {list.map((x) => (
             <View key={x.recipe.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: D.border }}>
-              <Pic uri={x.recipe.imageUrl} style={{ width: 56, height: 44, borderRadius: 9 }} />
+              <Pic uri={x.recipe.imageUrl} style={{ width: 72, height: 40.5, borderRadius: 8 }} />
               <T bold size={14} lines={2} color={D.ink} style={{ flex: 1 }}>{x.recipe.title}</T>
               <Pressable
                 onPress={() => onSwap(x.recipe.id)}

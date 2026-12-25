@@ -109,7 +109,7 @@ function PremiumTile({ recipe, width }: { recipe: Recipe; width: number }) {
         cardShadow,
       ]}
     >
-      <Pic uri={recipe.imageUrl} style={{ width: '100%', height: width * 0.78 }} />
+      <Pic uri={recipe.imageUrl} style={{ width: '100%', height: Math.round((width * 9) / 16) }} />
       <View style={{ position: 'absolute', top: 8, right: 8 }}>
         <AccessBadge premium id={recipe.id} size="sm" />
       </View>
@@ -134,13 +134,13 @@ function PremiumRow({ recipe }: { recipe: Recipe }) {
         cardShadow,
       ]}
     >
-      <View style={{ width: 118, minHeight: 92 }}>
-        <Pic uri={recipe.imageUrl} style={{ width: '100%', height: '100%', position: 'absolute' }} />
-        <View style={{ position: 'absolute', top: 7, left: 7 }}>
+      <View style={{ width: 3, backgroundColor: GOLD }} />
+      <View style={{ width: 132, aspectRatio: 16 / 9, alignSelf: 'center', marginLeft: 8, marginVertical: 8, borderRadius: 11, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
+        <Pic uri={recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
+        <View style={{ position: 'absolute', top: 5, left: 5 }}>
           <AccessBadge premium id={recipe.id} size="sm" />
         </View>
       </View>
-      <View style={{ width: 3, backgroundColor: GOLD }} />
       <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 4, justifyContent: 'center' }}>
         {recipe.category ? (
           <T bold size={10.5} color={GOLD_DEEP}>

@@ -94,30 +94,6 @@ export function PhotoShade({ id, from = 0.15, strength = 0.82 }: { id: string; f
   );
 }
 
-/** Cooking time on a small white pill over the photo. */
-function TimePill({ recipe, small }: { recipe: Recipe; small?: boolean }) {
-  if (!recipe.cookTime) return null;
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        paddingLeft: small ? 6 : 7,
-        paddingRight: small ? 8 : 9,
-        paddingVertical: small ? 2 : 3,
-        borderRadius: 999,
-        backgroundColor: 'rgba(255,255,255,0.95)',
-      }}
-    >
-      <Ionicons name="time" size={small ? 11 : 12} color={LOOK.orange} />
-      <T bold size={small ? 10.5 : 11.5} color={LOOK.ink} style={{ lineHeight: small ? 15 : 17 }}>
-        {cookTimeLabel(recipe.cookTime)}
-      </T>
-    </View>
-  );
-}
-
 /** The category's icon and name in one small line. */
 function CategoryLine({ recipe, cat, size = 11.5 }: { recipe: Recipe; cat?: Pick<RecipeCategory, 'iconKey' | 'iconImageUrl'>; size?: number }) {
   if (!recipe.category) return null;
@@ -138,6 +114,7 @@ export function RecipeCard({
   note,
   category,
   showSubtitle,
+  frame,
 }: {
   recipe: Recipe;
   layout?: RecipeCardLayout;
@@ -148,50 +125,47 @@ export function RecipeCard({
   category?: Pick<RecipeCategory, 'iconKey' | 'iconImageUrl'>;
   /** List layout: show the short description under the name. */
   showSubtitle?: boolean;
+  /** Grid layout: a gold frame, for the premium row on the home page. */
+  frame?: 'gold';
 }) {
   const { categories } = useData();
   const cat = category || categories.find((c) => c.name === recipe.category);
   const open = () => openRecipe(recipe);
 
   if (layout === 'hero') {
-    // The big picture cards of "বাছাই করা রেসিপি" on the home page.
+    // The big cards of "বাছাই করা রেসিপি" on the home page: the whole 16:9
+    // thumbnail on top (nothing written over it), the name and details under it.
     return (
       <Pressable
         onPress={open}
         accessibilityRole="button"
         accessibilityLabel={recipe.title}
-        style={({ pressed }) => [{ width, height: Math.round((width || 300) * 0.68), borderRadius: 22, overflow: 'hidden', backgroundColor: '#3A2A1A', transform: [{ scale: pressed ? 0.985 : 1 }] }, CARD_SHADOW]}
+        style={({ pressed }) => [{ width, borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LOOK.line, transform: [{ scale: pressed ? 0.985 : 1 }] }, CARD_SHADOW]}
       >
-        <Pic uri={recipe.imageUrl} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <PhotoShade id={`hero-${recipe.id}`} from={0.25} />
-        <View style={{ position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AccessBadge premium={recipe.isPremium} id={recipe.id} />
-          {recipe.category ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 999, paddingLeft: 4, paddingRight: 10, paddingVertical: 3, maxWidth: '55%' }}>
-              <CategoryIcon iconKey={cat?.iconKey} iconImageUrl={cat?.iconImageUrl} name={recipe.category} size={17} />
-              <T bold size={11} color={LOOK.ink} lines={1} style={{ lineHeight: 16, flexShrink: 1 }}>
-                {recipe.category}
-              </T>
-            </View>
-          ) : null}
+        <View style={{ margin: 8, marginBottom: 0, borderRadius: 18, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
+          <View style={{ position: 'absolute', top: 9, left: 9 }}>
+            <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
+          </View>
         </View>
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, gap: 8 }}>
-          <T display size={19} color="#FFFFFF" lines={2} style={{ lineHeight: 29, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 6 }}>
+        <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14, gap: 6 }}>
+          <CategoryLine recipe={recipe} cat={cat} />
+          <T display size={17.5} color={LOOK.ink} lines={2} style={{ lineHeight: 28, minHeight: 56 }}>
             {recipe.title}
           </T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {recipe.cookTime ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Ionicons name="time-outline" size={14} color="#FFE3CC" />
-                <T bold size={12.5} color="#FFFFFF">
+                <Ionicons name="time-outline" size={14} color={LOOK.orange} />
+                <T bold size={12.5} color={LOOK.muted}>
                   {cookTimeLabel(recipe.cookTime)}
                 </T>
               </View>
             ) : null}
             {recipe.servings ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Ionicons name="people-outline" size={14} color="#FFE3CC" />
-                <T bold size={12.5} color="#FFFFFF">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+                <Ionicons name="people-outline" size={14} color={LOOK.orange} />
+                <T bold size={12.5} color={LOOK.muted} lines={1}>
                   {recipe.servings}
                 </T>
               </View>
@@ -218,12 +192,9 @@ export function RecipeCard({
         style={({ pressed }) => [{ marginHorizontal: 16, marginBottom: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LOOK.line, transform: [{ scale: pressed ? 0.985 : 1 }] }, CARD_SHADOW]}
       >
         <View style={{ margin: 7, borderRadius: 15, overflow: 'hidden' }}>
-          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 10 }} />
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} />
-          </View>
-          <View style={{ position: 'absolute', left: 10, bottom: 10 }}>
-            <TimePill recipe={recipe} />
           </View>
         </View>
         <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14, gap: 5 }}>
@@ -236,6 +207,7 @@ export function RecipeCard({
               {recipe.subtitle}
             </T>
           ) : null}
+          <Meta recipe={recipe} />
           {note ? <Note text={note} /> : null}
         </View>
       </Pressable>
@@ -251,7 +223,7 @@ export function RecipeCard({
           CARD_SHADOW,
         ]}
       >
-        <View style={{ width: 112, height: 104, borderRadius: 13, overflow: 'hidden' }}>
+        <View style={{ width: 136, aspectRatio: 16 / 9, alignSelf: 'center', borderRadius: 12, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
           <Pic uri={recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
           <View style={{ position: 'absolute', top: 6, left: 6 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
@@ -280,23 +252,29 @@ export function RecipeCard({
   }
 
   // 'tile' (two to a row on the রেসিপি page), 'grid' and 'wide' (sideways rows on the home page).
+  // Every photo box is 16:9, the shape of the recipe thumbnails, so the whole thumbnail shows.
   const fill = layout === 'tile';
-  const wide = layout === 'wide';
+  const gold = frame === 'gold';
   return (
     <Pressable
       onPress={open}
       style={({ pressed }) => [
-        { width: fill ? undefined : width, flex: fill ? 1 : undefined, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LOOK.line, transform: [{ scale: pressed ? 0.97 : 1 }] },
+        {
+          width: fill ? undefined : width,
+          flex: fill ? 1 : undefined,
+          borderRadius: 18,
+          backgroundColor: gold ? '#FFFDF7' : '#FFFFFF',
+          borderWidth: 1,
+          borderColor: gold ? LOOK.goldLine : LOOK.line,
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+        },
         CARD_SHADOW,
       ]}
     >
-      <View style={{ margin: 6, marginBottom: 0, borderRadius: 13, overflow: 'hidden' }}>
-        <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: wide ? 16 / 10 : 1.08 }} />
+      <View style={{ margin: 6, marginBottom: 0, borderRadius: 13, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
+        <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
         <View style={{ position: 'absolute', top: 7, left: 7 }}>
           <AccessBadge premium={recipe.isPremium} id={recipe.id} size="sm" />
-        </View>
-        <View style={{ position: 'absolute', left: 7, bottom: 7 }}>
-          <TimePill recipe={recipe} small />
         </View>
       </View>
       <View style={{ paddingHorizontal: 10, paddingTop: 8, paddingBottom: 10, gap: 4 }}>
@@ -304,22 +282,28 @@ export function RecipeCard({
         <T bold size={14} lines={2} color={LOOK.ink} style={{ minHeight: 42, lineHeight: 21 }}>
           {recipe.title}
         </T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {recipe.cookTime ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Ionicons name="time-outline" size={12.5} color={LOOK.orange} />
+              <T bold size={11.5} color={LOOK.muted} lines={1}>
+                {cookTimeLabel(recipe.cookTime)}
+              </T>
+            </View>
+          ) : null}
           {recipe.servings ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
-              <Ionicons name="people-outline" size={12} color={LOOK.muted} />
-              <T size={11.5} color={LOOK.muted} lines={1}>
+              <Ionicons name="people-outline" size={12.5} color={LOOK.orange} />
+              <T bold size={11.5} color={LOOK.muted} lines={1} style={{ flexShrink: 1 }}>
                 {recipe.servings}
               </T>
             </View>
-          ) : (
+          ) : null}
+          {!recipe.cookTime && !recipe.servings ? (
             <T size={11.5} bold color={LOOK.orange}>
               রেসিপি দেখুন
             </T>
-          )}
-          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: LOOK.orangeSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="arrow-forward" size={13} color={LOOK.orange} />
-          </View>
+          ) : null}
         </View>
       </View>
     </Pressable>
@@ -369,8 +353,9 @@ function Meta({ recipe }: { recipe: Recipe }) {
   );
 }
 
-/** The last card of a sideways row: opens the full list. */
-export function MoreCard({ width, label, onPress }: { width: number; label: string; onPress: () => void }) {
+/** The last card of a sideways row: opens the full list. `dark` is the gold look of the premium panel. */
+export function MoreCard({ width, label, onPress, dark }: { width: number; label: string; onPress: () => void; dark?: boolean }) {
+  const main = dark ? '#F3C969' : LOOK.orange;
   return (
     <Pressable
       onPress={onPress}
@@ -380,18 +365,18 @@ export function MoreCard({ width, label, onPress }: { width: number; label: stri
         borderRadius: 18,
         borderWidth: 1.5,
         borderStyle: 'dashed',
-        borderColor: '#F6C9A5',
-        backgroundColor: pressed ? '#FFE6D2' : LOOK.orangeSoft,
+        borderColor: dark ? '#8A6A30' : '#F6C9A5',
+        backgroundColor: dark ? (pressed ? 'rgba(243,201,105,0.2)' : 'rgba(243,201,105,0.1)') : pressed ? '#FFE6D2' : LOOK.orangeSoft,
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
         padding: 12,
       })}
     >
-      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: LOOK.orange, alignItems: 'center', justifyContent: 'center', shadowColor: LOOK.orange, shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
-        <Ionicons name="arrow-forward" size={22} color="#FFF" />
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: main, alignItems: 'center', justifyContent: 'center', shadowColor: main, shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
+        <Ionicons name="arrow-forward" size={22} color={dark ? '#2A1D10' : '#FFF'} />
       </View>
-      <T bold size={13.5} center color={LOOK.orange}>
+      <T bold size={13.5} center color={main}>
         {label}
       </T>
     </Pressable>

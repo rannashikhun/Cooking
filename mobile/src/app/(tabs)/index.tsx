@@ -4,7 +4,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
-import { BlogMini, CategoryCircles, FeaturedCarousel, HomeHero, SectionHead, TipMini, openRecipesWith } from '../../components/HomeParts';
+import { BlogMini, CategoryCircles, FeaturedCarousel, HomeHero, RecentRow, SectionHead, TipMini, openRecipesWith } from '../../components/HomeParts';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useAuth } from '../../context/AuthContext';
+import { getLocalRecipeHistory } from '../../lib/service';
 import { MoreCard, RecipeCard } from '../../components/RecipeCard';
 import { Pagination } from '../../components/Pagination';
 import { DataError } from '../../components/DataError';
@@ -57,6 +60,20 @@ export default function Home() {
   const banners = theme.banners.filter((b) => b.show && (b.imageUrl || b.title || b.text));
   const tipCats = useMemo(() => [...new Set(tips.map((t) => t.category).filter(Boolean))], [tips]);
   const activeCats = categories.filter((c) => c.isActive !== false);
+  const { user } = useAuth();
+  const recent = useMemo(() => {
+    if (!user) return [];
+    const seen = new Map<string, number>();
+    for (const e of [...(user.viewedHistory || []), ...getLocalRecipeHistory(user.uid)]) {
+      if (!e?.recipeId) continue;
+      seen.set(e.recipeId, Math.max(seen.get(e.recipeId) || 0, Number(e.viewedAt) || 0));
+    }
+    return [...seen.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => recipes.find((r) => r.id === id))
+      .filter((r): r is Recipe => Boolean(r))
+      .slice(0, 8);
+  }, [user, recipes]);
 
   const openAll = (filter: string) => {
     setFilter(filter);
@@ -70,12 +87,11 @@ export default function Home() {
       case 'banners':
         return banners.length ? <BannerSlider key={sec.key} banners={banners} width={width} /> : null;
       case 'categories': {
-        const list = activeCats.slice(0, sec.count > 0 ? sec.count : activeCats.length);
-        if (!list.length) return null;
+        if (!activeCats.length) return null;
         return (
           <View key={sec.key}>
-            <SectionHead title={sec.title} sub="পছন্দের ধরন বেছে নিন" icon="silverware-fork-knife" tint="#2E6FD8" soft="#E8F0FD" onAction={() => openAll('সব')} />
-            <CategoryCircles categories={list} recipes={recipes} />
+            <SectionHead title={sec.title} sub="পছন্দের ধরন বেছে নিন" icon="shape-outline" tint="#2E6FD8" soft="#E8F0FD" onAction={() => openAll('সব')} />
+            <CategoryCircles categories={activeCats} recipes={recipes} limit={sec.count} />
           </View>
         );
       }
@@ -84,7 +100,7 @@ export default function Home() {
         if (!list.length) return null;
         return (
           <View key={sec.key}>
-            <SectionHead title={sec.title} sub="আজকের বাছাই করা রেসিপি" icon="star-four-points" tint={LOOK.orange} soft={LOOK.orangeSoft} onAction={() => openRecipesWith('popular')} />
+            <SectionHead title={sec.title} sub="আজ রান্না করার মতো সেরা কয়েকটি" icon="star-four-points" tint={LOOK.orange} soft={LOOK.orangeSoft} onAction={() => openRecipesWith('popular')} />
             <FeaturedCarousel list={list} width={width} />
           </View>
         );
@@ -94,9 +110,19 @@ export default function Home() {
         if (!list.length) return null;
         const more = () => (theme.showPremiumTab ? router.navigate('/premium') : openRecipesWith('premium'));
         return (
-          <View key={sec.key} style={{ marginTop: 22, marginHorizontal: 10, borderRadius: 24, backgroundColor: LOOK.goldSoft, borderWidth: 1, borderColor: LOOK.goldLine, paddingBottom: 16 }}>
-            <SectionHead title={sec.title} sub="বিশেষ রেসিপিগুলো একটি ছোট বিজ্ঞাপন দেখে খুলে নিন" icon="crown" tint={LOOK.gold} soft="#FFFFFF" inset={12} onAction={more} />
-            <RecipeRow list={list} onMore={more} moreLabel="আরও প্রিমিয়াম রেসিপি" inset={12} />
+          <View key={sec.key} style={{ marginTop: 26, marginHorizontal: 10, borderRadius: 26, backgroundColor: '#2A1C10', borderWidth: 1, borderColor: '#5C4320', overflow: 'hidden', paddingBottom: 18 }}>
+            <Svg style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" pointerEvents="none">
+              <Defs>
+                <RadialGradient id="homePremiumGlow" cx="0.95" cy="0" r="0.75">
+                  <Stop offset="0" stopColor="#E9B949" stopOpacity="0.32" />
+                  <Stop offset="1" stopColor="#E9B949" stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#homePremiumGlow)" />
+            </Svg>
+            <View style={{ height: 3, backgroundColor: '#E9B949', opacity: 0.85 }} />
+            <SectionHead dark title={sec.title} sub="একটি ছোট বিজ্ঞাপন দেখে খুলে নিন" icon="crown" tint="#F3C969" soft="rgba(243,201,105,0.14)" inset={14} onAction={more} />
+            <RecipeRow list={list} onMore={more} moreLabel="আরও প্রিমিয়াম রেসিপি" inset={14} gold />
           </View>
         );
       }
@@ -214,6 +240,7 @@ export default function Home() {
                 </Pressable>
               </View>
             ))}
+            <RecentRow list={recent} />
             {theme.homeSections.map((sec, i) => (
               <React.Fragment key={sec.key}>
                 {renderSection(sec)}
@@ -228,8 +255,8 @@ export default function Home() {
   );
 }
 
-/** A sideways row of recipe cards, ending with a card that opens the rest. */
-function RecipeRow({ list, onMore, moreLabel, inset = 16 }: { list: Recipe[]; onMore: () => void; moreLabel: string; inset?: number }) {
+/** A sideways row of recipe cards (whole 16:9 thumbnails), ending with a card that opens the rest. */
+function RecipeRow({ list, onMore, moreLabel, inset = 16, gold }: { list: Recipe[]; onMore: () => void; moreLabel: string; inset?: number; gold?: boolean }) {
   return (
     <FlatList
       horizontal
@@ -237,28 +264,40 @@ function RecipeRow({ list, onMore, moreLabel, inset = 16 }: { list: Recipe[]; on
       keyExtractor={(r) => r.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 8, gap: 12 }}
-      renderItem={({ item }) => <RecipeCard recipe={item} width={172} layout="grid" />}
-      ListFooterComponent={<MoreCard width={136} label={moreLabel} onPress={onMore} />}
+      renderItem={({ item }) => <RecipeCard recipe={item} width={232} layout="grid" frame={gold ? 'gold' : undefined} />}
+      ListFooterComponent={<MoreCard width={124} label={moreLabel} onPress={onMore} dark={gold} />}
       ListFooterComponentStyle={{ marginLeft: 12 }}
     />
   );
 }
 
-/** Two recipe cards side by side, row after row, like the website's grid. */
+/**
+ * The newest recipes: the first one on each page as a big card, the rest two
+ * side by side (three on wide screens). All photos are 16:9, so the whole
+ * thumbnail shows.
+ */
 function Grid({ list, width }: { list: Recipe[]; width: number }) {
   const cols = width >= 720 ? 3 : 2;
+  const [lead, ...rest] = list;
   const rows: Recipe[][] = [];
-  for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
+  for (let i = 0; i < rest.length; i += cols) rows.push(rest.slice(i, i + cols));
   return (
-    <View style={{ paddingHorizontal: 12, gap: 12 }}>
-      {rows.map((row, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-          {row.map((r) => (
-            <RecipeCard key={r.id} recipe={r} layout="tile" />
-          ))}
-          {row.length < cols ? Array.from({ length: cols - row.length }).map((_, k) => <View key={`e${k}`} style={{ flex: 1 }} />) : null}
+    <View>
+      {lead ? (
+        <View style={{ marginHorizontal: -4 }}>
+          <RecipeCard recipe={lead} layout="feature" />
         </View>
-      ))}
+      ) : null}
+      <View style={{ paddingHorizontal: 12, gap: 12 }}>
+        {rows.map((row, i) => (
+          <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+            {row.map((r) => (
+              <RecipeCard key={r.id} recipe={r} layout="tile" />
+            ))}
+            {row.length < cols ? Array.from({ length: cols - row.length }).map((_, k) => <View key={`e${k}`} style={{ flex: 1 }} />) : null}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

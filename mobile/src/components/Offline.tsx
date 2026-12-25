@@ -207,7 +207,7 @@ function OfflineList({ back, onBack, onOpen, onContinue }: { back: boolean; onBa
                   onPress={() => onOpen(x.recipe.id)}
                   style={({ pressed }) => ({ flex: 1, flexDirection: 'row', padding: 9, gap: 12, opacity: pressed ? 0.9 : 1 })}
                 >
-                  <View style={{ width: 104, height: 88, borderRadius: 12, overflow: 'hidden' }}>
+                  <View style={{ width: 120, aspectRatio: 16 / 9, alignSelf: 'center', borderRadius: 12, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
                     <Pic uri={x.recipe.imageUrl} style={{ width: '100%', height: '100%' }} />
                     <View style={{ position: 'absolute', top: 5, left: 5 }}>
                       <AccessBadge premium={x.recipe.isPremium} id={x.recipe.id} size="sm" />
@@ -272,7 +272,7 @@ function OfflineReader({ id, back, onBack, onContinue }: { id: string; back: boo
       <TopBar title={recipe.title} onBack={onBack} back={back} onContinue={onContinue} />
       <ScrollView contentContainerStyle={{ paddingBottom: content.steps.length ? 110 : 40 }}>
         <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#E4DCC8' }}>
-          <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 176 }} />
+          <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
           <View style={{ position: 'absolute', top: 10, left: 10 }}>
             <AccessBadge premium={recipe.isPremium} id={recipe.id} />
           </View>

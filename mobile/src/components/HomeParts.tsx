@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useUi } from '../context/UiContext';
 import { toBengaliDigits } from '../lib/format';
-import { LOOK, SOFT_TINTS } from '../lib/look';
+import { CARD_SHADOW, LOOK, SOFT_TINTS } from '../lib/look';
 import { router } from '../lib/nav';
 import { recordCategoryInterestClick } from '../lib/service';
 import type { BlogPost, CookingTip, Recipe, RecipeCategory } from '../lib/types';
@@ -13,6 +13,8 @@ import { CategoryIcon } from './CategoryIcon';
 import { RecipeCard } from './RecipeCard';
 import { TipThumb, tipToneFor } from './TipLook';
 import { Pic, T } from './ui';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { openRecipe } from '../lib/premiumGate';
 
 type MciName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -22,9 +24,10 @@ export function openRecipesWith(opt: 'quick' | 'free' | 'premium' | 'popular' | 
 }
 
 /**
- * A home section's heading, like the website's: a small coloured icon tile,
- * the name in the site's heading font, an optional line under it, and a
- * "সব দেখুন ›" pill on the right.
+ * A home section's heading: a small coloured icon, the name in the site's
+ * heading font with a short orange stroke under it, an optional line, and a
+ * round arrow on the right that opens the full list. `dark` is for the
+ * premium panel.
  */
 export function SectionHead({
   title,
@@ -35,6 +38,7 @@ export function SectionHead({
   action = 'সব দেখুন',
   onAction,
   inset = 16,
+  dark,
 }: {
   title: string;
   sub?: string;
@@ -44,18 +48,19 @@ export function SectionHead({
   action?: string;
   onAction?: () => void;
   inset?: number;
+  dark?: boolean;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: inset, marginTop: 26, marginBottom: 12, gap: 10 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
-        <MaterialCommunityIcons name={icon} size={20} color={tint} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: inset, marginTop: 28, marginBottom: 14, gap: 11 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center', borderWidth: dark ? 1 : 0, borderColor: tint + '55' }}>
+        <MaterialCommunityIcons name={icon} size={21} color={tint} />
       </View>
       <View style={{ flex: 1 }}>
-        <T display size={18.5} color={LOOK.ink} lines={1} style={{ lineHeight: 28 }}>
+        <T display size={19} color={dark ? '#FFF4DA' : LOOK.ink} lines={1} style={{ lineHeight: 29 }}>
           {title}
         </T>
         {sub ? (
-          <T size={12} color={LOOK.muted} lines={1} style={{ marginTop: -2 }}>
+          <T size={12} color={dark ? '#CDB78F' : LOOK.muted} lines={1} style={{ marginTop: -3 }}>
             {sub}
           </T>
         ) : null}
@@ -64,12 +69,15 @@ export function SectionHead({
         <Pressable
           onPress={onAction}
           hitSlop={8}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 12, paddingRight: 8, height: 30, borderRadius: 999, backgroundColor: pressed ? '#FFE3CC' : LOOK.orangeSoft })}
+          accessibilityLabel={`${title}: ${action}`}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
         >
-          <T bold size={12.5} color={LOOK.orange}>
+          <T bold size={12.5} color={dark ? '#F3C969' : LOOK.orange}>
             {action}
           </T>
-          <Ionicons name="chevron-forward" size={14} color={LOOK.orange} />
+          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: dark ? '#F3C969' : LOOK.orange, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="arrow-forward" size={14} color={dark ? '#2A1D10' : '#FFFFFF'} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -102,7 +110,7 @@ function greeting(): { hello: string; ask: string } {
  *   such floor now (both copies scale alike, so the ratio always fits), and on
  *   phones adjustsFontSizeToFit is a second guard if anything still overflows.
  */
-function HeroAsk({ text }: { text: string }) {
+function HeroAsk({ text, color = LOOK.ink, padRight = 44 }: { text: string; color?: string; padRight?: number }) {
   const FULL = 21;
   const [box, setBox] = useState(0);
   const [natural, setNatural] = useState(0);
@@ -112,9 +120,9 @@ function HeroAsk({ text }: { text: string }) {
     const fit = (FULL * room) / natural - 1 / PixelRatio.get();
     size = Math.max(5, Math.min(FULL, Math.floor(fit * 10) / 10));
   }
-  const style = { fontFamily: 'NotoSerifBengali_700Bold', color: LOOK.ink } as const;
+  const style = { fontFamily: 'NotoSerifBengali_700Bold', color } as const;
   return (
-    <View style={{ paddingRight: 44 }}>
+    <View style={{ paddingRight: padRight }}>
       <View style={{ width: '100%' }} onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
         <Text
           numberOfLines={1}
@@ -139,9 +147,10 @@ function HeroAsk({ text }: { text: string }) {
 }
 
 /**
- * The top of the home page, like the site's intro card: a greeting, a
- * question in the heading font, the search field, a few numbers and four
- * quick ways in (quick recipes, free, premium, tips).
+ * The top of the home page: a deep green card in the app's own colours (set
+ * in the admin software) with a warm orange glow, the greeting, the
+ * time-of-day question in white, the search, and a few numbers. Under it a
+ * white card floats half over the green with four quick ways in.
  */
 export function HomeHero({
   q,
@@ -156,8 +165,12 @@ export function HomeHero({
   categoryCount: number;
   tipCount: number;
 }) {
-  const { theme, font } = useAppTheme();
+  const { theme, font, colors } = useAppTheme();
+  const { user } = useAuth();
   const g = greeting();
+  const firstName = (user?.displayName || '').trim().split(/\s+/)[0] || '';
+  const top = colors.primary || LOOK.green;
+  const bottom = colors.primaryDark || '#143A1B';
   const quick: { label: string; icon: MciName; tint: string; soft: string; go: () => void }[] = [
     { label: '৩০ মিনিটে', icon: 'timer-outline', tint: LOOK.orange, soft: LOOK.orangeSoft, go: () => openRecipesWith('quick') },
     { label: 'ফ্রি রেসিপি', icon: 'leaf', tint: '#1E7B34', soft: LOOK.greenSoft, go: () => openRecipesWith('free') },
@@ -171,76 +184,115 @@ export function HomeHero({
     { label: 'রান্নার টিপস', icon: 'lightbulb-on-outline', tint: '#2E86DE', soft: '#E8F1FB', go: () => router.push('/tips') },
   ];
   return (
-    <View
-      style={{
-        marginHorizontal: 16,
-        marginTop: 14,
-        borderRadius: 24,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: LOOK.line,
-        overflow: 'hidden',
-        shadowColor: '#7A5020',
-        shadowOpacity: 0.07,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 3,
-      }}
-    >
-      {/* Soft orange glow and a faint pot in the corner */}
-      <View style={{ position: 'absolute', right: -70, top: -80, width: 230, height: 230, borderRadius: 115, backgroundColor: LOOK.orangeSoft }} />
-      <View style={{ position: 'absolute', right: -20, top: -30, width: 120, height: 120, borderRadius: 60, backgroundColor: '#FFE6D2' }} />
-      <MaterialCommunityIcons name="pot-steam-outline" size={64} color="#F5B98C" style={{ position: 'absolute', right: 14, top: 12, opacity: 0.55 }} />
+    <View>
+      <View style={{ marginHorizontal: 12, marginTop: 12, borderRadius: 28, overflow: 'hidden', backgroundColor: top }}>
+        {/* Green fade, an orange glow and faint kitchen things in the background */}
+        <Svg style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" pointerEvents="none">
+          <Defs>
+            <LinearGradient id="homeHeroBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={top} stopOpacity="1" />
+              <Stop offset="1" stopColor={bottom} stopOpacity="1" />
+            </LinearGradient>
+            <RadialGradient id="homeHeroGlow" cx="0.92" cy="0.05" r="0.6">
+              <Stop offset="0" stopColor="#F76707" stopOpacity="0.55" />
+              <Stop offset="1" stopColor="#F76707" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHeroBg)" />
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHeroGlow)" />
+        </Svg>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -6, top: 8, opacity: 0.16 }}>
+          <MaterialCommunityIcons name="pot-steam-outline" size={78} color="#FFFFFF" />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', right: 84, top: 64, opacity: 0.1, transform: [{ rotate: '-18deg' }] }}>
+          <MaterialCommunityIcons name="chili-mild" size={30} color="#FFFFFF" />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: -14, bottom: 34, opacity: 0.08, transform: [{ rotate: '24deg' }] }}>
+          <MaterialCommunityIcons name="leaf" size={64} color="#FFFFFF" />
+        </View>
 
-      <View style={{ padding: 16, paddingBottom: 14, gap: 6 }}>
-        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: LOOK.orangeSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1, borderColor: '#FAD6BA' }}>
-          <MaterialCommunityIcons name="hand-wave" size={13} color={LOOK.orange} />
-          <T bold size={12} color={LOOK.orange}>
-            {g.hello}
+        <View style={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 50, gap: 6 }}>
+          <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }}>
+            <MaterialCommunityIcons name="hand-wave" size={13} color="#FFD3A8" />
+            <T bold size={12} color="#FFE9D2" lines={1}>
+              {firstName ? `${g.hello}, ${firstName}` : g.hello}
+            </T>
+          </View>
+          <HeroAsk text={g.ask} color="#FFFFFF" padRight={40} />
+          <T size={13} color="rgba(255,255,255,0.8)" style={{ marginTop: -2, paddingRight: 40 }}>
+            {theme.tagline || 'ঘরে বসে সহজে রান্না শিখুন'}
           </T>
-        </View>
-        <HeroAsk text={g.ask} />
-        <T size={13} color={LOOK.muted} style={{ marginTop: -2, paddingRight: 40 }}>
-          {theme.tagline || 'ঘরে বসে সহজে রান্না শিখুন'}
-        </T>
 
-        {/* Search */}
-        <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', height: 48, borderRadius: 16, backgroundColor: '#FFF7EE', borderWidth: 1, borderColor: LOOK.line, paddingLeft: 14, paddingRight: 5, gap: 8 }}>
-          <Ionicons name="search" size={18} color="#B08C6A" />
-          <TextInput
-            value={q}
-            onChangeText={onChangeQ}
-            placeholder="যেমন: ডিম, পরোটা, মাছ ভাজা..."
-            placeholderTextColor="#B5A48F"
-            returnKeyType="search"
-            style={{ flex: 1, fontFamily: font.regular, fontSize: 14.5, color: LOOK.ink, paddingVertical: 0, height: 46 }}
-          />
-          {q ? (
-            <Pressable onPress={() => onChangeQ('')} hitSlop={8} accessibilityLabel="খোঁজা মুছুন" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#F3E9DC', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="close" size={18} color={LOOK.muted} />
-            </Pressable>
-          ) : (
-            <View style={{ height: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: LOOK.orange, alignItems: 'center', justifyContent: 'center' }}>
-              <T bold size={13.5} color="#FFFFFF">
-                খুঁজুন
-              </T>
-            </View>
-          )}
-        </View>
+          {/* Search */}
+          <View
+            style={{
+              marginTop: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              height: 52,
+              borderRadius: 18,
+              backgroundColor: '#FFFFFF',
+              paddingLeft: 15,
+              paddingRight: 6,
+              gap: 8,
+              shadowColor: '#000',
+              shadowOpacity: 0.18,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 4,
+            }}
+          >
+            <Ionicons name="search" size={19} color={LOOK.orange} />
+            <TextInput
+              value={q}
+              onChangeText={onChangeQ}
+              placeholder="যেমন: ডিম, পরোটা, মাছ ভাজা..."
+              placeholderTextColor="#B5A48F"
+              returnKeyType="search"
+              style={{ flex: 1, fontFamily: font.regular, fontSize: 14.5, color: LOOK.ink, paddingVertical: 0, height: 50 }}
+            />
+            {q ? (
+              <Pressable onPress={() => onChangeQ('')} hitSlop={8} accessibilityLabel="খোঁজা মুছুন" style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: '#F3E9DC', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="close" size={18} color={LOOK.muted} />
+              </Pressable>
+            ) : (
+              <View style={{ height: 40, paddingHorizontal: 15, borderRadius: 13, backgroundColor: LOOK.orange, alignItems: 'center', justifyContent: 'center' }}>
+                <T bold size={13.5} color="#FFFFFF">
+                  খুঁজুন
+                </T>
+              </View>
+            )}
+          </View>
 
-        {/* Numbers */}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Stat icon="book-open-page-variant-outline" value={recipeCount} label="রেসিপি" />
-          <Stat icon="shape-outline" value={categoryCount} label="ক্যাটাগরি" />
-          <Stat icon="lightbulb-on-outline" value={tipCount} label="টিপস" />
+          {/* Numbers */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <Stat icon="book-open-page-variant-outline" value={recipeCount} label="রেসিপি" />
+            <Stat icon="shape-outline" value={categoryCount} label="ক্যাটাগরি" />
+            <Stat icon="lightbulb-on-outline" value={tipCount} label="টিপস" />
+          </View>
         </View>
       </View>
 
-      {/* Quick ways in */}
-      <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: LOOK.line, flexDirection: 'row', paddingHorizontal: 8, paddingTop: 12, paddingBottom: 12 }}>
+      {/* Quick ways in, floating half over the green card */}
+      <View
+        style={[
+          {
+            marginHorizontal: 24,
+            marginTop: -32,
+            borderRadius: 22,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: LOOK.line,
+            flexDirection: 'row',
+            paddingHorizontal: 4,
+            paddingVertical: 12,
+          },
+          CARD_SHADOW,
+        ]}
+      >
         {quick.map((x) => (
           <Pressable key={x.label} onPress={x.go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 5, opacity: pressed ? 0.7 : 1 })}>
-            <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: x.soft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: x.soft, alignItems: 'center', justifyContent: 'center' }}>
               <MaterialCommunityIcons name={x.icon} size={23} color={x.tint} />
             </View>
             <T bold size={11.5} color={LOOK.ink} lines={1}>
@@ -255,16 +307,56 @@ export function HomeHero({
 
 function Stat({ icon, value, label }: { icon: MciName; value: number; label: string }) {
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, backgroundColor: '#FBF6EF' }}>
-      <MaterialCommunityIcons name={icon} size={16} color={LOOK.green} />
-      <View style={{ flexShrink: 1 }}>
-        <T bold size={13} color={LOOK.ink} lines={1} style={{ lineHeight: 17 }}>
-          {toBengaliDigits(value)}টি
-        </T>
-        <T size={10.5} color={LOOK.muted} lines={1} style={{ lineHeight: 14 }}>
-          {label}
-        </T>
-      </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingLeft: 8, paddingRight: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+      <MaterialCommunityIcons name={icon} size={14} color="#FFD3A8" />
+      <T bold size={12} color="#FFFFFF" lines={1} style={{ lineHeight: 17 }}>
+        {toBengaliDigits(value)}টি {label}
+      </T>
+    </View>
+  );
+}
+
+/**
+ * "আবার দেখুন": the recipes this person opened last, newest first, as small
+ * cards in a sideways row. Shown only when there are some.
+ */
+export function RecentRow({ list }: { list: Recipe[] }) {
+  if (!list.length) return null;
+  return (
+    <View>
+      <SectionHead title="আবার দেখুন" sub="সম্প্রতি যে রেসিপিগুলো খুলেছেন" icon="history" tint="#7A4FB5" soft="#F3EAF8" action="সব" onAction={() => router.push('/history')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6, gap: 10 }}>
+        {list.map((r) => (
+          <Pressable
+            key={r.id}
+            onPress={() => openRecipe(r)}
+            style={({ pressed }) => ({
+              width: 248,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              padding: 6,
+              borderRadius: 16,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: LOOK.line,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <View style={{ width: 104, aspectRatio: 16 / 9, borderRadius: 11, overflow: 'hidden', backgroundColor: '#EFE6DA' }}>
+              <Pic uri={r.imageUrl} style={{ width: '100%', height: '100%' }} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T bold size={13} lines={2} color={LOOK.ink} style={{ lineHeight: 19 }}>
+                {r.title}
+              </T>
+              <T bold size={11} color={LOOK.orange} lines={1}>
+                আবার খুলুন
+              </T>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -303,14 +395,20 @@ export function FeaturedCarousel({ list, width }: { list: Recipe[]; width: numbe
 }
 
 /**
- * The categories as round pictures with their names and how many recipes
- * each has, like the website. A tap opens the রেসিপি tab on that category.
+ * The categories as soft rounded tiles with their names and how many recipes
+ * each has. Like the website's home, the ones with the most recipes come
+ * first (the admin's order breaks ties). A tap opens the রেসিপি tab on that
+ * category.
  */
-export function CategoryCircles({ categories, recipes }: { categories: RecipeCategory[]; recipes: Recipe[] }) {
+export function CategoryCircles({ categories, recipes, limit }: { categories: RecipeCategory[]; recipes: Recipe[]; limit?: number }) {
   const { user } = useAuth();
   const { setFilter, bumpInterest } = useUi();
-  const list = categories.filter((c) => c.isActive !== false);
   const count = (name: string) => (name === 'সব' ? recipes.length : recipes.filter((r) => r.category === name).length);
+  const list = categories
+    .filter((c) => c.isActive !== false)
+    .map((c, i) => ({ c, i, n: count(c.name) }))
+    .sort((x, y) => y.n - x.n || x.i - y.i)
+    .slice(0, limit && limit > 0 ? limit : undefined);
   const pick = (name: string) => {
     if (name !== 'সব') {
       recordCategoryInterestClick(user?.uid, name);
@@ -319,37 +417,41 @@ export function CategoryCircles({ categories, recipes }: { categories: RecipeCat
     setFilter(name);
     router.navigate({ pathname: '/recipes', params: { opt: '', t: String(Date.now()) } });
   };
-  const items = [{ id: '_all', name: 'সব', iconKey: 'all', iconImageUrl: undefined as string | undefined }, ...list];
+  const items = [{ c: { id: '_all', name: 'সব', iconKey: 'all', iconImageUrl: undefined as string | undefined }, i: -1, n: recipes.length }, ...list];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 4 }}>
-      {items.map((c, i) => {
-        const n = count(c.name);
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 6 }}>
+      {items.map(({ c, n }, i) => {
+        const all = c.name === 'সব';
         return (
-          <Pressable key={c.id} onPress={() => pick(c.name)} style={({ pressed }) => ({ width: 84, alignItems: 'center', gap: 5, paddingVertical: 4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+          <Pressable key={c.id} onPress={() => pick(c.name)} style={({ pressed }) => ({ width: 86, alignItems: 'center', gap: 6, paddingVertical: 4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
             <View
               style={{
-                width: 66,
-                height: 66,
-                borderRadius: 33,
-                backgroundColor: SOFT_TINTS[i % SOFT_TINTS.length],
-                borderWidth: 2,
-                borderColor: '#FFFFFF',
+                width: 70,
+                height: 70,
+                borderRadius: 24,
+                backgroundColor: all ? LOOK.orange : SOFT_TINTS[i % SOFT_TINTS.length],
+                borderWidth: 1,
+                borderColor: all ? LOOK.orange : '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: '#7A5020',
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 3 },
-                elevation: 2,
+                shadowColor: all ? LOOK.orange : '#7A5020',
+                shadowOpacity: all ? 0.3 : 0.1,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 3,
               }}
             >
-              <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={38} />
+              {all ? (
+                <MaterialCommunityIcons name="silverware-fork-knife" size={32} color="#FFFFFF" />
+              ) : (
+                <CategoryIcon iconKey={c.iconKey} iconImageUrl={c.iconImageUrl} name={c.name} size={40} />
+              )}
             </View>
             <T bold size={12} center lines={1} color={LOOK.ink} style={{ lineHeight: 18 }}>
-              {c.name === 'সব' ? 'সব রেসিপি' : c.name}
+              {all ? 'সব রেসিপি' : c.name}
             </T>
-            <T size={10.5} center color={LOOK.muted} style={{ lineHeight: 14, marginTop: -3 }}>
-              {toBengaliDigits(n)}টি রেসিপি
+            <T size={10.5} center color={n ? LOOK.muted : '#B5A48F'} style={{ lineHeight: 14, marginTop: -4 }}>
+              {n ? `${toBengaliDigits(n)}টি রেসিপি` : 'শীঘ্রই আসছে'}
             </T>
           </Pressable>
         );

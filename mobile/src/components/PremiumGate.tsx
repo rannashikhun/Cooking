@@ -128,7 +128,7 @@ export function PremiumGateHost() {
       <Pressable onPress={close} style={{ flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center', padding: 22 }}>
         <Pressable onPress={() => {}} style={{ width: '100%', maxWidth: 380, borderRadius: 20, backgroundColor: '#FFFDF8', overflow: 'hidden' }}>
           <View>
-            <Pic uri={recipe.imageUrl} style={{ width: '100%', height: 170 }} />
+            <Pic uri={recipe.imageUrl} style={{ width: '100%', aspectRatio: 16 / 9 }} />
             {guestFree ? (
               <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
                 <MaterialCommunityIcons name="book-open-page-variant-outline" size={14} color="#FFF" />
