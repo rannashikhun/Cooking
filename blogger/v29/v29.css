@@ -1,0 +1,23 @@
+/* v29 (2026-12-25): tip and blog reading pages: related posts as a grid like recipe pages (mobile 6, PC 5) + button below */
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:visible}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid > .rs-card{display:flex!important;flex-direction:column;min-width:0;width:auto}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card-img{aspect-ratio:1.12/1!important;height:auto!important}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card-body{padding:10px 11px 12px!important}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card h3{font-size:15px!important;line-height:1.4}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card h3 a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-art-cat{display:none!important}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card-meta{flex-wrap:nowrap!important;align-items:center}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card-meta::after{content:"\203A"!important;display:block!important;width:auto!important;flex:0 0 auto;margin:0 0 0 auto!important;padding:0!important;font-size:18px;line-height:1}
+body.rs-v29 .rs-related .rs-v-relmore{margin-top:18px}
+body.rs-v29 .rs-related .rs-v-relmore a{text-decoration:none;text-align:center}
+body.rs-v29 .rs-related .rs-v-relmore svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:600px) and (max-width:1023px){body.rs-v29 .rs-related .rs-grid.rs-rel-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+@media (min-width:1024px){
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid > .rs-card{grid-column:span 2}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid > .rs-card:nth-child(-n+2){grid-column:span 3}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid > .rs-card:nth-child(n+6){display:none!important}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid .rs-card-img{aspect-ratio:16/10!important}
+body.rs-v29 .rs-related .rs-grid.rs-rel-grid > .rs-card:nth-child(-n+2) h3{font-size:17px!important}
+}
+/* v29 end */
