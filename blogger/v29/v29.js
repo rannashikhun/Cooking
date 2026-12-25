@@ -1,4 +1,4 @@
-/* v29 (2026-12-25): tip and blog reading pages: related posts as a grid like recipe pages (mobile 6, PC 5) + button below */
+/* v29 (2026-12-25): tip and blog reading pages: related posts as a grid like recipe pages (mobile 6, PC 6) + button below */
 (function () {
 var n = 0;
 function run() {
