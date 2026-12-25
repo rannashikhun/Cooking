@@ -97,6 +97,14 @@ sh.first.remove();
 sh.br.remove();
 }
 while (p.firstChild) st.appendChild(p.firstChild);
+if (!sh) {
+var t2 = st.firstChild;
+var m2 = t2 && t2.nodeType === 3 && /^([^:\u0964.!?]{2,32}):\s+/.exec(t2.nodeValue);
+if (m2) {
+st.insertBefore(el('strong', 'rs-stl', txt(m2[1] + ':')), t2);
+t2.nodeValue = ' ' + t2.nodeValue.slice(m2[0].length);
+}
+}
 li.appendChild(st);
 list.appendChild(li);
 p.remove();
