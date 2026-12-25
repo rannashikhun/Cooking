@@ -72,6 +72,13 @@ side.appendChild(newW); side.appendChild(catW);
 var app = el('button', 'rs-side-app rs-rapp', '<b>\u09b0\u09be\u09a8\u09cd\u09a8\u09be \u09b6\u09bf\u0996\u09c1\u09a8 \u0985\u09cd\u09af\u09be\u09aa</b><small>\u0986\u09b0\u0993 \u09b0\u09c7\u09b8\u09bf\u09aa\u09bf \u0986\u09b0 \u09aa\u09cd\u09b0\u09bf\u09ae\u09bf\u09df\u09be\u09ae \u09b0\u09c7\u09b8\u09bf\u09aa\u09bf \u09aa\u09c7\u09a4\u09c7 \u0985\u09cd\u09af\u09be\u09aa\u099f\u09bf \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1 \u0995\u09b0\u09c7 \u09a8\u09bf\u09a8\u0964</small><span>\u0985\u09cd\u09af\u09be\u09aa \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1</span>');
 app.type = 'button'; app.setAttribute('data-rs', 'app');
 side.appendChild(app);
+/* keep the sidebar in view while reading, when it fits the screen */
+var fit = function () {
+var hh = 82, h = side.offsetHeight, vh = window.innerHeight;
+side.classList.add('rs-stick');
+side.style.top = (h + hh + 20 <= vh ? hh : vh - h - 20) + 'px';
+};
+window.addEventListener('resize', fit);
 var here = location.pathname;
 var label = kind === 'blog' ? BLOG : TIP;
 var x = new XMLHttpRequest();
@@ -110,14 +117,7 @@ catW.style.display = '';
 fit();
 };
 x.send();
-if (window.ResizeObserver) new ResizeObserver(fit).observe(side);
-/* keep the sidebar in view while reading, when it fits the screen */
-var fit = function () {
-var hh = 82, h = side.offsetHeight, vh = window.innerHeight;
-side.classList.add('rs-stick');
-side.style.top = (h + hh + 20 <= vh ? hh : vh - h - 20) + 'px';
-};
-window.addEventListener('resize', fit);
+if (window.ResizeObserver) new ResizeObserver(function () { fit(); }).observe(side);
 fit();
 return true;
 }
