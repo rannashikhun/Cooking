@@ -142,6 +142,12 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
         <View style={{ backgroundColor: '#F7F5F0', borderRadius: 14, borderTopLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <T bold size={13}>{c.authorName}</T>
+            {c.byAdmin === true ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
+                <Ionicons name="shield-checkmark" size={10} color="#FFFFFF" />
+                <T bold size={10} color="#FFFFFF">অ্যাডমিন</T>
+              </View>
+            ) : null}
             <T muted size={11}>{timeAgo(c.createdAt)}</T>
           </View>
           {c.replyToName && reply ? <T size={12} color={colors.primary}>@{c.replyToName}</T> : null}

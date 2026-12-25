@@ -95,6 +95,8 @@ export interface RecipeComment {
   createdAt?: unknown;
   /** Set by the admin app: the comment stays in the database but the app doesn't show it. */
   hidden?: boolean;
+  /** A reply written from the admin app (only an admin can set this). */
+  byAdmin?: boolean;
 }
 
 export interface RecipeHistoryEntry {
