@@ -42,23 +42,29 @@ x.open('GET', '/feeds/posts/default/-/' + encodeURIComponent(kind === 'blog' ? B
 x.onload = function () {
 var es = [];
 try { es = JSON.parse(x.responseText).feed.entry || []; } catch (e) { return; }
-var list = [];
+var list = [], cur = '';
 es.forEach(function (en) {
 var href = '', i;
 for (i = 0; i < (en.link || []).length; i++) if (en.link[i].rel === 'alternate') href = en.link[i].href;
 var path = href.replace(/^https?:\/\/[^\/]+/, '').split('?')[0];
-if (!path || path === here) return;
 var c = (en.content && en.content.$t) || (en.summary && en.summary.$t) || '';
 var m = /data-key=["']category["'][\s\S]*?class=["']rs-v["']>([^<]+)</.exec(c);
+if (path === here) { if (m) cur = m[1].trim(); return; }
+if (!path) return;
 var rt = /data-key=["']readTime["'][\s\S]*?class=["']rs-v["']>([^<]+)</.exec(c);
 var img = en.media$thumbnail ? en.media$thumbnail.url : '';
 if (!img) { var im = /<img[^>]+src=["']([^"']+)["']/.exec(c); if (im) img = im[1]; }
 if (img) img = img.replace(/\/s\d+(-c)?\//, '/w640-h360-c/').replace(/=s\d+(-c)?$/, '=w640-h360-c');
 list.push({ href: href, t: (en.title && en.title.$t) || '', img: img, rt: rt ? rt[1].trim() : '', cat: m ? m[1].trim() : '' });
 });
+if (cur) list = list.filter(function (p) { return p.cat === cur; }).concat(list.filter(function (p) { return p.cat !== cur; }));
 list = list.slice(0, 10);
 if (!list.length) return;
-grid.innerHTML = list.map(function (p) { return card(p, kind); }).join('');
+var kick = q('.rs-kicker'), lh = kick ? kick.getAttribute('href') : '/search/label/' + encodeURIComponent(kind === 'blog' ? BLOG : TIP);
+var moreHref = cur ? lh + (lh.indexOf('?') < 0 ? '?' : '&') + 'cat=' + encodeURIComponent(cur) : lh;
+var moreTxt = kind === 'blog' ? '\u0986\u09b0\u0993 \u09aa\u09cb\u09b8\u09cd\u099f \u09a6\u09c7\u0996\u09c1\u09a8' : '\u0986\u09b0\u0993 \u099f\u09bf\u09aa\u09b8 \u09a6\u09c7\u0996\u09c1\u09a8';
+var moreSub = cur ? esc(cur) + ' \u09ac\u09bf\u09ad\u09be\u0997\u09c7\u09b0 \u09b8\u09ac ' + (kind === 'blog' ? '\u09aa\u09cb\u09b8\u09cd\u099f' : '\u099f\u09bf\u09aa\u09b8') : (kind === 'blog' ? '\u09b8\u09ac \u09aa\u09cb\u09b8\u09cd\u099f' : '\u09b8\u09ac \u099f\u09bf\u09aa\u09b8');
+grid.innerHTML = list.map(function (p) { return card(p, kind); }).join('') + '<a class="rs-rel-more ' + kind + '" href="' + esc(moreHref) + '"><span class="i">' + AR('M5 12h14M13 6l6 6-6 6') + '</span><b>' + moreTxt + '</b><small>' + moreSub + '</small></a>';
 grid.classList.add('rs-rel-row');
 rel.hidden = false;
 if (title && !q('.rs-rel-nav', title)) {
