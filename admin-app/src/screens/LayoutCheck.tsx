@@ -5,7 +5,7 @@
  * It reads and writes nothing in the database (show=draft downloads one public recipe folder from GitHub).
  */
 import { useEffect, useState } from 'react';
-import { Image, Platform, ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { loadRepoDraft } from '../lib/data/draftData';
 import { blogRecipes, countComments, parseReportMessage } from '../lib/data/commentData';
 import { loadConnection } from '../lib/connection';
@@ -13,7 +13,7 @@ import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import { ContactMessagesScreen } from './ContactMessagesScreen';
 import { NotificationsScreen } from './NotificationsScreen';
-import { expoMessage, limitProblem, newRecipeMessage, pushProblems, sendToTargets, type PushLogItem } from '../lib/push';
+import { fcmData, limitProblem, newRecipeMessage, pushProblems, tapPayload, type PushLogItem } from '../lib/push';
 import { replyMailto, type ContactMessage } from '../lib/data/contactData';
 import { Timestamp } from 'firebase/firestore';
 import { Feather } from '@expo/vector-icons';
@@ -185,7 +185,8 @@ function ContactCheck() {
 
 /**
  * show=notify: the "নোটিফিকেশন পাঠান" page with made-up history (reads and sends nothing), after checking the message
- * the admin app hands to Expo, the sending limits, and the batching (against a pretend Expo: nothing leaves the phone).
+ * the admin app hands to Firebase (FCM data message) and the sending limits. The sending itself runs in the Windows
+ * app shell and is checked there (handoff/fcm-main-test.cjs).
  */
 const NOW = Date.now();
 const SAMPLE_PUSH: PushLogItem[] = [
@@ -193,62 +194,33 @@ const SAMPLE_PUSH: PushLogItem[] = [
   { id: 'p2', kind: 'notice', source: 'manual', title: 'ঈদ মোবারক', body: 'সবাইকে ঈদের শুভেচ্ছা।', recipeId: '', sentAtMs: NOW - 4 * 60_000, by: 'rannashikhun@gmail.com', sent: 1201, failed: 0, removed: 0 },
 ];
 
-/** Sends 150 pretend phones to a pretend Expo; checks batches of 100, tickets and the result. */
-async function batchCheck(bad: string[]) {
-  if (Platform.OS === 'web') return; // the web build sends through the Windows shell, checked there by hand
-  const real = globalThis.fetch;
-  const sizes: number[] = [];
-  let firstTry = true;
-  globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
-    const list = JSON.parse(String(init?.body || '[]')) as { to: string; channelId: string }[];
-    if (firstTry) {
-      firstTry = false; // one 503 first: must be tried again
-      return { ok: false, status: 503, json: async () => ({}) } as unknown as Response;
-    }
-    sizes.push(list.length);
-    const data = list.map((x) =>
-      x.to.includes('dead') ? { status: 'error', details: { error: 'DeviceNotRegistered' } } : x.to.includes('bad') ? { status: 'error', details: { error: 'MessageTooBig' } } : { status: 'ok', id: 't' }
-    );
-    return { ok: true, status: 200, json: async () => ({ data }) } as unknown as Response;
-  }) as typeof fetch;
-  try {
-    const targets = Array.from({ length: 150 }, (_, i) => ({ id: `i${i}`, token: `ExponentPushToken[${i === 5 ? 'dead' : i === 120 ? 'bad' : 'ok'}${i}]` }));
-    const r = await sendToTargets({ kind: 'notice', title: 'পরীক্ষা', body: 'পরীক্ষা' }, targets);
-    if (sizes.join(',') !== '100,50') bad.push(`batches=${sizes.join(',')}`);
-    if (r.sent !== 148 || r.failed !== 2) bad.push(`result=${r.sent}/${r.failed}`);
-  } catch (e) {
-    bad.push(`batch ${String(e)}`.slice(0, 80));
-  } finally {
-    globalThis.fetch = real;
-  }
-}
-
 function NotifyCheck() {
   useEffect(() => {
     const bad: string[] = [];
-    void (async () => {
-      const m = newRecipeMessage([{ id: 'AbC123', title: 'ডিম বিরিয়ানি' }]);
-      if (!m) bad.push('message');
-      else {
-        const x = expoMessage(m, 'ExponentPushToken[x]');
-        if (x.channelId !== 'recipes' || x.priority !== 'high' || x.sound !== 'default') bad.push('fields');
-        if (x.data.type !== 'recipe' || x.data.recipeId !== 'abc123') bad.push(`data=${JSON.stringify(x.data)}`);
-        if (JSON.stringify(x).length > 4000) bad.push('size');
-      }
-      const prem = newRecipeMessage([{ id: 'AbC123', title: 'ডিম', isPremium: true }]);
-      if (!prem || expoMessage(prem, 't').data.recipeId !== 'AbC123') bad.push('premium id');
-      const up = expoMessage({ kind: 'update', title: 'নতুন', body: 'x', url: 'https://play.google.com/store/apps/details?id=com.rannashikhun.app' }, 't');
-      if (up.channelId !== 'updates' || !up.data.url) bad.push('update');
-      if (!pushProblems({ kind: 'update', title: 'a', body: 'b', url: 'https://example.com' }).length) bad.push('update url allowed');
-      if (expoMessage({ kind: 'notice', title: 'a', body: 'b' }, 't').channelId !== 'notices') bad.push('notice channel');
-      const many = newRecipeMessage([{ id: 'a', title: 'এক' }, { id: 'b', title: 'দুই' }]);
-      if (!many || !many.title.startsWith('২টি')) bad.push('many');
-      if (!pushProblems({ kind: 'notice', title: '', body: 'x' }).length) bad.push('empty title allowed');
-      if (!limitProblem(SAMPLE_PUSH, 'manual', NOW)) bad.push('gap limit');
-      if (limitProblem(SAMPLE_PUSH, 'auto', NOW)) bad.push('auto limit');
-      await batchCheck(bad);
-      console.log(bad.length ? `NOTIFYCHECK ERR ${bad.join(',')}` : 'NOTIFYCHECK OK');
-    })();
+    const m = newRecipeMessage([{ id: 'AbC123', title: 'ডিম বিরিয়ানি' }]);
+    if (!m) bad.push('message');
+    else {
+      const d = fcmData(m);
+      if (d.channelId !== 'recipes' || !d.title.startsWith('নতুন রেসিপি') || !d.message) bad.push('fields');
+      if (d.body !== JSON.stringify({ type: 'recipe', recipeId: 'abc123' })) bad.push(`body=${d.body}`);
+      if (Object.values(d).some((v) => typeof v !== 'string')) bad.push('types');
+      if (JSON.stringify(d).length > 3500) bad.push('size');
+    }
+    const prem = newRecipeMessage([{ id: 'AbC123', title: 'ডিম', isPremium: true }]);
+    if (!prem || tapPayload(prem).recipeId !== 'AbC123') bad.push('premium id');
+    if (tapPayload({ kind: 'recipe', title: 'a', body: 'b', recipeId: 'r-1x', appId: true }).recipeId !== 'r-1x') bad.push('queued id');
+    const up = fcmData({ kind: 'update', title: 'নতুন', body: 'x', url: 'https://evil.example' });
+    if (up.channelId !== 'updates' || up.body !== '{"type":"update"}') bad.push('update');
+    const no = fcmData({ kind: 'notice', title: 'a', body: 'b', url: 'https://example.com/x' });
+    if (no.channelId !== 'notices' || JSON.parse(no.body).url !== 'https://example.com/x') bad.push('notice');
+    if (!pushProblems({ kind: 'notice', title: 'a', body: 'b', url: 'http://x' }).length) bad.push('http allowed');
+    if (fcmData({ kind: 'tip', title: 'a', body: 'b' }).body !== '{"type":"tip"}') bad.push('tip');
+    const many = newRecipeMessage([{ id: 'a', title: 'এক' }, { id: 'b', title: 'দুই' }]);
+    if (!many || !many.title.startsWith('২টি')) bad.push('many');
+    if (!pushProblems({ kind: 'notice', title: '', body: 'x' }).length) bad.push('empty title allowed');
+    if (!limitProblem(SAMPLE_PUSH, 'manual', NOW)) bad.push('gap limit');
+    if (limitProblem(SAMPLE_PUSH, 'auto', NOW)) bad.push('auto limit');
+    console.log(bad.length ? `NOTIFYCHECK ERR ${bad.join(',')}` : 'NOTIFYCHECK OK');
   }, []);
   return <NotificationsScreen go={() => undefined} sample={{ history: SAMPLE_PUSH, recipients: 1234 }} />;
 }

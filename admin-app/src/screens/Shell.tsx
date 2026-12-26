@@ -20,6 +20,8 @@ import { CommentsScreen } from './CommentsScreen';
 import { ContactMessagesScreen } from './ContactMessagesScreen';
 import { NotificationsScreen } from './NotificationsScreen';
 import { countUnreadContactMessages } from '../lib/data/contactData';
+import { startQueueWorker } from '../lib/push';
+import { desktopBridge } from '../lib/desktop';
 import { PeopleScreen } from './PeopleScreen';
 import { PlansScreen } from './PlansScreen';
 import { OrdersScreen } from './OrdersScreen';
@@ -71,6 +73,11 @@ export function Shell() {
       gone = true;
     };
   }, [role, current]);
+  // Windows app with the notification key: sends the requests the Android admin app leaves (while this app is open).
+  useEffect(() => {
+    if (role !== 'admin' || !desktopBridge()?.fcmKeyStatus) return;
+    return startQueueWorker();
+  }, [role]);
   const sec = allowed.find((x) => x.key === current) ?? allowed[0];
   const go = (k: SectionKey) => {
     setCurrent(k);

@@ -22,7 +22,14 @@ contextBridge.exposeInMainWorld('rsAdmin', {
   googleAccessForget: () => ipcRenderer.invoke('google-access-forget'),
   cancelGoogleLogin: () => ipcRenderer.invoke('cancel-google-login'),
   appInfo: () => ipcRenderer.invoke('app-info'),
-  expoPush: (which, body) => ipcRenderer.invoke('expo-push', String(which), body),
+  fcmKeyPick: () => ipcRenderer.invoke('fcm-key-pick'),
+  fcmKeyStatus: () => ipcRenderer.invoke('fcm-key-status'),
+  fcmKeyDelete: () => ipcRenderer.invoke('fcm-key-delete'),
+  fcmSend: (req) =>
+    ipcRenderer.invoke('fcm-send', {
+      tokens: req && Array.isArray(req.tokens) ? req.tokens.map((t) => ({ id: String(t.id), token: String(t.token) })) : [],
+      data: req && req.data ? { ...req.data } : {},
+    }),
   onGoogleToken: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('google-token', listener);

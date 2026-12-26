@@ -23,7 +23,7 @@
 // the person isn't asked again; it never goes to the screens, only short-lived
 // access tokens do. "সংযোগ বিচ্ছিন্ন করুন" deletes it and tells Google.
 
-const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage, net, dialog } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -565,39 +565,161 @@ ipcMain.handle('google-access-forget', async () => {
 
 ipcMain.handle('app-info', () => ({ version: app.getVersion() }));
 
-// Push notifications to the phone app's users go through Expo's free push service. A page's own fetch to
-// exp.host can be stopped by the browser's cross-site check, so the screens hand the request to this process.
-// Only these two addresses, only JSON, only a bounded size; the answer goes back as JSON.
-const EXPO_PUSH_PATHS = { send: 'https://exp.host/--/api/v2/push/send', getReceipts: 'https://exp.host/--/api/v2/push/getReceipts' };
-ipcMain.handle('expo-push', async (_event, which, body) => {
-  const url = typeof which === 'string' && Object.prototype.hasOwnProperty.call(EXPO_PUSH_PATHS, which) ? EXPO_PUSH_PATHS[which] : '';
-  if (!url) return { ok: false, status: 0, error: 'not allowed' };
-  let text;
+// ---- Push notifications to the phone app's users, straight through Firebase Cloud Messaging (HTTP v1) ----
+// The owner picks the Firebase service account key file (JSON) once. It is kept only on this PC, in the app's data
+// folder, encrypted by Windows for this user (safeStorage), and read only here in the main process. The screens
+// never see it: they get the key's email, and the send counts. It goes nowhere but to Google, as a signed JWT for a
+// short access token. Never in the repo, the build, Firestore or the Android app.
+const FCM_PROJECT = 'ranna-shikhun-app';
+const FCM_KEY_FILE = () => path.join(app.getPath('userData'), 'fcm-key.bin');
+const FCM_SEND_URL = `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT}/messages:send`;
+const FCM_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+let fcmCached = { token: '', exp: 0 };
+
+function fcmKeyProblem(k) {
+  if (!k || typeof k !== 'object') return 'not-json';
+  if (k.type !== 'service_account') return 'not-service-account';
+  if (k.project_id !== FCM_PROJECT) return 'wrong-project';
+  if (typeof k.client_email !== 'string' || typeof k.private_key !== 'string' || !k.private_key.includes('PRIVATE KEY')) return 'incomplete';
+  return '';
+}
+
+function readFcmKey() {
+  if (!fs.existsSync(FCM_KEY_FILE()) || !safeStorage.isEncryptionAvailable()) return null;
   try {
-    text = JSON.stringify(body);
+    const k = JSON.parse(safeStorage.decryptString(fs.readFileSync(FCM_KEY_FILE())));
+    return fcmKeyProblem(k) ? null : k;
   } catch {
-    return { ok: false, status: 0, error: 'bad body' };
+    return null;
   }
-  if (!text || text.length > 600000) return { ok: false, status: 0, error: 'too big' };
+}
+
+ipcMain.handle('fcm-key-pick', async () => {
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: 'no-encryption' };
+  const r = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: 'Firebase service account কী ফাইল বাছাই করুন',
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+    properties: ['openFile'],
+  });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'canceled' };
+  let raw;
+  let k;
   try {
-    const res = await net.fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: text,
-    });
-    const raw = await res.text();
-    let json = null;
-    try {
-      json = JSON.parse(raw);
-    } catch {
-      json = null;
-    }
-    return { ok: res.ok, status: res.status, json };
-  } catch (e) {
-    return { ok: false, status: 0, error: String((e && e.message) || e).slice(0, 300) };
+    if (fs.statSync(r.filePaths[0]).size > 20000) return { ok: false, error: 'not-json' };
+    raw = fs.readFileSync(r.filePaths[0], 'utf8');
+    k = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: 'not-json' };
   }
+  const bad = fcmKeyProblem(k);
+  if (bad) return { ok: false, error: bad };
+  fs.writeFileSync(FCM_KEY_FILE(), safeStorage.encryptString(raw), { mode: 0o600 });
+  fcmCached = { token: '', exp: 0 };
+  return { ok: true, email: k.client_email };
 });
 
+ipcMain.handle('fcm-key-status', () => {
+  const k = readFcmKey();
+  return k ? { ok: true, email: k.client_email } : { ok: false };
+});
+
+ipcMain.handle('fcm-key-delete', () => {
+  fcmCached = { token: '', exp: 0 };
+  try {
+    fs.unlinkSync(FCM_KEY_FILE());
+  } catch {
+    /* already gone */
+  }
+  return { ok: true };
+});
+
+const b64u = (x) => Buffer.from(x).toString('base64url');
+
+async function fcmAccessToken() {
+  if (fcmCached.token && Date.now() < fcmCached.exp) return fcmCached.token;
+  const k = readFcmKey();
+  if (!k) throw Object.assign(new Error('no-key'), { code: 'no-key' });
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned =
+    b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) +
+    '.' +
+    b64u(JSON.stringify({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: FCM_TOKEN_URL, iat: now, exp: now + 3600 }));
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(k.private_key).toString('base64url');
+  const res = await net.fetch(FCM_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${unsigned}.${sig}`,
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!j.access_token) throw Object.assign(new Error('key-refused'), { code: 'key-refused' });
+  fcmCached = { token: j.access_token, exp: Date.now() + 55 * 60 * 1000 };
+  return fcmCached.token;
+}
+
+const FCM_DATA_KEYS = { title: 100, message: 400, channelId: 20, body: 600, tag: 60 };
+const FCM_CHANNELS = ['recipes', 'notices', 'updates'];
+
+// tokens: [{ id, token }] (at most 500 a call), data: { title, message, channelId, body, tag? } (strings).
+// Returns { sent, failed, dead: [id], error? } where error is 'no-key' | 'key-refused' | 'bad-request'.
+ipcMain.handle('fcm-send', async (_event, req) => {
+  const tokens = req && Array.isArray(req.tokens) ? req.tokens : null;
+  const data = req && req.data && typeof req.data === 'object' ? req.data : null;
+  if (!tokens || !data || tokens.length > 500) return { sent: 0, failed: 0, dead: [], error: 'bad-request' };
+  const clean = {};
+  for (const [key, max] of Object.entries(FCM_DATA_KEYS)) {
+    if (data[key] === undefined) continue;
+    if (typeof data[key] !== 'string' || data[key].length > max) return { sent: 0, failed: 0, dead: [], error: 'bad-request' };
+    clean[key] = data[key];
+  }
+  if (!clean.title || !FCM_CHANNELS.includes(clean.channelId)) return { sent: 0, failed: 0, dead: [], error: 'bad-request' };
+  const list = tokens.filter((t) => t && typeof t.id === 'string' && typeof t.token === 'string' && t.token.length > 10 && t.token.length < 400);
+  let at;
+  try {
+    at = await fcmAccessToken();
+  } catch (e) {
+    return { sent: 0, failed: list.length, dead: [], error: e.code || 'key-refused' };
+  }
+  let sent = 0;
+  let failed = 0;
+  let stop = '';
+  const dead = [];
+  const one = async (t, tries = 0) => {
+    if (stop) return void failed++;
+    let res;
+    try {
+      res = await net.fetch(FCM_SEND_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: { token: t.token, android: { priority: 'HIGH', ttl: '86400s' }, data: clean } }),
+      });
+    } catch {
+      if (tries < 3) {
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** tries));
+        return one(t, tries + 1);
+      }
+      return void failed++;
+    }
+    if (res.ok) return void sent++;
+    const txt = await res.text().catch(() => '');
+    if (res.status === 404 || (res.status === 400 && /UNREGISTERED|registration token|INVALID_ARGUMENT/i.test(txt))) {
+      dead.push(t.id);
+      return void failed++;
+    }
+    if (res.status === 401 || res.status === 403) {
+      fcmCached = { token: '', exp: 0 };
+      stop = 'key-refused';
+      return void failed++;
+    }
+    if ((res.status === 429 || res.status >= 500) && tries < 3) {
+      const wait = Number(res.headers.get('retry-after')) * 1000 || 1000 * 2 ** tries;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 30000)));
+      return one(t, tries + 1);
+    }
+    failed++;
+  };
+  for (let i = 0; i < list.length; i += 20) await Promise.all(list.slice(i, i + 20).map((t) => one(t)));
+  return { sent, failed, dead, ...(stop ? { error: stop } : {}) };
+});
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);

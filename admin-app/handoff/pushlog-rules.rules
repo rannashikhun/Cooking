@@ -1,6 +1,6 @@
     // ---- Push notifications sent from the admin apps (2026-12-26) ----
     // Paste under "match /databases/{database}/documents {" next to the other admin collections. Uses isAdmin()
-    // and incoming() from the same file. The send itself goes to Expo's push service, not Firestore; this is
+    // and incoming() from the same file. The send itself goes to Firebase Cloud Messaging, not Firestore; this is
     // only the log ("আগে যা পাঠানো হয়েছে" and the daily limits), written once and never changed.
     match /pushLog/{logId} {
       allow list, get: if isAdmin();
@@ -23,3 +23,12 @@
         incoming().removed is int && incoming().removed >= 0;
       allow update, delete: if false;
     }
+
+    // ---- Fix for the app's section 8c (pushQueue), needed before publishing ----
+    // In mobile/firebase/firestore.rules (branch mobile-app) the line
+    //     allow read: if isValidId(requestId) && isAdmin();
+    // refuses every query (a list can't check the id), so the Windows admin app can't see pending requests and the
+    // admin pages can't show them. Replace it with the two lines below (same as pushTokens). Emulator: 26/26 with
+    // this change, 24/26 without (handoff/pushlog-rules-test.mjs).
+    //     allow list: if isAdmin();
+    //     allow get: if isValidId(requestId) && isAdmin();

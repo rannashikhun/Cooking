@@ -1,21 +1,37 @@
 /**
  * Push notifications to the phone app's users, sent from the admin apps (the free Spark plan has no server
- * functions to do it). Follows mobile/docs/PUSH_SENDING.md on branch mobile-app.
+ * functions to do it). Follows mobile/docs/PUSH_SENDING.md on branch mobile-app (direct FCM HTTP v1).
  *
- * How it is sent, with no secret in the builds:
- *  - Each phone saves its Expo push address in Firestore pushTokens/{installId}; only admins may read them.
- *  - The admin app reads the switched-on addresses once per send and posts them, 100 at a time, to Expo's free
- *    push service (exp.host), which hands them to Google. Expo's "Enhanced security" stays off, so no key or
- *    token is needed. Nothing secret is in the APK, the EXE, the repo or the device.
- *  - Windows sends through the app shell (electron main process), because the page itself may be stopped by the
- *    browser's cross-site check. Android uses plain fetch. A plain browser can't send.
+ * How it is sent:
+ *  - Each phone saves its FCM token in Firestore pushTokens/{installId}; only admins may read them.
+ *  - The Windows admin app keeps the Firebase service account key file on that PC only (picked once, encrypted by
+ *    Windows, read only by the app shell; the screens never see it). It reads the switched-on tokens once per send
+ *    and sends one FCM data message per phone (electron main process, 20 at a time, retries, dead tokens removed).
+ *  - The Android admin app never holds the key: it writes a send request in pushQueue/{id}; a Windows admin app that
+ *    is open and has the key sends it and writes the result back. A Windows app without the key does the same.
+ *  - Nothing secret is in the APK, the EXE, the repo or Firestore.
  *
- * Everything the phone app and the admin apps agree on (collection, channels, data keys) is in PUSH below.
  * Each send is logged in pushLog/{id} (admins only; rules in handoff/pushlog-rules.rules, not published yet)
  * and on this device, so the limits below hold even before those rules are published.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getCountFromServer,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  updateDoc,
+  where,
+  type Timestamp,
+} from 'firebase/firestore';
 import { Platform } from 'react-native';
 import { rsIdFor } from './blogger';
 import { desktopBridge } from './desktop';
@@ -30,13 +46,12 @@ export const PUSH_KINDS: PushKind[] = ['notice', 'update', 'recipe', 'tip', 'blo
 export const PUSH = {
   tokenCollection: 'pushTokens',
   logCollection: 'pushLog',
+  /** Send requests from admin apps without the key (Android). */
+  queueCollection: 'pushQueue',
   /** The app's Android channels, one per kind, so a person can mute one kind. */
   channels: { recipe: 'recipes', tip: 'recipes', blog: 'recipes', update: 'updates', notice: 'notices' } as Record<PushKind, string>,
-  expo: { send: 'https://exp.host/--/api/v2/push/send', getReceipts: 'https://exp.host/--/api/v2/push/getReceipts' },
-  /** Messages per request (Expo's limit), wait between requests, tries per request on 429/5xx. */
-  batch: 100,
-  gapMs: 200,
-  tries: 3,
+  /** Phones handed to the app shell per call (it sends 20 at a time, with its own retries). */
+  batch: 500,
   /** Phones not seen for this many days are skipped (the app refreshes lastSeen every few days while used). */
   staleDays: 90,
   limits: {
@@ -47,9 +62,7 @@ export const PUSH = {
     /** New-recipe notices sent by themselves per day; a bulk publish sends one notice. */
     autoPerDay: 4,
   },
-  max: { title: 60, body: 200 },
-  /** A new-version notice may only open the Play Store. */
-  updateUrlPrefix: 'https://play.google.com/',
+  max: { title: 60, body: 180 },
 };
 
 export const KIND_LABEL: Record<PushKind, string> = {
@@ -70,8 +83,10 @@ export interface PushMessage {
   isPremium?: boolean;
   /** For tip/blog (optional; without it the app opens the list). */
   postId?: string;
-  /** update: Play Store page; notice: any https page (optional). */
+  /** notice: any https page (optional). A new version always opens the app's Play Store page. */
   url?: string;
+  /** For a request from the queue: recipeId is already the id the app knows. */
+  appId?: boolean;
 }
 
 export interface PushResult {
@@ -103,8 +118,11 @@ export interface PushTarget {
   token: string;
 }
 
+/** What sendPush did: sent from this PC, or left as a request for a PC with the key. */
+export type PushOutcome = { mode: 'sent'; result: PushResult } | { mode: 'queued'; id: string };
+
 const isHttps = (u: string) => /^https:\/\/[^\s]+$/i.test(u);
-const isExpoToken = (t: unknown): t is string => typeof t === 'string' && /^Expo(nent)?PushToken\[[^\]]+\]$/.test(t);
+const isFcmToken = (t: unknown): t is string => typeof t === 'string' && t.length > 10 && t.length < 400 && !/\s/.test(t);
 
 /** The id the phone app knows this recipe by. */
 export function appRecipeId(firestoreId: string, isPremium?: boolean): string {
@@ -121,116 +139,68 @@ export function pushProblems(m: PushMessage): string[] {
   if (t.length > PUSH.max.title) out.push(`শিরোনাম ${toBn(PUSH.max.title)} অক্ষরের মধ্যে রাখুন (এখন ${toBn(t.length)})।`);
   if (!b) out.push('বার্তা লিখুন।');
   if (b.length > PUSH.max.body) out.push(`বার্তা ${toBn(PUSH.max.body)} অক্ষরের মধ্যে রাখুন (এখন ${toBn(b.length)})।`);
-  if (u && !isHttps(u)) out.push('লিংক https:// দিয়ে শুরু হতে হবে।');
-  if (u && m.kind === 'update' && !u.startsWith(PUSH.updateUrlPrefix)) out.push('নতুন ভার্সনের লিংক Play Store-এর হতে হবে (https://play.google.com/...), অথবা খালি রাখুন।');
+  if (u && m.kind === 'notice' && !isHttps(u)) out.push('লিংক https:// দিয়ে শুরু হতে হবে।');
   if (m.kind === 'recipe' && !m.recipeId) out.push('রেসিপি বেছে নিন।');
   return out;
 }
 
-/** The data the app reads when the notification is tapped. All values are strings. */
-export function pushData(m: PushMessage): Record<string, string> {
-  const data: Record<string, string> = { type: m.kind };
-  if (m.kind === 'recipe' && m.recipeId) data.recipeId = appRecipeId(m.recipeId, m.isPremium);
-  if ((m.kind === 'tip' || m.kind === 'blog') && m.postId) data.postId = m.postId;
+/** What a tap does, as the app reads it (sent as a JSON string in the message's body field). */
+export function tapPayload(m: PushMessage): Record<string, string> {
+  const p: Record<string, string> = { type: m.kind };
+  if (m.kind === 'recipe' && m.recipeId) p.recipeId = m.appId ? m.recipeId : appRecipeId(m.recipeId, m.isPremium);
+  if ((m.kind === 'tip' || m.kind === 'blog') && m.postId) p.postId = m.postId;
   const u = (m.url || '').trim();
-  if ((m.kind === 'notice' || m.kind === 'update') && u && pushProblems({ ...m, url: u }).length === 0) data.url = u;
-  return data;
+  if (m.kind === 'notice' && u && isHttps(u)) p.url = u;
+  return p;
 }
 
-/** One Expo message for one phone. */
-export function expoMessage(m: PushMessage, to: string) {
+/** The FCM data message (data only: the app builds the notification itself). All values are strings. */
+export function fcmData(m: PushMessage): Record<string, string> {
   return {
-    to,
     title: m.title.trim(),
-    body: m.body.trim(),
-    data: pushData(m),
+    message: m.body.trim(),
     channelId: PUSH.channels[m.kind],
-    sound: 'default' as const,
-    priority: 'high' as const,
+    body: JSON.stringify(tapPayload(m)),
   };
 }
 
-// ---- talking to Expo ----
+// ---- the key on this PC ----
 
-class ExpoHttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-/** Can this device send? (Android app, or the Windows app; not a plain browser.) */
-export function canSendHere(): boolean {
-  return Platform.OS !== 'web' || !!desktopBridge()?.expoPush;
-}
-
-async function postExpo(which: 'send' | 'getReceipts', body: unknown): Promise<unknown> {
-  const bridge = desktopBridge();
-  if (Platform.OS === 'web') {
-    if (!bridge?.expoPush) throw new Error('ব্রাউজার থেকে নোটিফিকেশন পাঠানো যায় না। Windows বা Android অ্যাডমিন অ্যাপ থেকে পাঠান।');
-    const r = await bridge.expoPush(which, body);
-    if (!r.ok) throw new ExpoHttpError(r.status, r.error || `Expo ${r.status}`);
-    return r.json;
-  }
-  let res: Response;
+/** The key's state on this device: null = this device can't hold one (Android, browser). */
+export async function keyStatus(): Promise<{ ok: boolean; email?: string } | null> {
+  const b = desktopBridge();
+  if (!b?.fcmKeyStatus) return null;
   try {
-    res = await fetch(PUSH.expo[which], {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch (e) {
-    throw new ExpoHttpError(0, e instanceof Error ? e.message : String(e));
+    return await b.fcmKeyStatus();
+  } catch {
+    return { ok: false };
   }
-  if (!res.ok) throw new ExpoHttpError(res.status, `Expo ${res.status}`);
-  return res.json();
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const KEY_ERROR: Record<string, string> = {
+  canceled: '',
+  'not-json': 'এটা ঠিক কী ফাইল নয়। Firebase থেকে নামানো .json ফাইলটা বাছাই করুন।',
+  'not-service-account': 'এটা service account কী নয়। Firebase কনসোল → Project settings → Service accounts → Generate new private key থেকে নামানো ফাইলটা দিন।',
+  'wrong-project': 'এই কী অন্য Firebase প্রজেক্টের। ranna-shikhun-app প্রজেক্টের কী দিন।',
+  incomplete: 'কী ফাইলটা অসম্পূর্ণ। নতুন করে নামিয়ে আবার দিন।',
+  'no-encryption': 'এই কম্পিউটারে কী নিরাপদে (এনক্রিপ্ট করে) রাখা যাচ্ছে না, তাই রাখা হয়নি।',
+  'no-key': 'এই কম্পিউটারে নোটিফিকেশন কী রাখা নেই। "নোটিফিকেশন পাঠান" পাতায় কী ফাইলটা একবার বাছাই করুন।',
+  'key-refused': 'Google কী-টা নিচ্ছে না (মুছে ফেলা হয়েছে বা ভুল)। Firebase থেকে নতুন কী নামিয়ে আবার বাছাই করুন।',
+  'bad-request': 'নোটিফিকেশনের লেখায় সমস্যা। শিরোনাম আর লেখা ছোট করে আবার চেষ্টা করুন।',
+};
 
-async function postWithRetry(body: unknown): Promise<unknown> {
-  let last: unknown;
-  for (let i = 0; i < PUSH.tries; i++) {
-    try {
-      return await postExpo('send', body);
-    } catch (e) {
-      last = e;
-      const st = e instanceof ExpoHttpError ? e.status : -1;
-      // Network trouble (0), too many (429) or Expo's own trouble (5xx): wait and try again. Anything else won't change.
-      if (!(st === 0 || st === 429 || st >= 500)) break;
-      if (i < PUSH.tries - 1) await sleep(2000 * (i + 1));
-    }
-  }
-  throw last;
-}
-
-/** Plain Bangla for one of Expo's error names. */
-export function expoErrorText(code: string): string {
-  switch (code) {
-    case 'InvalidCredentials':
-      return 'Expo-তে Firebase-এর FCM চাবি এখনো দেওয়া হয়নি, তাই ফোনে যায়নি। একবারের কাজ: Firebase কনসোল থেকে service account চাবি নিয়ে expo.dev-এর প্রজেক্ট rannashikhun → Credentials → Android-এ "FCM V1 service account key" হিসেবে দিন।';
-    case 'MessageTooBig':
-      return 'বার্তাটা বেশি বড়। ছোট করে আবার পাঠান।';
-    case 'MessageRateExceeded':
-      return 'খুব দ্রুত অনেক পাঠানো হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।';
-    case 'DeviceNotRegistered':
-      return 'কিছু ফোনে অ্যাপ আর নেই, সেগুলোর ঠিকানা মুছে দেওয়া হয়েছে।';
-    default:
-      return code ? `Expo জানিয়েছে: ${code}` : '';
+class PushSendError extends Error {
+  code: string;
+  constructor(code: string) {
+    super(KEY_ERROR[code] || code);
+    this.code = code;
   }
 }
 
 /** Plain Bangla for a send that broke. */
 export function pushErrorText(e: unknown): string {
-  if (e instanceof ExpoHttpError) {
-    if (e.status === 0) return 'Expo-র সার্ভারে পৌঁছানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।';
-    if (e.status === 429) return 'Expo এখন বেশি অনুরোধ নিচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।';
-    if (e.status >= 500) return 'Expo-র সার্ভারে এখন সমস্যা। একটু পরে আবার চেষ্টা করুন।';
-    return `Expo নোটিফিকেশনটি নেয়নি (${e.status})।`;
-  }
   const msg = e instanceof Error ? e.message : String(e);
-  if (/permission|insufficient/i.test(msg)) return 'ফোনের ঠিকানাগুলো পড়ার অনুমতি নেই। Firestore রুলসে pushTokens অংশটি এখনো প্রকাশ হয়নি, অথবা এই অ্যাকাউন্ট অ্যাডমিন নয়।';
+  if (/permission|insufficient/i.test(msg)) return 'ডাটাবেসের অনুমতি নেই। Firestore রুলসে নোটিফিকেশনের অংশগুলো (pushTokens, pushQueue) এখনো প্রকাশ হয়নি, অথবা এই অ্যাকাউন্ট অ্যাডমিন নয়।';
   return msg;
 }
 
@@ -247,11 +217,11 @@ export async function readTargets(now = Date.now()): Promise<PushTarget[]> {
   const out: PushTarget[] = [];
   for (const d of snap.docs) {
     const x = d.data();
-    if (!isExpoToken(x.expoToken) || seen.has(x.expoToken)) continue;
+    if (!isFcmToken(x.fcmToken) || seen.has(x.fcmToken)) continue;
     const ls = x.lastSeen && typeof x.lastSeen.toMillis === 'function' ? (x.lastSeen.toMillis() as number) : 0;
     if (ls && ls < oldest) continue;
-    seen.add(x.expoToken);
-    out.push({ id: d.id, token: x.expoToken });
+    seen.add(x.fcmToken);
+    out.push({ id: d.id, token: x.fcmToken });
   }
   return out;
 }
@@ -273,43 +243,30 @@ export const recipientsText = (n: number | null) =>
       ? 'এখনো কোনো ফোন নোটিফিকেশনের জন্য যুক্ত হয়নি'
       : `প্রায় ${toBn(n)}টি ফোন`;
 
-type Ticket = { status?: string; id?: string; message?: string; details?: { error?: string } };
-
-/** Sends to the given phones, 100 at a time; deletes the addresses of phones that no longer have the app. */
+/** Sends to the given phones from this PC; deletes the tokens of phones that no longer have the app. */
 export async function sendToTargets(m: PushMessage, targets: PushTarget[]): Promise<PushResult> {
   const problems = pushProblems(m);
   if (problems.length) throw new Error(problems.join(' '));
+  const b = desktopBridge();
+  if (!b?.fcmSend) throw new PushSendError('no-key');
+  const data = fcmData(m);
   let sent = 0;
   let failed = 0;
+  let problem = '';
   const dead: string[] = [];
-  const reasons = new Map<string, number>();
-  const note = (code: string, n: number) => reasons.set(code, (reasons.get(code) || 0) + n);
   for (let i = 0; i < targets.length; i += PUSH.batch) {
     const part = targets.slice(i, i + PUSH.batch);
-    let tickets: Ticket[] = [];
-    try {
-      const res = (await postWithRetry(part.map((t) => expoMessage(m, t.token)))) as { data?: Ticket[]; errors?: { code?: string }[] } | null;
-      tickets = res && Array.isArray(res.data) ? res.data : [];
-      const whole = res?.errors?.[0]?.code;
-      if (!tickets.length && whole) note(whole, 0);
-    } catch (e) {
-      // The first request failing means nothing went: say why. Later ones count as failed and the rest goes on.
-      if (sent === 0 && failed === 0) throw e;
-      failed += part.length;
-      note('network', part.length);
-      continue;
+    const r = await b.fcmSend({ tokens: part, data });
+    // The key missing or refused on the first part means nothing went: say why.
+    if (r.error && sent === 0 && failed === 0 && r.sent === 0) throw new PushSendError(r.error);
+    sent += r.sent;
+    failed += r.failed;
+    dead.push(...r.dead);
+    if (r.error) {
+      problem = KEY_ERROR[r.error] || r.error;
+      failed += targets.length - i - part.length;
+      break;
     }
-    part.forEach((t, k) => {
-      const tk = tickets[k];
-      if (tk?.status === 'ok') sent++;
-      else {
-        failed++;
-        const code = tk?.details?.error || '';
-        if (code === 'DeviceNotRegistered') dead.push(t.id);
-        else note(code || 'unknown', 1);
-      }
-    });
-    if (i + PUSH.batch < targets.length) await sleep(PUSH.gapMs);
   }
   let removed = 0;
   for (const id of dead) {
@@ -320,12 +277,6 @@ export async function sendToTargets(m: PushMessage, targets: PushTarget[]): Prom
       /* rules may not allow it yet; it is tried again on the next send */
     }
   }
-  const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0];
-  const problem = !top
-    ? ''
-    : top[0] === 'network'
-      ? 'কিছু ফোনে পাঠানোর সময় ইন্টারনেট বা Expo-র সমস্যা হয়েছিল।'
-      : expoErrorText(top[0] === 'unknown' ? '' : top[0]) || 'কিছু ফোনে যায়নি।';
   return { sent, failed, removed, problem };
 }
 
@@ -404,6 +355,17 @@ export function limitProblem(items: PushLogItem[], source: PushSource, now = Dat
   return null;
 }
 
+async function writeLocal(m: PushMessage, source: PushSource, sentAtMs: number, r: PushResult) {
+  const by = fb().auth.currentUser?.email || '';
+  const item: PushLogItem = { id: `local-${sentAtMs}`, kind: m.kind, source, title: m.title.trim(), body: m.body.trim(), recipeId: m.recipeId || '', sentAtMs, by, sent: r.sent, failed: r.failed, removed: r.removed };
+  try {
+    const list = [item, ...(await localLog())].slice(0, 50);
+    await AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+  } catch {
+    /* only the limits on this device need it */
+  }
+}
+
 async function writeLog(m: PushMessage, source: PushSource, sentAtMs: number, r: PushResult, extra: { recipeCount?: number } = {}) {
   const { db, auth } = fb();
   const by = auth.currentUser?.email || '';
@@ -447,22 +409,192 @@ async function writeLog(m: PushMessage, source: PushSource, sentAtMs: number, r:
   }
 }
 
+/** Can this device send right now (a Windows admin app with the key)? */
+export async function canSendNow(): Promise<boolean> {
+  return !!(await keyStatus())?.ok;
+}
+
 /**
- * Checks the limit, reads the phones (unless given), sends and logs. Throws with plain Bangla when the limit
- * stops it, no phone is there, or the very first request fails.
+ * Checks the limit, then: on a PC with the key, reads the phones (unless given), sends and logs; anywhere else,
+ * leaves a send request for a PC with the key. Throws with plain Bangla when the limit stops it, no phone is
+ * there, or the key is missing or refused.
  */
-export async function sendPush(m: PushMessage, source: PushSource, opts: { targets?: PushTarget[]; recipeCount?: number } = {}): Promise<PushResult> {
+export async function sendPush(m: PushMessage, source: PushSource, opts: { targets?: PushTarget[]; recipeCount?: number } = {}): Promise<PushOutcome> {
   const problems = pushProblems(m);
   if (problems.length) throw new Error(problems.join(' '));
   const { items } = await recentSends();
   const why = limitProblem(items, source);
   if (why) throw new Error(why);
+  if (!(await canSendNow())) {
+    const id = await queueRequest(m);
+    await writeLocal(m, source, Date.now(), { sent: 0, failed: 0, removed: 0, problem: '' });
+    return { mode: 'queued', id };
+  }
   const targets = opts.targets ?? (await readTargets());
   if (!targets.length) throw new Error('এখনো কোনো ফোন নোটিফিকেশনের জন্য যুক্ত হয়নি, তাই পাঠানোর কেউ নেই।');
   const at = Date.now();
   const r = await sendToTargets(m, targets);
   await writeLog(m, source, at, r, { recipeCount: opts.recipeCount });
-  return r;
+  return { mode: 'sent', result: r };
+}
+
+export const QUEUED_TEXT = 'পাঠানোর অনুরোধ জমা হয়েছে। পিসির অ্যাডমিন অ্যাপ (যেখানে নোটিফিকেশন কী রাখা) খোলা থাকলে সাথে সাথে চলে যাবে, না হলে পরের বার খুললে।';
+
+export function outcomeText(o: PushOutcome): string {
+  return o.mode === 'queued' ? QUEUED_TEXT : resultText(o.result);
+}
+
+// ---- send requests (pushQueue) ----
+
+export type RequestStatus = 'pending' | 'sending' | 'sent' | 'failed';
+
+export interface PushRequest {
+  id: string;
+  kind: PushKind;
+  title: string;
+  message: string;
+  status: RequestStatus;
+  createdAtMs: number;
+  sentCount: number;
+  failCount: number;
+  removedCount: number;
+  error: string;
+}
+
+export const REQUEST_STATUS: Record<RequestStatus, string> = {
+  pending: 'পিসির অপেক্ষায়',
+  sending: 'পাঠানো হচ্ছে',
+  sent: 'পাঠানো হয়েছে',
+  failed: 'যায়নি',
+};
+
+/** Leaves a request for a PC with the key (the recipe id is stored as the app knows it). */
+export async function queueRequest(m: PushMessage): Promise<string> {
+  const { db, auth } = fb();
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('আগে সাইন ইন করুন।');
+  const p = tapPayload(m);
+  const ref = await addDoc(collection(db, PUSH.queueCollection), {
+    kind: m.kind,
+    title: m.title.trim(),
+    message: m.body.trim(),
+    ...(p.recipeId ? { recipeId: p.recipeId } : {}),
+    ...(p.postId ? { postId: p.postId } : {}),
+    ...(p.url ? { url: p.url } : {}),
+    status: 'pending',
+    createdBy: uid,
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+function toRequest(id: string, x: Record<string, unknown>): PushRequest {
+  const at = x.createdAt as Timestamp | undefined;
+  return {
+    id,
+    kind: (PUSH_KINDS.includes(x.kind as PushKind) ? x.kind : 'notice') as PushKind,
+    title: str(x.title, 100),
+    message: str(x.message, 400),
+    status: (['pending', 'sending', 'sent', 'failed'].includes(x.status as string) ? x.status : 'pending') as RequestStatus,
+    createdAtMs: at && typeof at.toMillis === 'function' ? at.toMillis() : 0,
+    sentCount: num(x.sentCount),
+    failCount: num(x.failCount),
+    removedCount: num(x.removedCount),
+    error: str(x.error, 500),
+  };
+}
+
+/** The newest requests, live. Returns the stop function. */
+export function watchRequests(n: number, cb: (items: PushRequest[] | null) => void): () => void {
+  try {
+    return onSnapshot(
+      query(collection(fb().db, PUSH.queueCollection), orderBy('createdAt', 'desc'), limit(n)),
+      (snap) => cb(snap.docs.map((d) => toRequest(d.id, d.data()))),
+      () => cb(null)
+    );
+  } catch {
+    cb(null);
+    return () => undefined;
+  }
+}
+
+/** Takes one pending request for this PC (so two PCs never both send it). false when someone else took it. */
+async function claim(id: string): Promise<boolean> {
+  const { db, auth } = fb();
+  const ref = doc(db, PUSH.queueCollection, id);
+  return runTransaction(db, async (tx) => {
+    const cur = await tx.get(ref);
+    if (!cur.exists() || cur.data().status !== 'pending') return false;
+    tx.update(ref, { status: 'sending', claimedBy: auth.currentUser?.uid || '', claimedAt: serverTimestamp() });
+    return true;
+  });
+}
+
+/** Sends one request (already claimed) and writes the result back. */
+async function sendRequest(r: PushRequest & { recipeId?: string; postId?: string; url?: string }): Promise<void> {
+  const ref = doc(fb().db, PUSH.queueCollection, r.id);
+  const m: PushMessage = { kind: r.kind, title: r.title, body: r.message, recipeId: r.recipeId, appId: true, postId: r.postId, url: r.url };
+  try {
+    const targets = await readTargets();
+    const res = targets.length ? await sendToTargets(m, targets) : { sent: 0, failed: 0, removed: 0, problem: 'এখনো কোনো ফোন যুক্ত হয়নি।' };
+    await updateDoc(ref, {
+      status: res.sent > 0 || (!targets.length && !res.failed) ? 'sent' : 'failed',
+      sentAt: serverTimestamp(),
+      sentCount: res.sent,
+      failCount: res.failed,
+      removedCount: res.removed,
+      ...(res.problem ? { error: res.problem.slice(0, 500) } : {}),
+    });
+    await writeLog(m, r.kind === 'recipe' ? 'auto' : 'manual', Date.now(), res);
+  } catch (e) {
+    await updateDoc(ref, { status: 'failed', sentAt: serverTimestamp(), error: pushErrorText(e).slice(0, 500) }).catch(() => undefined);
+  }
+}
+
+/**
+ * On a Windows admin app with the key: sends pending requests as they come in, one at a time. Returns the stop
+ * function (does nothing elsewhere).
+ */
+export function startQueueWorker(onSent?: (r: PushRequest) => void): () => void {
+  let stopped = false;
+  let unsub: () => void = () => undefined;
+  const busy = new Set<string>();
+  let chain: Promise<void> = Promise.resolve();
+  let started = false;
+  const tryStart = async () => {
+    if (started || stopped || !(await canSendNow()) || stopped) return;
+    started = true;
+    try {
+      unsub = onSnapshot(
+        query(collection(fb().db, PUSH.queueCollection), where('status', '==', 'pending'), limit(20)),
+        (snap) => {
+          for (const d of snap.docs) {
+            if (busy.has(d.id)) continue;
+            busy.add(d.id);
+            const x = d.data();
+            const r = { ...toRequest(d.id, x), recipeId: str(x.recipeId, 200) || undefined, postId: str(x.postId, 200) || undefined, url: str(x.url, 500) || undefined };
+            chain = chain.then(async () => {
+              if (stopped || !(await canSendNow())) return;
+              if (!(await claim(d.id).catch(() => false))) return;
+              await sendRequest(r);
+              onSent?.(r);
+            });
+          }
+        },
+        () => undefined
+      );
+    } catch {
+      /* rules not published yet */
+    }
+  };
+  // The key may be picked later in this session: look again every minute until it is there.
+  void tryStart();
+  const timer = setInterval(() => void tryStart(), 60_000);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    unsub();
+  };
 }
 
 // ---- new recipes ----
@@ -523,10 +655,9 @@ export async function notifyNewRecipes(
   const base = newRecipeMessage(recipes);
   if (!base) return null;
   const m = opts.message ? { ...base, title: opts.message.title, body: opts.message.body } : base;
-  if (!canSendHere()) return { sent: false, text: 'নোটিফিকেশন যায়নি: ব্রাউজার থেকে পাঠানো যায় না, Windows বা Android অ্যাডমিন অ্যাপ থেকে পাঠান।' };
   try {
-    const r = await sendPush(m, 'auto', { recipeCount: recipes.length });
-    return { sent: r.sent > 0, text: `নোটিফিকেশন "${m.title.trim()}": ${resultText(r)}` };
+    const o = await sendPush(m, 'auto', { recipeCount: recipes.length });
+    return { sent: o.mode === 'queued' || o.result.sent > 0, text: `নোটিফিকেশন "${m.title.trim()}": ${outcomeText(o)}` };
   } catch (e) {
     return { sent: false, text: `নোটিফিকেশন যায়নি: ${pushErrorText(e)}` };
   }

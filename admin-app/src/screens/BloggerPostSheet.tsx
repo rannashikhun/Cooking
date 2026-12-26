@@ -22,7 +22,7 @@ import { appNote, signalApp } from '../lib/data/appPulse';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
 import { disconnectGoogle, GoogleApiError, googleErrorText, tryQuietGoogleAccess, useGoogleAccount, useGoogleBrowserWait, cancelGoogleBrowserWait } from '../lib/googleAccess';
-import { autoRecipePushOn, canSendHere, newRecipeMessage, notifyNewRecipes, PUSH, pushProblems } from '../lib/push';
+import { autoRecipePushOn, newRecipeMessage, notifyNewRecipes, PUSH, pushProblems } from '../lib/push';
 import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, Toggle, useUi } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
@@ -372,9 +372,9 @@ export function BloggerPostSheet({
             value={notify}
             onChange={setNotify}
             hint={
-              canSendHere()
+              desktopBridge()
                 ? 'অ্যাপের সব ইউজারের ফোনে যাবে, রেসিপিটি সাইট আর অ্যাপে আসার পর। শুধু "Blogger-এ প্রকাশ করুন" চাপলে যাবে, খসড়ায় নয়।'
-                : 'ব্রাউজার থেকে নোটিফিকেশন পাঠানো যায় না। Windows বা Android অ্যাডমিন অ্যাপ থেকে প্রকাশ করলে যাবে।'
+                : 'অ্যাপের সব ইউজারের ফোনে যাবে, রেসিপিটি সাইট আর অ্যাপে আসার পর। এখান থেকে পাঠানোর অনুরোধ জমা হয়, পিসির অ্যাডমিন অ্যাপ খোলা থাকলে চলে যায়।'
             }
           />
           {notify ? (

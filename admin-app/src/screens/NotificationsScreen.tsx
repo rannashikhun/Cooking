@@ -5,12 +5,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { PLAY_URL } from '../lib/blogger';
+import { desktopBridge } from '../lib/desktop';
 import { listRecipes, type RecipeCard } from '../lib/data/recipeData';
 import { bnDate, errText, toBn } from '../lib/format';
 import {
   autoRecipePushOn,
-  canSendHere,
+  KEY_ERROR,
+  keyStatus,
+  outcomeText,
+  REQUEST_STATUS,
+  watchRequests,
+  type PushRequest,
   countRecipients,
   KIND_LABEL,
   limitProblem,
@@ -21,7 +26,6 @@ import {
   readTargets,
   recentSends,
   recipientsText,
-  resultText,
   sendPush,
   setAutoRecipePush,
   type PushKind,
@@ -33,7 +37,7 @@ import type { SectionProps } from './Shell';
 
 const DEFAULTS: Record<PushKind, { title: string; body: string; url: string }> = {
   notice: { title: '', body: '', url: '' },
-  update: { title: 'অ্যাপের নতুন ভার্সন এসেছে', body: 'Play Store থেকে রান্না শিখুন আপডেট করে নিন, নতুন সুবিধাগুলো পেয়ে যাবেন।', url: PLAY_URL },
+  update: { title: 'অ্যাপের নতুন ভার্সন এসেছে', body: 'Play Store থেকে রান্না শিখুন আপডেট করে নিন, নতুন সুবিধাগুলো পেয়ে যাবেন।', url: '' },
   recipe: { title: '', body: '', url: '' },
   tip: { title: 'নতুন রান্নার টিপস', body: 'রান্না আরও সহজ করার নতুন টিপস এসেছে। অ্যাপে দেখে নিন।', url: '' },
   blog: { title: 'নতুন ব্লগ পোস্ট', body: 'রান্না শিখুন-এ নতুন লেখা এসেছে। অ্যাপে পড়ে নিন।', url: '' },
@@ -84,7 +88,11 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
-  const sendable = sample ? true : canSendHere();
+  // This PC's key (Windows only): undefined while looking, null on Android (sends become requests).
+  const pc = sample ? false : !!desktopBridge()?.fcmKeyStatus;
+  const [key, setKey] = useState<{ ok: boolean; email?: string } | null | undefined>(sample ? null : undefined);
+  const [requests, setRequests] = useState<PushRequest[] | null>(null);
+  const direct = !!key?.ok;
 
   const loadHistory = useCallback(async () => {
     if (sample) return;
@@ -98,7 +106,36 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
     void loadHistory();
     void countRecipients().then(setRecipients);
     void autoRecipePushOn().then(setAuto);
+    void keyStatus().then(setKey);
   }, [loadHistory, sample]);
+
+  // Requests waiting for (or sent by) a PC with the key, live.
+  useEffect(() => {
+    if (sample) return;
+    return watchRequests(8, setRequests);
+  }, [sample]);
+
+  const pickKey = async () => {
+    const b = desktopBridge();
+    if (!b?.fcmKeyPick) return;
+    setErr('');
+    const r = await b.fcmKeyPick();
+    if (r.ok) {
+      setKey({ ok: true, email: r.email });
+      ui.toast('নোটিফিকেশন কী এই কম্পিউটারে রাখা হয়েছে।');
+    } else if (KEY_ERROR[r.error]) setErr(KEY_ERROR[r.error]);
+  };
+
+  const dropKey = async () => {
+    const ok = await ui.confirm({
+      title: 'এই কম্পিউটার থেকে কী মুছবেন?',
+      message: 'তারপর এই কম্পিউটার থেকে নোটিফিকেশন যাবে না, অনুরোধ জমা হবে। আবার পাঠাতে কী ফাইলটা আবার বাছাই করতে হবে। Firebase-এ কী-টা নিজে বাতিল হয় না।',
+      ok: 'মুছুন',
+    });
+    if (!ok) return;
+    await desktopBridge()?.fcmKeyDelete?.();
+    setKey(await keyStatus());
+  };
 
   // The recipe list for "নতুন রেসিপি": the newest ones, or those whose name starts with the search.
   useEffect(() => {
@@ -138,7 +175,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
     kind,
     title,
     body,
-    url: kind === 'notice' || kind === 'update' ? url.trim() || undefined : undefined,
+    url: kind === 'notice' ? url.trim() || undefined : undefined,
     recipeId: kind === 'recipe' ? recipe?.id : undefined,
     isPremium: kind === 'recipe' ? !!recipe?.isPremium : undefined,
   };
@@ -146,37 +183,46 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
   const waitWhy = limitProblem(history, 'manual');
 
   const send = async () => {
-    if (sample || problems.length || waitWhy || !sendable) return;
+    if (sample || problems.length || waitWhy) return;
     setErr('');
     setDone('');
-    // The phones are read once here: the exact count goes in the question, and the same list is used to send.
-    setBusy('ফোনের তালিকা পড়া হচ্ছে…');
+    // With the key here, the phones are read once: the exact count goes in the question and the same list is sent.
     let targets;
-    try {
-      targets = await readTargets();
-    } catch (e) {
+    let count: number | null;
+    if (direct) {
+      setBusy('ফোনের তালিকা পড়া হচ্ছে…');
+      try {
+        targets = await readTargets();
+      } catch (e) {
+        setBusy('');
+        return setErr(pushErrorText(e));
+      }
       setBusy('');
-      return setErr(pushErrorText(e));
+      count = targets.length;
+      setRecipients(count);
+      if (!count) return setErr('এখনো কোনো ফোন নোটিফিকেশনের জন্য যুক্ত হয়নি, তাই পাঠানোর কেউ নেই।');
+    } else {
+      count = await countRecipients();
+      setRecipients(count);
     }
-    setBusy('');
-    setRecipients(targets.length);
-    if (!targets.length) return setErr('এখনো কোনো ফোন নোটিফিকেশনের জন্য যুক্ত হয়নি, তাই পাঠানোর কেউ নেই।');
     const ok = await ui.confirm({
       title: 'সব অ্যাপ ইউজারকে পাঠাবেন?',
       message:
-        `যাবে: ${toBn(targets.length)}টি ফোনে।\n\n` +
+        `যাবে: ${direct ? `${toBn(count || 0)}টি ফোনে` : recipientsText(count)}।\n\n` +
         `শিরোনাম: ${title.trim()}\nবার্তা: ${body.trim()}` +
         (kind === 'recipe' && recipe ? `\nচাপলে খুলবে: ${recipe.title}` : msg.url ? `\nচাপলে খুলবে: ${msg.url}` : '') +
+        (direct ? '' : '\n\nএখান থেকে পাঠানোর অনুরোধ জমা হবে, পিসির অ্যাডমিন অ্যাপ (যেখানে কী রাখা) খোলা থাকলে চলে যাবে।') +
         '\n\nপাঠানোর পর আর ফেরানো যায় না।',
       ok: 'হ্যাঁ, পাঠান',
     });
     if (!ok) return;
-    setBusy('পাঠানো হচ্ছে…');
+    setBusy(direct ? 'পাঠানো হচ্ছে…' : 'অনুরোধ জমা হচ্ছে…');
     try {
-      const r = await sendPush(msg, 'manual', { targets });
-      setDone(resultText(r));
-      ui.toast(r.sent ? 'নোটিফিকেশন পাঠানো হয়েছে।' : 'নোটিফিকেশন যায়নি।', r.sent ? 'ok' : 'error');
-      if (r.sent) pickKind(kind);
+      const o = await sendPush(msg, 'manual', { targets });
+      setDone(outcomeText(o));
+      const good = o.mode === 'queued' || o.result.sent > 0;
+      ui.toast(o.mode === 'queued' ? 'অনুরোধ জমা হয়েছে।' : good ? 'নোটিফিকেশন পাঠানো হয়েছে।' : 'নোটিফিকেশন যায়নি।', good ? 'ok' : 'error');
+      if (good) pickKind(kind);
       await loadHistory();
     } catch (e) {
       setErr(pushErrorText(e));
@@ -199,11 +245,35 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
               যাবে: {recipients === undefined ? '…' : recipientsText(recipients)}
             </T>
             <Muted size={12}>
-              যারা অ্যাপে নোটিফিকেশন চালু রেখেছেন, শুধু তাদের ফোনে যায়। পাঠানো হয় Expo-র বিনা খরচের পুশ সেবা দিয়ে, কোনো গোপন চাবি এই সফটওয়্যারে রাখা হয় না। প্রতিবার পাঠাতে প্রতিটি ফোনের জন্য Firebase-এর একটি read লাগে।
+              যারা অ্যাপে নোটিফিকেশন চালু রেখেছেন, শুধু তাদের ফোনে যায়, সরাসরি Firebase দিয়ে। প্রতিবার পাঠাতে প্রতিটি ফোনের জন্য Firebase-এর একটি read লাগে।
             </Muted>
           </View>
         </Row>
-        {!sendable ? <Note tone="warn" text="ব্রাউজার থেকে নোটিফিকেশন পাঠানো যায় না। Windows বা Android অ্যাডমিন অ্যাপ থেকে পাঠান।" /> : null}
+        {pc ? (
+          <View style={{ marginTop: 10, gap: 6 }}>
+            <T size={14} weight="semibold">
+              নোটিফিকেশন কী (শুধু এই কম্পিউটারে)
+            </T>
+            {key === undefined ? (
+              <Muted size={12}>দেখা হচ্ছে…</Muted>
+            ) : key?.ok ? (
+              <Note tone="ok" text={`কী রাখা আছে (${key.email})। এই কম্পিউটার থেকে সরাসরি যাবে, আর মোবাইলের অ্যাডমিন অ্যাপের অনুরোধগুলোও এই অ্যাপ খোলা থাকলে এখান থেকে যাবে।`} />
+            ) : (
+              <Note
+                tone="warn"
+                text='Firebase থেকে নামানো service account কী ফাইলটা (.json) একবার বাছাই করুন। ফাইলটা পুরো Firebase-এর চাবি: এটা শুধু এই কম্পিউটারে Windows-এর এনক্রিপশনে রাখা হয়, অন্য কোথাও যায় না। মূল ফাইলটা পরে নিরাপদ জায়গায় সরিয়ে রাখুন।'
+              />
+            )}
+            <Row gap={8} wrap>
+              <Btn small kind={key?.ok ? 'secondary' : 'primary'} icon="key" label={key?.ok ? 'অন্য কী বাছাই করুন' : 'কী ফাইল বাছাই করুন'} onPress={() => void pickKey()} />
+              {key?.ok ? <Btn small kind="ghost" icon="trash-2" label="কী মুছে ফেলুন" onPress={() => void dropKey()} /> : null}
+            </Row>
+          </View>
+        ) : (
+          <Muted size={12} style={{ marginTop: 8 }}>
+            এই অ্যাপে Firebase কী রাখা হয় না। এখান থেকে পাঠালে অনুরোধ জমা হয়, পিসির অ্যাডমিন অ্যাপ (যেখানে কী রাখা) খোলা থাকলে সাথে সাথে চলে যায়। নিচে প্রতিটি অনুরোধের অবস্থা দেখা যাবে।
+          </Muted>
+        )}
       </Card>
 
       <Card style={{ marginBottom: 12 }}>
@@ -258,8 +328,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
         ) : null}
         {kind === 'update' ? (
           <>
-            <Field label="Play Store লিংক" value={url} onChange={setUrl} placeholder="https://play.google.com/…" />
-            <Muted size={12}>সাথে "কাস্টমাইজ" পাতায় অ্যাপ আপডেটের সর্বশেষ ভার্সন কোডও বাড়িয়ে দিন, তাহলে যারা নোটিফিকেশন দেখেননি তারাও অ্যাপে "আপডেট করুন" দেখবেন।</Muted>
+            <Muted size={12}>চাপলে অ্যাপের Play Store পাতা খুলবে। সাথে "কাস্টমাইজ" পাতায় অ্যাপ আপডেটের সর্বশেষ ভার্সন কোডও বাড়িয়ে দিন, তাহলে যারা নোটিফিকেশন দেখেননি তারাও অ্যাপে "আপডেট করুন" দেখবেন।</Muted>
           </>
         ) : null}
 
@@ -272,7 +341,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
         {done ? <Note tone="ok" text={done} /> : null}
         {busy ? <Note text={busy} /> : null}
         <Row style={{ justifyContent: 'flex-end', marginTop: 10 }}>
-          <Btn label="সব ইউজারকে পাঠান" icon="send" busy={!!busy} disabled={!!problems.length || !!waitWhy || !sendable} onPress={() => void send()} />
+          <Btn label="সব ইউজারকে পাঠান" icon="send" busy={!!busy} disabled={!!problems.length || !!waitWhy || key === undefined} onPress={() => void send()} />
         </Row>
         <Muted size={12}>
           ইউজার যেন বিরক্ত না হন, তাই হাতে লেখা নোটিফিকেশন দিনে {toBn(PUSH.limits.manualPerDay)}টি, আর দুটোর মাঝে অন্তত {toBn(PUSH.limits.manualGapMin)} মিনিট।
@@ -287,6 +356,27 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
           hint={`"সাইট ও অ্যাপে পাঠান" বা খসড়া প্রকাশে নতুন রেসিপি সাইটে উঠলে একটি নোটিফিকেশন যায় (একসাথে অনেকগুলো হলে একটিই)। প্রকাশের আগে প্রশ্নে লেখা থাকে। দিনে সর্বোচ্চ ${toBn(PUSH.limits.autoPerDay)}টি। এই সুইচ শুধু এই ফোন বা কম্পিউটারের জন্য।`}
         />
       </Card>
+
+      {requests && requests.length ? (
+        <Card style={{ marginBottom: 12 }}>
+          <H2>পাঠানোর অনুরোধ</H2>
+          {requests.map((r) => (
+            <View key={r.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border, alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <T size={14} weight="semibold" numberOfLines={1}>
+                  {r.title}
+                </T>
+                <Muted size={11}>
+                  {r.createdAtMs ? bnDate(r.createdAtMs, true) : 'এইমাত্র'} · {KIND_LABEL[r.kind]}
+                  {r.status === 'sent' || r.status === 'failed' ? ` · ${toBn(r.sentCount)}টি ফোনে গেছে${r.failCount ? `, ${toBn(r.failCount)}টিতে যায়নি` : ''}` : ''}
+                  {r.error ? ` · ${r.error}` : ''}
+                </Muted>
+              </View>
+              <Badge label={REQUEST_STATUS[r.status]} tone={r.status === 'sent' ? 'green' : r.status === 'failed' ? 'red' : 'gold'} />
+            </View>
+          ))}
+        </Card>
+      ) : null}
 
       <Card>
         <H2 right={<Btn small kind="ghost" icon="refresh-cw" label="আবার দেখুন" onPress={() => void loadHistory()} />}>আগে যা পাঠানো হয়েছে</H2>
