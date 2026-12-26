@@ -1,62 +1,56 @@
-# Push notifications: the admin apps' side
+# Push notifications from the admin apps
 
-For the phone app's thread (mobile app, branch `mobile-app`). The admin apps (Android `com.rannashikhun.admin` and
-the Windows software, one codebase in `admin-app/src`) send the notifications; the free Spark plan has no Cloud
-Functions. Everything below that the app has to match lives in one object, `PUSH` in `admin-app/src/lib/push.ts`,
-so if `mobile/docs/PUSH_SENDING.md` says otherwise, only that object changes.
+Built 2026-12-26 on branch `claude/project-thread-fzc27t`, following the app's guide
+`mobile/docs/PUSH_SENDING.md` (branch `mobile-app`). Code: `src/lib/push.ts`. Not live.
 
-## How the admin apps send (no secret in any build)
+## How it sends
 
-- Firebase Cloud Messaging HTTP v1: `POST https://fcm.googleapis.com/v1/projects/ranna-shikhun-app/messages:send`.
-- Authorization: an OAuth access token of the admin's **own Google account**, from the same Google connect the admin
-  apps already use for Blogger, with the extra scope `https://www.googleapis.com/auth/firebase.messaging`
-  (asked for only when a notification is first sent). Google accepts it when that account is an Owner or Firebase
-  Admin of `ranna-shikhun-app` (the role gives `cloudmessaging.messages.create`).
-- No service-account key anywhere: not in the APK, the EXE, the repo, or on the device. The PC keeps only the Google
-  refresh token it already kept, encrypted by Windows (Electron safeStorage); Android keeps it in Google Play services.
-- Topics, so one request reaches every phone and no device tokens are read (no Firestore reads per user).
-- A "অনুমতি পরীক্ষা" button sends with `validate_only: true` (Google checks everything, nothing reaches a phone).
+- Phones save their Expo push address in Firestore `pushTokens/{installId}` (app side).
+- An admin app reads the switched-on ones once per send:
+  `query(collection(db, 'pushTokens'), where('enabled', '==', true))`, skips empty or broken
+  addresses, duplicates and phones not seen for 90 days.
+- It posts them to `https://exp.host/--/api/v2/push/send` in batches of 100, 200 ms apart,
+  3 tries on network trouble, 429 or 5xx. Tickets with `DeviceNotRegistered` delete that
+  `pushTokens` document. The admin sees: sent, failed, removed, and a plain reason
+  (`InvalidCredentials` = the FCM key is not uploaded to Expo yet).
+- Android admin app: plain `fetch`. Windows admin app: the page asks the app shell
+  (`windows/electron/main.cjs`, `ipcMain.handle('expo-push')`, `net.fetch`), which accepts only
+  the `send` and `getReceipts` addresses. A plain browser can't send.
 
-## What the app needs to do (proposal; tell us if you chose differently)
+| kind | data | channelId |
+|---|---|---|
+| recipe | `{ type: 'recipe', recipeId }` | recipes |
+| tip / blog | `{ type: 'tip' or 'blog' }` (opens the list) | recipes |
+| update | `{ type: 'update', url? }` url only `https://play.google.com/...` | updates |
+| notice | `{ type: 'notice', url? }` url `https://...` | notices |
 
-1. **Topics.** Every install subscribes to `all`. If the app lets users switch kinds off, it also subscribes to
-   `recipes`, `updates`, `notices` and unsubscribes from the ones turned off.
-   The admin apps send to the condition `'all' in topics || '<kind>' in topics` (FCM delivers once per phone).
-   Once the app uses the per-kind topics for opting out, set `PUSH.alsoAll = false` so the admin sends to the kind's
-   topic alone (otherwise `all` overrides the user's choice).
-2. **Android channel.** `android.notification.channel_id` is `default`. Create a channel with that id (high
-   importance), or tell us the id.
-3. **Message shape** (FCM v1 `message`):
-   ```json
-   {
-     "condition": "'all' in topics || 'recipes' in topics",
-     "notification": { "title": "নতুন রেসিপি: ডিম বিরিয়ানি", "body": "…", "image": "https://… (optional)" },
-     "data": {
-       "type": "recipe | update | notice",
-       "recipeId": "<Firestore id> (recipe only)",
-       "rsId": "<the id the app knows the recipe by = blog post data-rs-id> (recipe only)",
-       "url": "https://… (optional; for update it is the Play Store page)",
-       "sentAt": "<ms since 1970, as a string>"
-     },
-     "android": { "priority": "HIGH", "ttl": "86400s", "collapse_key": "recipe (recipe only)",
-                  "notification": { "channel_id": "default", "sound": "default", "image": "…" } }
-   }
-   ```
-   On tap: `type=recipe` opens the recipe by `rsId` (fall back to `recipeId`), `url` opens that page, otherwise the
-   app's home. Title is at most 65 characters, body at most 240.
-4. **Counting phones (optional).** If the app keeps one document per phone (proposed collection `pushTokens`), the
-   admin's preview shows "প্রায় N টি ফোন" with one aggregate count query. That needs `allow list: if isAdmin();` on
-   that collection. Without it the preview says "অ্যাপের সব ইউজার" and nothing breaks.
+`recipeId` is the id the app knows: free recipe = the blog's `data-rs-id` (`rsIdFor(firestoreId)`,
+lower case), premium = the Firestore id (the app keeps the Firestore id for premium ones).
 
-## When notifications go out
+## Security and cost
 
-- **By hand**: "নোটিফিকেশন পাঠান" page in both admin apps. Kinds: ঘোষণা (notice), নতুন ভার্সন (update, Play Store
-  link filled in), রেসিপি (pick one). Preview as on a phone, recipient count, and a confirm box before sending.
-  Limits: 5 a day, 10 minutes apart.
-- **By itself**: when a recipe goes live on the site for the first time from "সাইট ও অ্যাপে পাঠান" (a switch on
-  that sheet, on by default) or from publishing drafts (one notice for the whole batch: "৩টি নতুন রেসিপি এসেছে").
-  The publish confirm says a notification will go. At most 4 a day. A per-device switch on the notifications page
-  turns this off.
-- Every send is logged in `pushLog` (admins only) and on the device. Rules: `handoff/pushlog-rules.rules`, tested by
-  `handoff/pushlog-rules-test.mjs` (10/10 on the emulator). Not published; until it is, each device sees only its own
-  log and the limits count per device.
+- No secret anywhere: Expo's "Enhanced security" stays off, so a send needs no key. Nothing
+  secret is in the APK, the EXE, the repo or the device. The Google sign-in is not touched.
+- The sensitive thing is the list of phone addresses: with it, anyone could send to those
+  phones. The rules let only admins read it.
+- Each send costs one Firestore read per phone (2,000 phones = 2,000 of the 50,000 free daily
+  reads). The page's count uses one count query (1 read per 1,000 phones).
+
+## Guard rails
+
+- "নোটিফিকেশন পাঠান" page: preview, the exact number of phones in the confirm question, then
+  the result. By hand: 5 a day, 10 minutes apart. Automatic new-recipe: 4 a day, one per bulk
+  publish, after the app was told the recipe is live. Each device can turn the automatic one off.
+- Publish sheet ("সাইট ও অ্যাপে পাঠান"): a ticked box with editable title and text; it goes
+  only on a first publish to the site, not for drafts or updates.
+- Log: `pushLog/{id}` (admins only, written once) plus a copy on the device, so the limits hold
+  before the rules are published.
+
+## Not done yet (owner)
+
+1. Upload the FCM V1 service account key to expo.dev (guide section 1). Until then every send
+   reports `InvalidCredentials`.
+2. Publish the rules: the app's section 8b (`pushTokens`) and `handoff/pushlog-rules.rules`
+   (paste before "// 11. 30-Day Recycle Bin"). Checked on the emulator:
+   `handoff/pushlog-rules-test.mjs`, 17/17.
+3. A real send needs an installed app build with push, and that build's phones saving addresses.

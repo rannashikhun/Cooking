@@ -13,7 +13,7 @@
 import { blogIdFor, buildPostHtml, findPost, postLabels, postProblems, resolveImages, rsIdFor, savePost, TitleNotRestoredError } from '../blogger';
 import { normalizeSlug, slugFromTitle, slugProblem } from '../blogSlug';
 import { googleErrorText, googleToken } from '../googleAccess';
-import { autoRecipePushOn, notifyNewRecipes, pushErrorText } from '../push';
+import { autoRecipePushOn, notifyNewRecipes, type LiveRecipe } from '../push';
 import { signalApp } from './appPulse';
 import { readAppConfig } from './appConfigData';
 import { dismissRepoDraft, loadHidden, loadRepoDraft, removeHiddenInto, type DraftItem } from './draftData';
@@ -33,13 +33,6 @@ export interface BulkResult {
 }
 
 /** What a live recipe needs for the notification. */
-interface LiveRecipe {
-  id: string;
-  title: string;
-  imageUrl?: string;
-  isPremium?: boolean;
-}
-
 /** The English link name for a draft's post: its folder name when that works, else one made from the title. */
 function slugFor(d: DraftItem, title: string): string {
   if (d.kind === 'repo') {
@@ -121,7 +114,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
       slug: slug || undefined,
     });
     if (res.status !== 'LIVE') return notOnBlog(`Blogger পোস্টটি খসড়া হিসেবে রেখেছে`);
-    return { ok: true, title, url: res.url, premium, live: { id, title: saved.title, imageUrl: images.cover, isPremium: premium } };
+    return { ok: true, title, url: res.url, premium, live: { id, title: saved.title, isPremium: premium } };
   } catch (e) {
     if (e instanceof TitleNotRestoredError) {
       return {
@@ -130,7 +123,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
         url: e.post.url,
         warning: `বাংলা নাম বসানো যায়নি, ব্লগে নাম হিসেবে "${slug}" দেখাচ্ছে। রেসিপি পাতা থেকে "সাইট ও অ্যাপে পাঠান" চেপে আবার আপডেট করুন।`,
         premium,
-        live: { id, title: saved.title, imageUrl: images.cover, isPremium: premium },
+        live: { id, title: saved.title, isPremium: premium },
       };
     }
     return notOnBlog(googleErrorText(e, 'Blogger API'));
@@ -144,15 +137,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
 export async function publishDrafts(drafts: DraftItem[], onStep: (t: string) => void, onDone?: (d: DraftItem, r: PublishOutcome) => void): Promise<BulkResult> {
   onStep('Google অনুমতি দেখা হচ্ছে…');
   await googleToken();
-  // The notification permission is asked now, before anything is published, not after (it may show Google's page once).
-  let pushOff: string | null = null;
   const notify = await autoRecipePushOn();
-  if (notify) {
-    onStep('নোটিফিকেশনের অনুমতি দেখা হচ্ছে…');
-    await googleToken({ need: ['messaging'] }).catch((e) => {
-      pushOff = `নোটিফিকেশন যায়নি: ${pushErrorText(e)}`;
-    });
-  }
   onStep('ব্লগ খোঁজা হচ্ছে…');
   let bloggerUrl = '';
   try {
@@ -183,11 +168,8 @@ export async function publishDrafts(drafts: DraftItem[], onStep: (t: string) => 
   const appSent = anyLive || anyPremium ? await signalApp({ catalog: anyPremium }) : false;
   let push: BulkResult['push'] = null;
   if (notify && lives.length) {
-    if (pushOff) push = { sent: false, text: pushOff };
-    else {
-      onStep('অ্যাপ ইউজারদের নোটিফিকেশন পাঠানো হচ্ছে…');
-      push = await notifyNewRecipes(lives);
-    }
+    onStep('অ্যাপ ইউজারদের নোটিফিকেশন পাঠানো হচ্ছে…');
+    push = await notifyNewRecipes(lives);
   }
   return { items, appSent, push };
 }

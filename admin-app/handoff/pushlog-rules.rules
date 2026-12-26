@@ -1,13 +1,13 @@
     // ---- Push notifications sent from the admin apps (2026-12-26) ----
     // Paste under "match /databases/{database}/documents {" next to the other admin collections. Uses isAdmin()
-    // and incoming() from the same file. The send itself goes to Firebase Cloud Messaging, not Firestore; this is
+    // and incoming() from the same file. The send itself goes to Expo's push service, not Firestore; this is
     // only the log ("আগে যা পাঠানো হয়েছে" and the daily limits), written once and never changed.
     match /pushLog/{logId} {
       allow list, get: if isAdmin();
       allow create: if isAdmin() &&
-        incoming().keys().hasOnly(['kind', 'source', 'title', 'body', 'recipeId', 'recipeCount', 'sentAtMs', 'byUid', 'by', 'device', 'messageId']) &&
-        incoming().keys().hasAll(['kind', 'source', 'title', 'body', 'recipeId', 'sentAtMs', 'byUid', 'by', 'device', 'messageId']) &&
-        incoming().kind in ['recipe', 'update', 'notice'] &&
+        incoming().keys().hasOnly(['kind', 'source', 'title', 'body', 'recipeId', 'recipeCount', 'sentAtMs', 'byUid', 'by', 'device', 'sent', 'failed', 'removed']) &&
+        incoming().keys().hasAll(['kind', 'source', 'title', 'body', 'recipeId', 'sentAtMs', 'byUid', 'by', 'device', 'sent', 'failed', 'removed']) &&
+        incoming().kind in ['recipe', 'tip', 'blog', 'update', 'notice'] &&
         incoming().source in ['manual', 'auto'] &&
         incoming().title is string && incoming().title.size() <= 100 &&
         incoming().body is string && incoming().body.size() <= 300 &&
@@ -18,6 +18,8 @@
         incoming().byUid == request.auth.uid &&
         incoming().by is string && incoming().by.size() <= 160 &&
         incoming().device in ['pc', 'android', 'web'] &&
-        incoming().messageId is string && incoming().messageId.size() <= 200;
+        incoming().sent is int && incoming().sent >= 0 &&
+        incoming().failed is int && incoming().failed >= 0 &&
+        incoming().removed is int && incoming().removed >= 0;
       allow update, delete: if false;
     }

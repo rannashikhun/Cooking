@@ -7,6 +7,8 @@ export interface DesktopBridge {
   startGoogleLogin: (opts: { firebase: FirebaseWebConfig; purpose?: 'signin' | 'access'; scopes?: string[] }) => Promise<boolean>;
   cancelGoogleLogin: () => Promise<boolean>;
   appInfo: () => Promise<{ version: string }>;
+  /** POST to Expo's push service from the app shell (only send and getReceipts). */
+  expoPush?: (which: 'send' | 'getReceipts', body: unknown) => Promise<{ ok: boolean; status: number; json?: unknown; error?: string }>;
   /**
    * Google permission kept by the app shell (refresh token encrypted by Windows). Resolves null when there is none and
    * interactive is false; with interactive true it opens the browser to ask once.

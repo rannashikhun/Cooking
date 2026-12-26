@@ -21,8 +21,8 @@ import { readAppConfig } from '../lib/data/appConfigData';
 import { appNote, signalApp } from '../lib/data/appPulse';
 import type { RecipeBody, RecipeCard } from '../lib/data/recipeData';
 import { desktopBridge } from '../lib/desktop';
-import { disconnectGoogle, GoogleApiError, googleErrorText, googleToken, tryQuietGoogleAccess, useGoogleAccount, useGoogleBrowserWait, cancelGoogleBrowserWait } from '../lib/googleAccess';
-import { autoRecipePushOn, newRecipeMessage, notifyNewRecipes, pushErrorText } from '../lib/push';
+import { disconnectGoogle, GoogleApiError, googleErrorText, tryQuietGoogleAccess, useGoogleAccount, useGoogleBrowserWait, cancelGoogleBrowserWait } from '../lib/googleAccess';
+import { autoRecipePushOn, canSendHere, newRecipeMessage, notifyNewRecipes, PUSH, pushProblems } from '../lib/push';
 import { toBn } from '../lib/format';
 import { Badge, Btn, Card, Field, H2, Muted, Note, Row, Sheet, T, Toggle, useUi } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
@@ -75,7 +75,13 @@ export function BloggerPostSheet({
   useEffect(() => {
     void autoRecipePushOn().then(setNotify);
   }, []);
-  const notifyTitle = newRecipeMessage([{ id: card.id || 'x', title: card.title, isPremium: card.isPremium }])?.title || '';
+  // The notification's title and text, filled from the recipe; the person may change them before publishing.
+  const [pushText, setPushText] = useState(() => {
+    const m = newRecipeMessage([{ id: card.id || 'x', title: card.title, isPremium: card.isPremium }]);
+    return { title: m?.title || '', body: m?.body || '' };
+  });
+  const notifyTitle = pushText.title.trim();
+  const pushBad = pushProblems({ kind: 'recipe', recipeId: card.id || 'x', title: pushText.title, body: pushText.body });
   const [slug, setSlug] = useState(() => {
     const hint = normalizeSlug(slugHint || '');
     return hint && !slugProblem(hint) && !/^r-/.test(hint) ? hint : slugFromTitle(card.title);
@@ -176,6 +182,7 @@ export function BloggerPostSheet({
       if (bad) return ui.toast(bad, 'error');
       setSlug(finalSlug);
     }
+    if (publish && !live && notify && pushBad.length) return ui.toast(`নোটিফিকেশন: ${pushBad.join(' ')}`, 'error');
     if (publish || live) {
       const ok = await ui.confirm({
         title: live ? 'প্রকাশিত পোস্টটি বদলাবেন?' : 'ব্লগে সবার জন্য প্রকাশ করবেন?',
@@ -188,20 +195,15 @@ export function BloggerPostSheet({
       if (!ok) return;
     }
     setErr('');
-    // First time on the site: get the notification permission now (it may show Google's page once), not after.
+    // Sent only when this publish puts the recipe on the site for the first time, after the app was told.
     const sendPush = publish && !live && notify;
-    let pushErr = '';
-    if (sendPush) {
-      setBusy('নোটিফিকেশনের অনুমতি দেখা হচ্ছে…');
-      await googleToken({ need: ['messaging'] }).catch((e) => {
-        pushErr = `নোটিফিকেশন যায়নি: ${pushErrorText(e)}`;
-      });
-    }
-    const pushNow = async (coverUrl: string) => {
+    const pushNow = async () => {
       if (!sendPush) return null;
-      if (pushErr) return { sent: false, text: pushErr };
       setBusy('অ্যাপ ইউজারদের নোটিফিকেশন পাঠানো হচ্ছে…');
-      return notifyNewRecipes([{ id: card.id, title: card.title, imageUrl: coverUrl, isPremium: card.isPremium }], { chosen: true });
+      return notifyNewRecipes([{ id: card.id, title: card.title, isPremium: card.isPremium }], {
+        chosen: true,
+        message: { title: pushText.title, body: pushText.body },
+      });
     };
     let images;
     try {
@@ -227,7 +229,7 @@ export function BloggerPostSheet({
       });
       // Live on the blog (new or updated): tell open apps to look now. Premium also needs the Firebase list.
       const appSent = res.status === 'LIVE' ? await signalApp({ catalog: card.isPremium }) : undefined;
-      const push = res.status === 'LIVE' ? await pushNow(images.cover) : null;
+      const push = res.status === 'LIVE' ? await pushNow() : null;
       setPhase({ k: 'done', post: res, slug: finalSlug || undefined, appSent, push });
       if (publish && res.status !== 'LIVE') {
         setErr(`Blogger পোস্টটি নিয়েছে, কিন্তু প্রকাশ হয়নি (অবস্থা: ${STATUS[res.status] || res.status})। Blogger-এ গিয়ে পোস্টটি দেখে "Publish" চাপুন, তারপর এখানে "আবার খুঁজে দেখুন" চাপুন।`);
@@ -236,7 +238,7 @@ export function BloggerPostSheet({
     } catch (e) {
       if (e instanceof TitleNotRestoredError) {
         const appSent = await signalApp({ catalog: card.isPremium });
-        const push = await pushNow(images.cover);
+        const push = await pushNow();
         setPhase({ k: 'done', post: e.post, slug: finalSlug || undefined, appSent, push });
         setErr(
           `পোস্টটি ইংরেজি লিংকে প্রকাশ হয়েছে, কিন্তু বাংলা নাম বসানো যায়নি, তাই ব্লগে এখন নাম হিসেবে "${finalSlug}" দেখাচ্ছে। ` +
@@ -369,8 +371,19 @@ export function BloggerPostSheet({
             label="প্রকাশের পর অ্যাপ ইউজারদের নোটিফিকেশন পাঠান"
             value={notify}
             onChange={setNotify}
-            hint={notifyTitle ? `সবার ফোনে যাবে: "${notifyTitle}"। শুধু "Blogger-এ প্রকাশ করুন" চাপলে, খসড়ায় নয়।` : undefined}
+            hint={
+              canSendHere()
+                ? 'অ্যাপের সব ইউজারের ফোনে যাবে, রেসিপিটি সাইট আর অ্যাপে আসার পর। শুধু "Blogger-এ প্রকাশ করুন" চাপলে যাবে, খসড়ায় নয়।'
+                : 'ব্রাউজার থেকে নোটিফিকেশন পাঠানো যায় না। Windows বা Android অ্যাডমিন অ্যাপ থেকে প্রকাশ করলে যাবে।'
+            }
           />
+          {notify ? (
+            <>
+              <Field label="নোটিফিকেশনের শিরোনাম" value={pushText.title} onChange={(v) => setPushText((p) => ({ ...p, title: v }))} max={PUSH.max.title} />
+              <Field label="নোটিফিকেশনের লেখা" value={pushText.body} onChange={(v) => setPushText((p) => ({ ...p, body: v }))} multiline minHeight={64} max={PUSH.max.body} />
+              {pushBad.length ? <Note tone="warn" text={pushBad.join(' ')} /> : null}
+            </>
+          ) : null}
         </Card>
       ) : null}
 

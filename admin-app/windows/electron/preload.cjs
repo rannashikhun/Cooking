@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('rsAdmin', {
   googleAccessForget: () => ipcRenderer.invoke('google-access-forget'),
   cancelGoogleLogin: () => ipcRenderer.invoke('cancel-google-login'),
   appInfo: () => ipcRenderer.invoke('app-info'),
+  expoPush: (which, body) => ipcRenderer.invoke('expo-push', String(which), body),
   onGoogleToken: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('google-token', listener);

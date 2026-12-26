@@ -23,7 +23,7 @@
 // the person isn't asked again; it never goes to the screens, only short-lived
 // access tokens do. "সংযোগ বিচ্ছিন্ন করুন" deletes it and tells Google.
 
-const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage, net } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -317,8 +317,6 @@ const ALLOWED_SCOPES = [
   'https://www.googleapis.com/auth/blogger',
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/monitoring.read',
-  // Push notifications to the app's users, sent with the admin's own Google account (no service-account key).
-  'https://www.googleapis.com/auth/firebase.messaging',
 ];
 
 ipcMain.handle('start-google-login', (_event, opts) => {
@@ -566,6 +564,40 @@ ipcMain.handle('google-access-forget', async () => {
 });
 
 ipcMain.handle('app-info', () => ({ version: app.getVersion() }));
+
+// Push notifications to the phone app's users go through Expo's free push service. A page's own fetch to
+// exp.host can be stopped by the browser's cross-site check, so the screens hand the request to this process.
+// Only these two addresses, only JSON, only a bounded size; the answer goes back as JSON.
+const EXPO_PUSH_PATHS = { send: 'https://exp.host/--/api/v2/push/send', getReceipts: 'https://exp.host/--/api/v2/push/getReceipts' };
+ipcMain.handle('expo-push', async (_event, which, body) => {
+  const url = typeof which === 'string' && Object.prototype.hasOwnProperty.call(EXPO_PUSH_PATHS, which) ? EXPO_PUSH_PATHS[which] : '';
+  if (!url) return { ok: false, status: 0, error: 'not allowed' };
+  let text;
+  try {
+    text = JSON.stringify(body);
+  } catch {
+    return { ok: false, status: 0, error: 'bad body' };
+  }
+  if (!text || text.length > 600000) return { ok: false, status: 0, error: 'too big' };
+  try {
+    const res = await net.fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: text,
+    });
+    const raw = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      json = null;
+    }
+    return { ok: res.ok, status: res.status, json };
+  } catch (e) {
+    return { ok: false, status: 0, error: String((e && e.message) || e).slice(0, 300) };
+  }
+});
+
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
