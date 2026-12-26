@@ -12,6 +12,8 @@ import { loadConnection } from '../lib/connection';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { NotificationsScreen } from './NotificationsScreen';
+import { buildFcmBody, limitProblem, newRecipeMessage, pushProblems, type PushLogItem } from '../lib/push';
 import { replyMailto, type ContactMessage } from '../lib/data/contactData';
 import { Timestamp } from 'firebase/firestore';
 import { Feather } from '@expo/vector-icons';
@@ -181,7 +183,40 @@ function ContactCheck() {
   return <ContactMessagesScreen go={() => undefined} sample={SAMPLE_CONTACT} />;
 }
 
+/**
+ * show=notify: the "নোটিফিকেশন পাঠান" page with made-up history (reads and sends nothing), after checking the message
+ * the admin app would hand to Firebase and the sending limits.
+ */
+const NOW = Date.now();
+const SAMPLE_PUSH: PushLogItem[] = [
+  { id: 'p1', kind: 'recipe', source: 'auto', title: 'নতুন রেসিপি: ডিম বিরিয়ানি', body: 'রেসিপিটি এখন অ্যাপে।', recipeId: 'abc', sentAtMs: NOW - 3 * 60_000, by: 'rannashikhun@gmail.com', messageId: 'm1' },
+  { id: 'p2', kind: 'notice', source: 'manual', title: 'ঈদ মোবারক', body: 'সবাইকে ঈদের শুভেচ্ছা।', recipeId: '', sentAtMs: NOW - 4 * 60_000, by: 'rannashikhun@gmail.com', messageId: 'm2' },
+];
+
+function NotifyCheck() {
+  useEffect(() => {
+    const bad: string[] = [];
+    const m = newRecipeMessage([{ id: 'AbC123', title: 'ডিম বিরিয়ানি', imageUrl: 'https://example.com/a.jpg' }]);
+    const b = m ? (buildFcmBody(m) as { message: Record<string, unknown> & { data: Record<string, string>; android: { notification: { channel_id: string } } } }) : null;
+    if (!m || !b) bad.push('message');
+    else {
+      if (b.message.condition !== "'all' in topics || 'recipes' in topics") bad.push(`target=${String(b.message.condition)}`);
+      if (b.message.data.rsId !== 'abc123' || b.message.data.type !== 'recipe') bad.push('data');
+      if (b.message.android.notification.channel_id !== 'default') bad.push('channel');
+      if (Object.values(b.message.data).some((v) => typeof v !== 'string')) bad.push('data types');
+    }
+    const many = newRecipeMessage([{ id: 'a', title: 'এক' }, { id: 'b', title: 'দুই' }]);
+    if (!many || !many.title.startsWith('২টি')) bad.push('many');
+    if (!pushProblems({ kind: 'notice', title: '', body: 'x' }).length) bad.push('empty title allowed');
+    if (!limitProblem(SAMPLE_PUSH, 'manual', NOW)) bad.push('gap limit');
+    if (limitProblem(SAMPLE_PUSH, 'auto', NOW)) bad.push('auto limit');
+    console.log(bad.length ? `NOTIFYCHECK ERR ${bad.join(',')}` : 'NOTIFYCHECK OK');
+  }, []);
+  return <NotificationsScreen go={() => undefined} sample={{ history: SAMPLE_PUSH, recipients: 1234 }} />;
+}
+
 export function LayoutCheck({ show }: { show: string }) {
+  if (show === 'notify') return <NotifyCheck />;
   if (show === 'contact') return <ContactCheck />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;

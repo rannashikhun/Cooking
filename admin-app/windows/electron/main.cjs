@@ -317,6 +317,8 @@ const ALLOWED_SCOPES = [
   'https://www.googleapis.com/auth/blogger',
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/monitoring.read',
+  // Push notifications to the app's users, sent with the admin's own Google account (no service-account key).
+  'https://www.googleapis.com/auth/firebase.messaging',
 ];
 
 ipcMain.handle('start-google-login', (_event, opts) => {

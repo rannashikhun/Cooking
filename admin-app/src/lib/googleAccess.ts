@@ -4,6 +4,8 @@
  *  - Drive: keeping recipe photos that are stored inside the database, so Blogger can show them (scope drive.file,
  *    which only reaches files this app made)
  *  - Cloud Monitoring: reading Firestore's daily read/write counts (scope monitoring.read)
+ *  - Firebase Cloud Messaging: push notifications to app users (scope firebase.messaging). Asked for only when a
+ *    notification is sent, so the blog keeps working with the older permission until then (see googleToken's need).
  *
  * Signing in to the admin app does not change. Once the person connects a Google account here it stays connected,
  * so "সাইট ও অ্যাপে পাঠান" doesn't ask again:
@@ -25,9 +27,12 @@ export const SCOPES = {
   blogger: 'https://www.googleapis.com/auth/blogger',
   drive: 'https://www.googleapis.com/auth/drive.file',
   monitoring: 'https://www.googleapis.com/auth/monitoring.read',
+  messaging: 'https://www.googleapis.com/auth/firebase.messaging',
 } as const;
 export type ScopeKey = keyof typeof SCOPES;
-const ALL: ScopeKey[] = ['blogger', 'drive', 'monitoring'];
+/** Asked for every time. Others (messaging) are added only when a caller needs them. */
+const BASE: ScopeKey[] = ['blogger', 'drive', 'monitoring'];
+const scopeList = (need: ScopeKey[] = []) => [...new Set([...BASE, ...need])].map((k) => SCOPES[k]);
 
 /**
  * "Desktop app" OAuth clients (Google Cloud → APIs & Services → Credentials), by Firebase project id. Google treats
@@ -46,9 +51,12 @@ interface Held {
   token: string;
   until: number;
   email: string;
+  /** The permissions this token was asked for (and given). */
+  scopes: string[];
 }
+const covers = (h: Held | null, scopes: string[]) => !!h && h.until > Date.now() && scopes.every((x) => h.scopes.includes(x));
 let held: Held | null = null;
-let waiting: { p: Promise<Held>; interactive: boolean } | null = null;
+let waiting: { p: Promise<Held>; interactive: boolean; scopes: string[] } | null = null;
 
 /** Thrown when there is no saved permission and asking the person was not allowed. */
 export class GoogleNeedsAskError extends Error {
@@ -191,9 +199,8 @@ function inBrowser<T>(start: () => Promise<T>, onCancel?: () => void): Promise<T
 
 // ---- getting a token ----
 
-/** Ask Google for all three permissions at once, so the person is asked only once. */
-async function ask(interactive: boolean): Promise<Held> {
-  const scopes = ALL.map((k) => SCOPES[k]);
+/** Ask Google for the base permissions (plus any extra ones) at once, so the person is asked only once. */
+async function ask(interactive: boolean, scopes: string[]): Promise<Held> {
   const bridge = desktopBridge();
   if (bridge) {
     const client = desktopClient();
@@ -202,7 +209,7 @@ async function ask(interactive: boolean): Promise<Held> {
       const r = interactive ? await inBrowser(call) : await call();
       if (!r) throw new GoogleNeedsAskError();
       if (r.error !== undefined || !r.accessToken) throw new Error(r.error || 'Google থেকে অনুমতি পাওয়া যায়নি।');
-      return { token: r.accessToken, until: Date.now() + Math.max(60, Math.min(r.expiresIn || 3600, 3600) - 120) * 1000, email: r.email || '' };
+      return { token: r.accessToken, until: Date.now() + Math.max(60, Math.min(r.expiresIn || 3600, 3600) - 120) * 1000, email: r.email || '', scopes };
     }
     if (!interactive) throw new GoogleNeedsAskError();
     const { conn } = fb();
@@ -218,7 +225,7 @@ async function ask(interactive: boolean): Promise<Held> {
         clearTimeout(timer);
         off();
         if (!accessToken) reject(new Error('Google থেকে অনুমতি পাওয়া যায়নি।'));
-        else resolve({ token: accessToken, until: Date.now() + 55 * 60 * 1000, email: email || '' });
+        else resolve({ token: accessToken, until: Date.now() + 55 * 60 * 1000, email: email || '', scopes });
       });
       cleanup = () => {
         clearTimeout(timer);
@@ -244,7 +251,7 @@ async function ask(interactive: boolean): Promise<Held> {
     const res = user ? await reauthenticateWithPopup(user, provider).catch(() => signInWithPopup(auth, provider)) : await signInWithPopup(auth, provider);
     const cred = GoogleAuthProvider.credentialFromResult(res);
     if (!cred?.accessToken) throw new Error('Google থেকে অনুমতি পাওয়া যায়নি।');
-    return { token: cred.accessToken, until: Date.now() + 55 * 60 * 1000, email: res.user.email || '' };
+    return { token: cred.accessToken, until: Date.now() + 55 * 60 * 1000, email: res.user.email || '', scopes };
   }
   // Android: Google Play services keeps the signed-in account and the permissions it gave.
   const { conn } = fb();
@@ -273,39 +280,48 @@ async function ask(interactive: boolean): Promise<Held> {
   }
   const { accessToken } = await GoogleSignin.getTokens();
   if (!accessToken) throw new Error('Google থেকে অনুমতি পাওয়া যায়নি।');
-  return { token: accessToken, until: Date.now() + 50 * 60 * 1000, email: user.user.email };
+  return { token: accessToken, until: Date.now() + 50 * 60 * 1000, email: user.user.email, scopes };
 }
 
 /**
  * A token. With interactive false it never shows a Google page: it uses the saved permission or throws
- * GoogleNeedsAskError.
+ * GoogleNeedsAskError. need: extra permissions beyond the base ones (e.g. ['messaging'] for notifications).
  */
-export async function googleToken(opts: { interactive?: boolean } = {}): Promise<string> {
+export async function googleToken(opts: { interactive?: boolean; need?: ScopeKey[] } = {}): Promise<string> {
   const interactive = opts.interactive !== false;
-  if (held && held.until > Date.now()) return held.token;
+  const scopes = scopeList(opts.need);
+  if (covers(held, scopes)) return held!.token;
   await googleAccountLoaded;
-  // A quiet look already running can't show the Google page; let it finish, then ask if still needed.
-  if (waiting && interactive && !waiting.interactive) {
-    await waiting.p.catch(() => null);
-    if (held && held.until > Date.now()) return held.token;
+  // An ask already running that won't give what is needed here (fewer permissions, or quiet while this one may ask):
+  // let it finish first, it may still be enough. Otherwise share it.
+  const fits = (w: NonNullable<typeof waiting>) => scopes.every((x) => w.scopes.includes(x)) && (w.interactive || !interactive);
+  const before = waiting;
+  if (before && !fits(before)) {
+    await before.p.catch(() => null);
+    if (covers(held, scopes)) return held!.token;
   }
-  if (!waiting) {
-    const w = {
+  let w = waiting;
+  if (!w || !fits(w)) {
+    const mine = {
       interactive,
-      p: ask(false).catch((e) => {
-        if (interactive && e instanceof GoogleNeedsAskError) return ask(true);
+      scopes,
+      p: ask(false, scopes).catch((e) => {
+        if (interactive && e instanceof GoogleNeedsAskError) return ask(true, scopes);
         throw e;
       }),
     };
-    w.p = w.p.finally(() => {
-      if (waiting === w) waiting = null;
-    });
-    waiting = w;
+    mine.p = mine.p
+      .then((got) => {
+        held = got;
+        remember(got.email);
+        return got;
+      })
+      .finally(() => {
+        if (waiting === mine) waiting = null;
+      });
+    waiting = w = mine;
   }
-  const got = await waiting.p;
-  held = got;
-  remember(got.email);
-  return got.token;
+  return (await w.p).token;
 }
 
 /** For screens that look by themselves: true when a token could be had without showing anything. */
@@ -345,12 +361,12 @@ export class GoogleApiError extends Error {
 }
 
 /** fetch a Google API with the token; on 401 a fresh token is fetched once quietly, then the error is passed on. */
-export async function googleFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  let token = await googleToken();
+export async function googleFetch(url: string, init: RequestInit = {}, need?: ScopeKey[]): Promise<Response> {
+  let token = await googleToken({ need });
   let res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
   if (res.status === 401) {
     await dropToken(token);
-    const again = await googleToken({ interactive: false }).catch(() => '');
+    const again = await googleToken({ interactive: false, need }).catch(() => '');
     if (again) {
       token = again;
       res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });

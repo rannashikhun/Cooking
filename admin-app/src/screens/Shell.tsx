@@ -18,6 +18,7 @@ import { CategoriesScreen } from './CategoriesScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { CommentsScreen } from './CommentsScreen';
 import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { NotificationsScreen } from './NotificationsScreen';
 import { countUnreadContactMessages } from '../lib/data/contactData';
 import { PeopleScreen } from './PeopleScreen';
 import { PlansScreen } from './PlansScreen';
@@ -25,7 +26,7 @@ import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 
-export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'contact' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'contact' | 'notify' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
@@ -43,6 +44,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
   { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, Comp: ReportsScreen },
   { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, Comp: CommentsScreen },
   { key: 'contact', label: 'যোগাযোগ বার্তা', icon: 'mail', adminOnly: true, Comp: ContactMessagesScreen },
+  { key: 'notify', label: 'নোটিফিকেশন পাঠান', icon: 'bell', adminOnly: true, Comp: NotificationsScreen },
   { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
   { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
   { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
