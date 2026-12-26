@@ -131,5 +131,26 @@
     "isPremium": false,
     "coverImage": "00-cover.jpg",
     "addedAt": "2026-12-24T17:24:10Z"
+  },
+  {
+    "slug": "easy-egg-biryani",
+    "title": "চিনিগুড়া চালের সহজ ডিম বিরিয়ানি",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-26T16:40:39Z"
+  },
+  {
+    "slug": "egg-potato-biryani",
+    "title": "আলু দিয়ে ডিম বিরিয়ানি",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-26T16:40:39Z"
+  },
+  {
+    "slug": "chicken-dum-fried-rice",
+    "title": "ডিম-চিকেনের দম ফ্রাইড রাইস",
+    "isPremium": false,
+    "coverImage": "00-cover.jpg",
+    "addedAt": "2026-12-26T16:40:39Z"
   }
 ]
