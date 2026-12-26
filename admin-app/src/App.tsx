@@ -11,7 +11,7 @@ import {
 } from '@expo-google-fonts/hind-siliguri';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConnCtx } from './context/ConnectionContext';
-import { loadConnection, saveConnection, type Connection } from './lib/connection';
+import { DEFAULT_CONNECTION, isDefaultConnection, loadConnection, saveConnection, type Connection } from './lib/connection';
 import { connectFirebase } from './lib/firebase';
 import { C, Loading, UiProvider } from './ui/kit';
 import { LoginScreen, NoAccessScreen } from './screens/LoginScreen';
@@ -45,7 +45,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadConnection().then((c) => {
+    loadConnection().then(async (saved) => {
+      // Settings no longer offers other Firebase projects, so a device still set to another one goes back to the app's own.
+      let c = saved;
+      if (!isDefaultConnection(saved)) {
+        await saveConnection(null).catch(() => undefined);
+        c = DEFAULT_CONNECTION;
+      }
       connectFirebase(c);
       setConnState(c);
     });

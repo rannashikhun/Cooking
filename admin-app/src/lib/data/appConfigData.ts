@@ -52,6 +52,17 @@ export async function saveAppConfig(config: AppConfig): Promise<'saved' | 'witho
   }
 }
 
+/** "অ্যাপ কাস্টমাইজ" saves only the home notices, leaving every other setting in the document untouched. */
+export async function saveNotices(notices: AppConfig['notices']): Promise<void> {
+  const { db, paths, auth } = fb();
+  const clean = normalizeAppConfig({ notices }).notices;
+  const ref = doc(db, paths.appConfig[0], paths.appConfig[1]);
+  const meta = { updatedBy: auth.currentUser?.uid || '', updatedAt: serverTimestamp() };
+  const snap = await getDoc(ref);
+  if (snap.exists()) await updateDoc(ref, { notices: clean, ...meta });
+  else await saveAppConfig(normalizeAppConfig({ notices: clean }));
+}
+
 /**
  * "অ্যাপে এখনই পাঠান": phones read categories, tips, blog posts and the premium recipe list again, instead of
  * waiting catalogRefreshDays days. Open apps hear it at once through appConfig/pulse (appPulse.ts); older app

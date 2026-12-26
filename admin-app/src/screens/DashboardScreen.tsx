@@ -118,7 +118,7 @@ export function DashboardScreen({ go }: SectionProps) {
           </Card>
 
           <Card>
-            <H2 right={<Btn small kind="secondary" label="বদলান" icon="sliders" onPress={() => go('customize')} />}>অ্যাপের অবস্থা</H2>
+            <H2 right={<Btn small kind="secondary" label="নোটিশ" icon="bell" onPress={() => go('customize')} />}>অ্যাপের অবস্থা</H2>
             {cfg.kind === 'loading' ? <Loading /> : null}
             {cfg.kind === 'error' ? <Note tone="error" text="অ্যাপের সেটিংস পড়া যায়নি।" /> : null}
             {config ? (
