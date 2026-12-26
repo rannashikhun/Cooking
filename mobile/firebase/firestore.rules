@@ -966,7 +966,7 @@ service cloud.firestore {
 
     // 8b. Push notification addresses of app installs (2026-12-26). Each phone writes
     // only its own document (named by its random install id, which nobody else can list).
-    // Only admins read them, to send pushes from the admin apps; admins delete dead ones.
+    // Only admins read them; the Windows admin app sends through FCM and deletes dead ones.
     // Sending: mobile/docs/PUSH_SENDING.md
     function isValidPushToken(d, id) {
       return d.keys().hasAll(['installId', 'platform', 'enabled', 'lastSeen']) &&
@@ -993,6 +993,34 @@ service cloud.firestore {
       allow update: if installId.matches('^[a-z0-9]{16,64}$') && isValidPushToken(incoming(), installId) &&
         incoming().get('createdAt', null) == existing().get('createdAt', null);
       allow delete: if isValidId(installId) && isAdmin();
+    }
+
+    // 8c. Push send requests (2026-12-26). The Android admin app cannot hold the FCM key,
+    // so it only writes a request here; the Windows admin app (which keeps the key on the
+    // PC) picks pending requests up, sends them and writes the result back. Admins only.
+    function isValidPushRequest(d) {
+      return d.keys().hasAll(['kind', 'title', 'message', 'status', 'createdBy', 'createdAt']) &&
+        d.keys().hasOnly(['kind', 'title', 'message', 'recipeId', 'postId', 'url', 'status',
+          'createdBy', 'createdAt', 'claimedBy', 'claimedAt', 'sentAt', 'sentCount', 'failCount',
+          'removedCount', 'error']) &&
+        d.kind in ['recipe', 'tip', 'blog', 'notice', 'update'] &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 100 &&
+        d.message is string && d.message.size() <= 400 &&
+        (!('recipeId' in d) || (d.recipeId is string && d.recipeId.size() <= 200)) &&
+        (!('postId' in d) || (d.postId is string && d.postId.size() <= 200)) &&
+        (!('url' in d) || (d.url is string && d.url.size() <= 500)) &&
+        d.status in ['pending', 'sending', 'sent', 'failed'] &&
+        d.createdBy is string && d.createdAt is timestamp &&
+        (!('error' in d) || (d.error is string && d.error.size() <= 500));
+    }
+    match /pushQueue/{requestId} {
+      allow read: if isValidId(requestId) && isAdmin();
+      allow create: if isValidId(requestId) && isAdmin() && isValidPushRequest(incoming()) &&
+        incoming().status == 'pending' && incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(requestId) && isAdmin() && isValidPushRequest(incoming()) &&
+        incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(requestId) && isAdmin();
     }
 
     // 9. Admins Registry

@@ -9,10 +9,13 @@ import { localStore } from './localStore';
 /**
  * Push notifications on the phone (new recipes, notices, app updates).
  *
- * The app only receives. Sending is done from the admin apps through Expo's
- * free push service (docs/PUSH_SENDING.md), so no server or Cloud Function is
- * needed on the free Firebase plan. Each phone saves one document in
- * pushTokens/{installId}; only admins can read that collection.
+ * The app only receives. The Windows admin app sends straight to Firebase Cloud
+ * Messaging (FCM HTTP v1, free) with the owner's service account key, which stays
+ * on that PC only (docs/PUSH_SENDING.md), so no server or Cloud Function is needed
+ * on the free Firebase plan. Each phone saves one document in
+ * pushTokens/{installId} with its FCM token; only admins can read that collection.
+ * Pushes arrive as FCM data messages (title, message, body = JSON of PushData,
+ * channelId), which expo-notifications shows and passes back on a tap.
  */
 
 export const PUSH_COLLECTION = 'pushTokens';
@@ -112,11 +115,6 @@ export async function requestPushPermission(): Promise<boolean> {
   }
 }
 
-function projectId(): string | undefined {
-  const extra = Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined;
-  return extra?.eas?.projectId || (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
-}
-
 /**
  * Gets this phone's push address and saves it in Firestore. It writes only when
  * something changed or every few days (lastSeen), to stay well inside the free
@@ -127,20 +125,16 @@ export async function savePushToken(userId: string | null, opts: { force?: boole
   const perm = await getPushPermission();
   if (perm !== 'granted') return false;
   await configurePush();
-  let expoToken = '';
+  // Sending goes straight through FCM, so only the device (FCM) token is needed.
+  const expoToken = '';
   let fcmToken = '';
-  try {
-    expoToken = (await Notifications.getExpoPushTokenAsync({ projectId: projectId() })).data || '';
-  } catch {
-    // Expo's service could not be reached; try again next start.
-  }
   try {
     const d = await Notifications.getDevicePushTokenAsync();
     fcmToken = typeof d.data === 'string' ? d.data : '';
   } catch {
     // no device token
   }
-  if (!expoToken && !fcmToken) return false;
+  if (!fcmToken) return false;
 
   const enabled = isPushEnabled();
   const versionCode = Number(Constants.expoConfig?.android?.versionCode || 0);
