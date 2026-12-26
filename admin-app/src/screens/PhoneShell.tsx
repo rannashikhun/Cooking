@@ -91,7 +91,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
   const moreKeys = allowed.map((x) => x.key).filter((k) => !onTabs.has(k));
 
   const startOn = startSection ? tabs.find((t) => t.sections.includes(startSection)) : undefined;
-  const [tab, setTab] = useState<TabKey>(startOn?.key ?? (startTab && tabs.some((t) => t.key === startTab) ? startTab : tabs[0].key));
+  const [tab, setTab] = useState<TabKey>(startOn?.key ?? (startSection ? 'more' : startTab && tabs.some((t) => t.key === startTab) ? startTab : tabs[0].key));
   // The switch picked on each tab, so coming back to a tab shows the same page.
   const [picked, setPicked] = useState<Partial<Record<TabKey, SectionKey>>>(startOn && startSection ? { [startOn.key]: startSection } : {});
   // A page opened from "আরও".

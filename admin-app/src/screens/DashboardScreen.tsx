@@ -18,7 +18,7 @@ import {
 } from '../lib/data/dashboardData';
 import { watchAppConfig, type ConfigState } from '../lib/data/appConfigData';
 import { bnDate, bnNum, taka, TIER_LABEL, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Grid, H2, Loading, Muted, Note, Page, Row, Stat, T, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Grid, H2, Loading, Muted, Note, Page, PHONE, Row, Stat, T, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const show = (n: Num | undefined) => (n ? (n.value === null ? '—' : bnNum(n.value)) : '…');
@@ -82,7 +82,7 @@ export function DashboardScreen({ go }: SectionProps) {
       <PageWrap refreshing={refreshing} onRefresh={load}>
         {quotaHit ? <Note tone="warn" text="Firebase-এর আজকের ফ্রি পড়ার সীমা শেষ, তাই কিছু সংখ্যা দেখা যাচ্ছে না। বাংলাদেশ সময় বিকেল ২টার পর আবার দেখুন।" /> : null}
 
-        <Grid min={wide ? 220 : 160}>
+        <Grid min={wide ? 220 : PHONE ? 120 : 160}>
           <Stat icon="users" label="মোট ইউজার" value={show(d.users)} sub={d.newToday ? `আজ নতুন ${show(d.newToday)} জন, ৭ দিনে ${show(d.new7)} জন` : undefined} onPress={() => go('people')} />
           <Stat icon="star" tone="gold" label="সক্রিয় পেইড মেম্বার" value={d.members?.error ? '—' : paid === null ? '…' : bnNum(paid)} sub={d.members && !d.members.error ? `প্রো ${bnNum(d.members.pro)} · স্ট্যান্ডার্ড ${bnNum(d.members.standard)}` : d.members?.error ? 'পড়া যায়নি' : undefined} onPress={() => go('people')} />
           <Stat icon="credit-card" tone="blue" label="যাচাইয়ের অপেক্ষায় পেমেন্ট" value={show(d.pending)} sub="পেমেন্ট সাইটে জমা হওয়া অর্ডার" onPress={() => go('orders')} />

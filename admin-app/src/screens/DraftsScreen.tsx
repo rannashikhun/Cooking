@@ -202,7 +202,7 @@ export function DraftsScreen(_: SectionProps) {
                   label="সব বেছে নিন"
                   onPress={() => setPicked(allPicked ? new Set() : new Set(items.map(keyOf)))}
                 />
-                <T size={14} weight="medium" style={{ flex: 1 }}>
+                <T size={14} weight="medium" style={{ flex: 1, minWidth: 150 }}>
                   {picked.size ? `${toBn(picked.size)}টি বেছে নেওয়া হয়েছে` : `সব বেছে নিন (${toBn(items.length)}টি)`}
                 </T>
                 <Btn
