@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ChipScroll, usePinnedChips } from './PinnedChips';
 import { toBengaliDigits } from '../lib/format';
 import { router } from '../lib/nav';
 import { AdBanner } from './AdBanner';
@@ -98,6 +99,12 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
   }, [catParam]);
   const [page, setPage] = useState(1);
   const listRef = useRef<FlatList<Row>>(null);
+  const pin = usePinnedChips();
+  const chipX = useRef<Record<string, number>>({});
+  const [selX, setSelX] = useState<number>();
+  const firstPick = useRef(false);
+  // A new view draws the list afresh at the top, so the laid-over chip row goes.
+  useEffect(() => pin.track(0), [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Categories with the most posts first, each with its count.
   const cats = useMemo(() => {
     const n = new Map<string, number>();
@@ -130,7 +137,7 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
   for (let i = 0; i < shown.length; i += per) rows.push({ key: shown.slice(i, i + per).map((p) => p.id).join('-'), kind: 'cards', items: shown.slice(i, i + per) });
 
   const header = (
-    <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 }} onLayout={pin.onHeaderLayout}>
       <View style={{ borderRadius: 22, backgroundColor: k.top, padding: 18, overflow: 'hidden' }}>
         <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -50, width: 160, height: 160, borderRadius: 80, backgroundColor: k.topDeep, opacity: 0.55 }} />
         <View pointerEvents="none" style={{ position: 'absolute', right: 50, bottom: -46, width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(255,255,255,0.07)' }} />
@@ -169,13 +176,24 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
 
   const bar = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginBottom: 12, backgroundColor: PAGE, borderBottomWidth: 1, borderBottomColor: LINE }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
+      <ChipScroll x={pin.x} sync={pin.pinned} selectedX={selX} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
         {[['সব', items.length] as [string, number], ...cats].map(([c, n]) => {
           const on = c === cat;
           return (
             <Pressable
               key={c}
-              onPress={() => setCat(c)}
+              onLayout={(e) => {
+                chipX.current[c] = e.nativeEvent.layout.x;
+                // Opened on a category from a post: bring its chip into view once.
+                if (c === cat && c !== 'সব' && !firstPick.current) {
+                  firstPick.current = true;
+                  setSelX(e.nativeEvent.layout.x);
+                }
+              }}
+              onPress={() => {
+                setCat(c);
+                setSelX(chipX.current[c]);
+              }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 13, paddingRight: 6, height: 34, borderRadius: 999, backgroundColor: on ? k.accent : '#FFFFFF', borderWidth: 1, borderColor: on ? k.accent : LINE }}
             >
               <T bold={on} size={12.5} color={on ? '#FFFFFF' : '#3F382E'} style={{ lineHeight: 17 }}>
@@ -189,21 +207,24 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
             </Pressable>
           );
         })}
-      </ScrollView>
+      </ChipScroll>
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE }}>
       {top}
+      <View style={{ flex: 1 }}>
       <FlatList
         ref={listRef}
         style={{ flex: 1 }}
         data={rows}
         keyExtractor={(r) => r.key}
-        onScroll={onScroll}
+        onScroll={(e) => {
+          pin.track(e.nativeEvent.contentOffset.y);
+          onScroll(e);
+        }}
         scrollEventThrottle={32}
-        stickyHeaderIndices={items.length ? [1] : undefined}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: bottomSpace }}
         renderItem={({ item }) =>
@@ -229,6 +250,12 @@ export function PostList({ kind, items, loaded }: { kind: 'tip' | 'blog'; items:
         }
         ListEmptyComponent={<Empty icon={k.emptyIcon} title={k.empty} />}
       />
+      {pin.pinned && items.length ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+          {bar}
+        </View>
+      ) : null}
+      </View>
       <FloatingBottomNav hidden={hidden} />
     </View>
   );

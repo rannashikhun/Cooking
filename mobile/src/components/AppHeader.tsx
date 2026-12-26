@@ -65,7 +65,9 @@ export function AppHeader({ title }: { title?: string }) {
             </Pressable>
           ) : null}
           <Pressable
-            onPress={() => (user ? router.navigate('/profile') : router.push({ pathname: '/login', params: { next: '/profile' } }))}
+            // Opens the same page the old প্রোফাইল button in the bottom menu opened,
+            // for guests too (login card + the other options), not the login page (their ask, Dec 26).
+            onPress={() => router.navigate('/profile')}
             accessibilityLabel="প্রোফাইল"
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >

@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AdBanner } from '../../components/AdBanner';
@@ -10,6 +10,7 @@ import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { DataError } from '../../components/DataError';
 import { Pagination } from '../../components/Pagination';
+import { ChipScroll, usePinnedChips } from '../../components/PinnedChips';
 import { AccessBadge, RecipeCard } from '../../components/RecipeCard';
 import { useRecipeView, ViewSwitch } from '../../components/ViewSwitch';
 import { SearchBox } from '../../components/SearchBox';
@@ -198,6 +199,11 @@ export default function PremiumScreen() {
   const [q, setQ] = useState('');
   const { view, next: switchView } = useRecipeView(VIEW_KEY);
   const listRef = useRef<FlatList<PRow>>(null);
+  const pin = usePinnedChips();
+  // A new view draws the list afresh at the top, so the laid-over chip row goes.
+  React.useEffect(() => pin.track(0), [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chipX = useRef<Record<string, number>>({});
+  const [selX, setSelX] = useState<number>();
 
   const all = useMemo(() => recipes.filter((r) => r.isPremium), [recipes]);
   const cats = useMemo(() => {
@@ -223,6 +229,7 @@ export default function PremiumScreen() {
   };
   const pickCat = (c: string) => {
     setCat(c);
+    setSelX(chipX.current[c]);
     setPage(1);
   };
   const onSearch = (t: string) => {
@@ -244,15 +251,16 @@ export default function PremiumScreen() {
       : 'আজকের বিজ্ঞাপন দেখে খোলার সুযোগ শেষ। কাল আবার খুলতে পারবেন, আর আগে খোলা রেসিপিগুলো খোলাই থাকবে।'
     : 'লগইন করে ছোট একটি বিজ্ঞাপন দেখে প্রিমিয়াম রেসিপি খুলতে পারবেন।';
 
-  // Category chips, kept at the top of the screen while the list scrolls.
+  // Category chips, kept at the top of the screen while the list scrolls (a copy laid over the list, see PinnedChips).
   const bar = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginBottom: 14, backgroundColor: '#FBF7EE', borderBottomWidth: 1, borderBottomColor: '#F1E4C2' }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
+          <ChipScroll x={pin.x} sync={pin.pinned} selectedX={selX} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 8, gap: 8, alignItems: 'center' }}>
             {['সব', ...cats].map((c) => {
               const active = c === cat;
               return (
                 <Pressable
                   key={c}
+                  onLayout={(e) => (chipX.current[c] = e.nativeEvent.layout.x)}
                   onPress={() => pickCat(c)}
                   style={{
                     flexDirection: 'row',
@@ -286,14 +294,14 @@ export default function PremiumScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </ChipScroll>
     </View>
   );
 
   const contentW = Math.min(screenW, 640);
   const tileW = (contentW - 16 * 2 - 12) / 2;
   const header = (
-    <View style={{ paddingBottom: 6 }}>
+    <View style={{ paddingBottom: 6 }} onLayout={pin.onHeaderLayout}>
       {/* Top showcase */}
       <View style={{ marginHorizontal: 16, marginTop: 14, borderRadius: 22, overflow: 'hidden', padding: 18, gap: 14 }}>
         <GoldGradient id="premium-hero" />
@@ -357,14 +365,17 @@ export default function PremiumScreen() {
       {!loaded ? (
         <Loader label="প্রিমিয়াম রেসিপি আসছে..." />
       ) : (
+        <View style={{ flex: 1 }}>
         <FlatList
           key={view}
           ref={listRef}
           data={rows}
           keyExtractor={(row) => row.key}
-          stickyHeaderIndices={all.length ? [1] : undefined}
           contentContainerStyle={{ paddingBottom: bottomSpace, width: '100%', maxWidth: 640, alignSelf: 'center' }}
-          onScroll={onBarScroll}
+          onScroll={(e) => {
+            pin.track(e.nativeEvent.contentOffset.y);
+            onBarScroll(e);
+          }}
           scrollEventThrottle={32}
           ListHeaderComponent={all.length ? header : undefined}
           renderItem={({ item: row }) => {
@@ -407,6 +418,12 @@ export default function PremiumScreen() {
             )
           }
         />
+        {pin.pinned && all.length ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' }}>
+            <View pointerEvents="box-none" style={{ width: '100%', maxWidth: 640 }}>{bar}</View>
+          </View>
+        ) : null}
+        </View>
       )}
     </View>
   );
