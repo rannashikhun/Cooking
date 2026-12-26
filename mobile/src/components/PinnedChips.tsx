@@ -39,6 +39,9 @@ export function ChipScroll({
   ...rest
 }: ScrollViewProps & { x: React.MutableRefObject<number>; sync?: unknown; selectedX?: number }) {
   const ref = useRef<ScrollViewInstance>(null);
+  // While a chosen chip glides into view, the in-between positions are not kept,
+  // so the other copy opens on the chosen chip and not halfway there.
+  const gliding = useRef(0);
   // Each copy starts where the other one was left.
   useEffect(() => {
     const t = setTimeout(() => ref.current?.scrollTo({ x: x.current, animated: false }), 0);
@@ -49,6 +52,7 @@ export function ChipScroll({
     if (selectedX == null) return;
     const to = Math.max(0, selectedX - 60);
     x.current = to;
+    gliding.current = Date.now() + 700;
     ref.current?.scrollTo({ x: to, animated: true });
   }, [selectedX, x]);
   return (
@@ -57,7 +61,7 @@ export function ChipScroll({
       horizontal
       showsHorizontalScrollIndicator={false}
       onScroll={(e) => {
-        x.current = e.nativeEvent.contentOffset.x;
+        if (Date.now() > gliding.current) x.current = e.nativeEvent.contentOffset.x;
       }}
       scrollEventThrottle={16}
       {...rest}
