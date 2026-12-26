@@ -14,6 +14,7 @@ import { RouteLoader } from '../components/RouteLoader';
 import { ScreenTracker } from '../components/ScreenTracker';
 import { MonetizationBridge } from '../components/Monetization';
 import { OfflineTidy, OfflineGate } from '../components/Offline';
+import { PushHost } from '../components/PushHost';
 import { SideMenu } from '../components/SideMenu';
 import { Button, T } from '../components/ui';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -60,6 +61,7 @@ export default function RootLayout() {
                 <RouteLoader />
                 <ScreenTracker />
                 <SessionNotice />
+                <PushHost />
                 <SideMenu />
                 <OfflineTidy />
                 <OfflineGate />

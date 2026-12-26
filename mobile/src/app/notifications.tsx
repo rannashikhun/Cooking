@@ -8,6 +8,7 @@ import { useAppTheme } from '../context/ThemeContext';
 import { timeAgo, toBengaliDigits } from '../lib/format';
 import { markAllNotificationsRead } from '../lib/service';
 import { NOTIFICATION_ICONS, openNotification } from '../components/NotificationPopup';
+import { PushSwitch } from '../components/PushSwitch';
 import type { UserNotification } from '../lib/types';
 
 const ICONS = NOTIFICATION_ICONS;
@@ -19,6 +20,9 @@ export default function Notifications() {
   if (!user) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center' }}>
+        <View style={{ padding: 16 }}>
+          <PushSwitch />
+        </View>
         <Empty
           icon="notifications-outline"
           title="নোটিফিকেশন দেখতে লগইন করুন"
@@ -44,6 +48,7 @@ export default function Notifications() {
       contentContainerStyle={{ padding: 16, gap: 10 }}
       ListHeaderComponent={
         <View style={{ gap: 10, marginBottom: 4 }}>
+          <PushSwitch />
           <Card onPress={() => router.push('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Ionicons name="chatbubbles-outline" size={24} color={colors.primary} />
             <View style={{ flex: 1 }}>

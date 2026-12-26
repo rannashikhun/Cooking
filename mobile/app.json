@@ -55,6 +55,14 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1B4D24",
+          "defaultChannel": "notices"
+        }
+      ],
       "@react-native-firebase/app",
       "@react-native-google-signin/google-signin",
       [

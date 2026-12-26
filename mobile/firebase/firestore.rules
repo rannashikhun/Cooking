@@ -964,6 +964,37 @@ service cloud.firestore {
       allow delete: if isValidId(messageId) && isAdmin();
     }
 
+    // 8b. Push notification addresses of app installs (2026-12-26). Each phone writes
+    // only its own document (named by its random install id, which nobody else can list).
+    // Only admins read them, to send pushes from the admin apps; admins delete dead ones.
+    // Sending: mobile/docs/PUSH_SENDING.md
+    function isValidPushToken(d, id) {
+      return d.keys().hasAll(['installId', 'platform', 'enabled', 'lastSeen']) &&
+        d.keys().hasOnly(['installId', 'expoToken', 'fcmToken', 'platform', 'enabled', 'topics', 'userId',
+          'appVersion', 'versionCode', 'lastSeen', 'createdAt']) &&
+        d.installId == id &&
+        (!('expoToken' in d) || (d.expoToken is string && d.expoToken.size() <= 200 &&
+          (d.expoToken.size() == 0 || d.expoToken.matches('^Expo(nent)?PushToken\\[[A-Za-z0-9_-]+\\]$')))) &&
+        (!('fcmToken' in d) || (d.fcmToken is string && d.fcmToken.size() <= 400)) &&
+        d.platform in ['android', 'ios'] &&
+        d.enabled is bool &&
+        (!('topics' in d) || (d.topics is map && d.topics.keys().hasOnly(['recipes', 'notices', 'updates']))) &&
+        (!('userId' in d) || d.userId == null || (isSignedIn() && d.userId == request.auth.uid)) &&
+        (!('appVersion' in d) || (d.appVersion is string && d.appVersion.size() <= 20)) &&
+        (!('versionCode' in d) || (d.versionCode is int && d.versionCode >= 0 && d.versionCode <= 100000000)) &&
+        d.lastSeen == request.time &&
+        (!('createdAt' in d) || d.createdAt is timestamp);
+    }
+    match /pushTokens/{installId} {
+      allow list: if isAdmin();
+      allow get: if isValidId(installId) && isAdmin();
+      allow create: if installId.matches('^[a-z0-9]{16,64}$') && isValidPushToken(incoming(), installId) &&
+        incoming().createdAt == request.time;
+      allow update: if installId.matches('^[a-z0-9]{16,64}$') && isValidPushToken(incoming(), installId) &&
+        incoming().get('createdAt', null) == existing().get('createdAt', null);
+      allow delete: if isValidId(installId) && isAdmin();
+    }
+
     // 9. Admins Registry
     match /admins/{userId} {
       allow list: if isAdmin();
