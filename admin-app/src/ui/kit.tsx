@@ -23,8 +23,14 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/**
+ * True in the Android admin app (and on the web with ?phone=1, for testing). The phone gets its own
+ * design (bottom tabs, bigger touch targets, rounder cards); the Windows software keeps its look.
+ */
+export const PHONE = Platform.OS !== 'web' || (typeof window !== 'undefined' && /[?&]phone=1/.test(window.location?.search || ''));
+
 export const C = {
-  bg: '#F6F4EE',
+  bg: PHONE ? '#F4F2EC' : '#F6F4EE',
   surface: '#FFFFFF',
   primary: '#17462A',
   primaryDark: '#0F2F1C',
@@ -38,7 +44,7 @@ export const C = {
   text: '#1E2A22',
   muted: '#68716B',
   faint: '#A3AAA5',
-  border: '#E8E4DA',
+  border: PHONE ? '#ECE7DC' : '#E8E4DA',
   sidebar: '#0F2F1C',
 };
 
@@ -46,7 +52,7 @@ export const C = {
 const SHADOW: ViewStyle =
   Platform.OS === 'web'
     ? ({ boxShadow: '0 1px 2px rgba(23,70,42,0.05), 0 6px 18px rgba(23,70,42,0.06)' } as ViewStyle)
-    : { elevation: 2, shadowColor: '#17462A', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } };
+    : { elevation: PHONE ? 1.5 : 2, shadowColor: '#17462A', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } };
 
 export const F = {
   regular: 'HindSiliguri_400Regular',
@@ -115,6 +121,30 @@ export const Muted = ({ children, size = 13, style }: { children: ReactNode; siz
 
 export function Page({ title, subtitle, right, children }: { title: string; subtitle?: string; right?: ReactNode; children: ReactNode }) {
   const wide = useWide();
+  if (PHONE) {
+    // On the phone the screen's name is in the top bar, so the page opens with its short note and its action.
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: C.bg }}
+        contentContainerStyle={{ padding: 16, paddingTop: 14, paddingBottom: 56, maxWidth: 900, width: '100%', alignSelf: 'center' }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {subtitle || right ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+            {subtitle ? (
+              <T size={13} color={C.muted} style={{ flex: 1, minWidth: 170 }}>
+                {subtitle}
+              </T>
+            ) : (
+              <View style={{ flex: 1 }} />
+            )}
+            {right}
+          </View>
+        ) : null}
+        {children}
+      </ScrollView>
+    );
+  }
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: C.bg }}
@@ -196,8 +226,8 @@ export function Btn({
         style,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Feather name={icon} size={small ? 14 : 16} color={fg} /> : null}
-      <T size={small ? 13 : 14} weight="semibold" color={fg}>
+      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Feather name={icon} size={small ? 14 : PHONE ? 17 : 16} color={fg} /> : null}
+      <T size={small ? 13 : PHONE ? 14.5 : 14} weight="semibold" color={fg}>
         {label}
       </T>
     </Pressable>
@@ -406,6 +436,29 @@ export function Note({ text, tone = 'info' }: { text: string; tone?: 'info' | 'w
 export function Stat({ label, value, icon, tone = 'green', sub, onPress }: { label: string; value: string; icon: IconName; tone?: 'green' | 'red' | 'gold' | 'blue'; sub?: string; onPress?: () => void }) {
   const map = { green: [C.primarySoft, C.primary], red: [C.accentSoft, C.accent], gold: [C.goldSoft, C.gold], blue: [C.blueSoft, C.blue] } as const;
   const [bg, fg] = map[tone];
+  if (PHONE) {
+    return (
+      <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.card, { padding: 14, minHeight: 128, opacity: pressed ? 0.85 : 1 }]}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name={icon} size={18} color={fg} />
+          </View>
+          {onPress ? <Feather name="arrow-up-right" size={16} color={C.faint} /> : null}
+        </Row>
+        <T size={22} weight="bold" style={{ marginTop: 10 }} numberOfLines={1}>
+          {value}
+        </T>
+        <T size={12.5} weight="medium" color={C.muted} numberOfLines={2}>
+          {label}
+        </T>
+        {sub ? (
+          <T size={11.5} color={C.faint} numberOfLines={2} style={{ marginTop: 2 }}>
+            {sub}
+          </T>
+        ) : null}
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.card, { padding: 16, opacity: pressed ? 0.85 : 1 }]}>
       <Row gap={12}>
@@ -497,14 +550,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {dlg || Platform.OS !== 'web' ? (
       <Modal visible={!!dlg} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close(false)}>
         <View style={[s.backdrop, { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]}>
-          <View style={[s.card, { padding: 20, width: '100%', maxWidth: 420 }]}>
+          <View style={[s.card, { padding: PHONE ? 22 : 20, width: '100%', maxWidth: 420 }, PHONE && { borderRadius: 26 }]}>
             <T size={17} weight="bold">
               {dlg?.title}
             </T>
             {dlg?.message ? <T size={14} color={C.muted} style={{ marginTop: 6 }}>{dlg.message}</T> : null}
             <Row style={{ justifyContent: 'flex-end', marginTop: 18 }}>
-              <Btn label="বাতিল" kind="secondary" onPress={() => close(false)} />
-              <Btn label={dlg?.ok || 'হ্যাঁ'} kind={dlg?.danger ? 'danger' : 'primary'} onPress={() => close(true)} />
+              <Btn label="বাতিল" kind="secondary" onPress={() => close(false)} style={PHONE ? { flex: 1 } : undefined} />
+              <Btn label={dlg?.ok || 'হ্যাঁ'} kind={dlg?.danger ? 'danger' : 'primary'} onPress={() => close(true)} style={PHONE ? { flex: 1 } : undefined} />
             </Row>
           </View>
         </View>
@@ -542,12 +595,12 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
       >
         <View style={[{ backgroundColor: C.bg, flex: 1, width: '100%' }, wide && { maxWidth: 980, maxHeight: '94%', borderRadius: 18, overflow: 'hidden' }]}>
           <View style={s.sheetHead}>
-            <IconBtn icon="x" onPress={onClose} color={C.text} label="বন্ধ" />
-            <T size={17} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
+            <IconBtn icon={PHONE && !wide ? 'arrow-left' : 'x'} onPress={onClose} color={C.text} label="বন্ধ" />
+            <T size={PHONE ? 18 : 17} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
               {title}
             </T>
           </View>
-          <ScrollView contentContainerStyle={{ padding: wide ? 22 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: wide ? 22 : PHONE ? 16 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
           {footer ? <View style={s.sheetFoot}>{footer}</View> : null}
@@ -560,42 +613,43 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
 export const s = StyleSheet.create({
   card: {
     backgroundColor: C.surface,
-    borderRadius: 18,
+    borderRadius: PHONE ? 22 : 18,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: PHONE ? '#EEEAE2' : C.border,
     ...SHADOW,
   },
-  tabs: { flexDirection: 'row', gap: 6, padding: 5, backgroundColor: '#ECE8DD', borderRadius: 14 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 38, borderRadius: 10 },
+  tabs: { flexDirection: 'row', gap: 6, padding: 5, backgroundColor: PHONE ? '#EAE6DB' : '#ECE8DD', borderRadius: PHONE ? 18 : 14 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: PHONE ? 40 : 38, borderRadius: PHONE ? 14 : 10 },
   tabOn: { backgroundColor: C.primary, ...SHADOW },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingHorizontal: 16,
-    height: 42,
-    borderRadius: 12,
+    paddingHorizontal: PHONE ? 18 : 16,
+    height: PHONE ? 46 : 42,
+    borderRadius: PHONE ? 15 : 12,
     borderWidth: 1,
   },
-  btnSmall: { height: 34, paddingHorizontal: 11, borderRadius: 9 },
-  iconBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  btnSmall: { height: PHONE ? 36 : 34, paddingHorizontal: PHONE ? 13 : 11, borderRadius: PHONE ? 12 : 9 },
+  iconBtn: { width: PHONE ? 38 : 34, height: PHONE ? 38 : 34, alignItems: 'center', justifyContent: 'center', borderRadius: PHONE ? 19 : 9 },
   input: {
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'web' ? 10 : 8,
+    borderRadius: PHONE ? 14 : 10,
+    paddingHorizontal: PHONE ? 14 : 12,
+    paddingVertical: Platform.OS === 'web' ? (PHONE ? 12 : 10) : 10,
+    minHeight: PHONE ? 48 : undefined,
     fontFamily: F.regular,
     fontSize: 15,
     color: C.text,
-    backgroundColor: '#FDFCF9',
+    backgroundColor: PHONE ? '#FBFAF7' : '#FDFCF9',
   },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F2EF' },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
-  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 28, alignItems: 'center', paddingHorizontal: 16 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, maxWidth: 520 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: PHONE ? 12 : 10, borderBottomWidth: 1, borderBottomColor: '#F1F2EF' },
+  chip: { paddingHorizontal: PHONE ? 14 : 12, paddingVertical: PHONE ? 8 : 6, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: PHONE ? 104 : 28, alignItems: 'center', paddingHorizontal: 16 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: PHONE ? 13 : 11, borderRadius: PHONE ? 16 : 12, maxWidth: 520 },
   backdrop: { flex: 1, backgroundColor: 'rgba(17,24,39,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: PHONE ? 12 : 10, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
   sheetFoot: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border },
 });

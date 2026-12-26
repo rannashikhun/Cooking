@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
   HindSiliguri_400Regular,
@@ -13,16 +13,23 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConnCtx } from './context/ConnectionContext';
 import { DEFAULT_CONNECTION, isDefaultConnection, loadConnection, saveConnection, type Connection } from './lib/connection';
 import { connectFirebase } from './lib/firebase';
-import { C, Loading, UiProvider } from './ui/kit';
+import { C, Loading, PHONE, UiProvider } from './ui/kit';
 import { LoginScreen, NoAccessScreen } from './screens/LoginScreen';
 import { Shell } from './screens/Shell';
 import { LayoutCheck } from './screens/LayoutCheck';
 
+/** On the phone the app draws edge to edge (the green top bar goes under the status bar), so other screens keep clear of the system bars here. */
+function Inset({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  if (!PHONE) return <>{children}</>;
+  return <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: C.bg }}>{children}</View>;
+}
+
 function Gate() {
   const { loading, user, role } = useAuth();
-  if (loading) return <Loading text="অপেক্ষা করুন…" />;
-  if (!user) return <LoginScreen />;
-  if (role === 'none') return <NoAccessScreen />;
+  if (loading) return <Inset><Loading text="অপেক্ষা করুন…" /></Inset>;
+  if (!user) return <Inset><LoginScreen /></Inset>;
+  if (role === 'none') return <Inset><NoAccessScreen /></Inset>;
   return <Shell />;
 }
 
@@ -34,9 +41,15 @@ export default function App() {
   // The automatic phone test opens rannashikhunadmin://layout-check?show=… to take layout screenshots.
   const [layoutCheck, setLayoutCheck] = useState<string | null>(null);
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      // Only for checking the phone design in a browser: ?phone=1&layout-check=shell (the Windows software never has this).
+      const m = typeof window !== 'undefined' && PHONE ? /[?&]layout-check=(shell|tab-[A-Za-z]+)/.exec(window.location?.search || '') : null;
+      if (m) setLayoutCheck(m[1]);
+      return;
+    }
     if (Platform.OS !== 'android') return;
     const read = (url: string | null | undefined) => {
-      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts|contact)$/.exec(url) : null;
+      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts|contact|shell|tab-[A-Za-z]+)$/.exec(url) : null;
       if (m) setLayoutCheck(m[1]);
     };
     void Linking.getInitialURL().then(read);
@@ -68,15 +81,23 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={PHONE ? [] : ['top', 'bottom']}>
         {fontsLoaded && layoutCheck ? (
           <UiProvider>
-            <LayoutCheck key={layoutCheck} show={layoutCheck} />
+            {layoutCheck === 'shell' || layoutCheck.startsWith('tab-') ? (
+              <LayoutCheck key={layoutCheck} show={layoutCheck} />
+            ) : (
+              <Inset>
+                <LayoutCheck key={layoutCheck} show={layoutCheck} />
+              </Inset>
+            )}
           </UiProvider>
         ) : !fontsLoaded || !conn ? (
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <Loading text="রান্না শিখুন অ্যাডমিন চালু হচ্ছে…" />
-          </View>
+          <Inset>
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              <Loading text="রান্না শিখুন অ্যাডমিন চালু হচ্ছে…" />
+            </View>
+          </Inset>
         ) : (
           <ConnCtx.Provider value={{ conn, setConn }}>
             <UiProvider>

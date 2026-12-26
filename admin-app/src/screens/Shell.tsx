@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
-import { C, IconBtn, Muted, T, useWide, type IconName } from '../ui/kit';
+import { C, IconBtn, Muted, PHONE, T, useWide, type IconName } from '../ui/kit';
 import { toBn } from '../lib/format';
 import { DashboardScreen } from './DashboardScreen';
 import { VisitorsScreen } from './VisitorsScreen';
@@ -24,6 +24,7 @@ import { PlansScreen } from './PlansScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { PhoneShell } from './PhoneShell';
 
 export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'contact' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
@@ -31,7 +32,7 @@ export interface SectionProps {
   go: (k: SectionKey) => void;
 }
 
-const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; Comp: ComponentType<SectionProps> }[] = [
+export const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; Comp: ComponentType<SectionProps> }[] = [
   { key: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'grid', adminOnly: true, Comp: DashboardScreen },
   { key: 'visitors', label: 'ভিজিটর', icon: 'activity', adminOnly: true, Comp: VisitorsScreen },
   { key: 'customize', label: 'অ্যাপ কাস্টমাইজ', icon: 'sliders', adminOnly: true, Comp: CustomizeScreen },
@@ -51,6 +52,12 @@ const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boo
 ];
 
 export function Shell() {
+  // The Android admin app has its own design (bottom tabs); the Windows software keeps the side menu.
+  if (PHONE) return <PhoneShell />;
+  return <DesktopShell />;
+}
+
+function DesktopShell() {
   const { role, user } = useAuth();
   const { conn } = useConnection();
   const wide = useWide();

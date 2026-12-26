@@ -143,3 +143,14 @@ export function useAuth(): AuthState {
   if (!v) throw new Error('useAuth outside AuthProvider');
   return v;
 }
+
+/**
+ * Only for the automatic phone test (layout-check?show=shell): draws the admin pages as a made-up
+ * admin, without signing in. The database still decides what can be read, so most pages show their
+ * "could not read" state; nothing is written.
+ */
+export function AuthTestProvider({ children }: { children: ReactNode }) {
+  const fake = { uid: 'layout-check', email: 'test@example.com', displayName: 'Mokaddes', emailVerified: true, phoneNumber: null, photoURL: null } as unknown as User;
+  const no = async () => undefined;
+  return <Ctx.Provider value={{ loading: false, user: fake, role: 'admin', signInPassword: no, signInGoogle: no, signOut: no }}>{children}</Ctx.Provider>;
+}

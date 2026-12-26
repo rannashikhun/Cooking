@@ -124,6 +124,29 @@ case "$MLINE" in
   *"CONTACTCHECK OK"*) ;;
   *) echo "::error::The contact messages page did not work on the phone: $MLINE"; exit 1 ;;
 esac
+# The phone design: top bar, switches and bottom tabs, as a made-up admin (nothing is signed in or written).
+for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings; do
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null
+  for i in $(seq 1 10); do
+    sleep 2
+    adb logcat -d | grep -q "SHELLCHECK" && break
+  done
+  sleep 8
+  adb exec-out screencap -p > "$OUT/layout-$SHOW.png" || true
+  SH=$(adb logcat -d | grep "SHELLCHECK" | tail -1)
+  echo "Phone design check $SHOW: $SH"
+  if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
+    adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true
+    echo "::error::The admin app closed while showing $SHOW"; exit 1
+  fi
+  case "$SH" in
+    *"SHELLCHECK OK"*) ;;
+    *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true; echo "::error::The phone design did not open ($SHOW): $SH"; exit 1 ;;
+  esac
+  adb logcat -d | grep -E "ReactNativeJS.*(Error|error)" | head -5 || true
+done
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).

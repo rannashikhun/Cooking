@@ -16,7 +16,9 @@ import { replyMailto, type ContactMessage } from '../lib/data/contactData';
 import { Timestamp } from 'firebase/firestore';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
-import { SideDrawer } from './Shell';
+import { SideDrawer, type SectionKey } from './Shell';
+import { PhoneShell, type TabKey } from './PhoneShell';
+import { AuthTestProvider } from '../context/AuthContext';
 import { listPostDrafts, loadPostDraft, type PostDraft } from '../lib/data/postDraftData';
 import { PostEditor } from './PostDraftsScreen';
 import { emptyPost, listPosts, postRowProblem, type PostRow } from '../lib/data/postData';
@@ -181,7 +183,31 @@ function ContactCheck() {
   return <ContactMessagesScreen go={() => undefined} sample={SAMPLE_CONTACT} />;
 }
 
+/**
+ * show=shell or show=tab-<name>: the phone design (top bar, switches, bottom tabs) as a made-up admin, so the test
+ * can take screenshots. tab-home, tab-content, tab-drafts, tab-inbox and tab-more open a tab; tab-<page> opens a page.
+ */
+function ShellCheck({ show }: { show: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    (async () => {
+      connectFirebase(await loadConnection());
+      setReady(true);
+      console.log(`SHELLCHECK OK ${show}`);
+    })().catch((e) => console.log(`SHELLCHECK ERR ${e instanceof Error ? e.message : String(e)}`));
+  }, [show]);
+  if (!ready) return null;
+  const name = show.startsWith('tab-') ? show.slice(4) : 'home';
+  const tabs: TabKey[] = ['home', 'content', 'drafts', 'inbox', 'more'];
+  return (
+    <AuthTestProvider>
+      {tabs.includes(name as TabKey) ? <PhoneShell startTab={name as TabKey} /> : <PhoneShell startSection={name as SectionKey} />}
+    </AuthTestProvider>
+  );
+}
+
 export function LayoutCheck({ show }: { show: string }) {
+  if (show === 'shell' || show.startsWith('tab-')) return <ShellCheck show={show} />;
   if (show === 'contact') return <ContactCheck />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;
