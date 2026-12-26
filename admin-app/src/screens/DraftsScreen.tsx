@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { appNote } from '../lib/data/appPulse';
-import { publishDrafts, type PublishOutcome } from '../lib/data/bulkPublish';
+import { publishDrafts, type BulkResult } from '../lib/data/bulkPublish';
+import { autoRecipePushOn } from '../lib/push';
 import { listDrafts, loadHidden, loadRepoDraft, type DraftItem } from '../lib/data/draftData';
 import { listCategories, type Category, type RecipeBody, type RecipeCard } from '../lib/data/recipeData';
 import { bnDate, errText, toBn } from '../lib/format';
@@ -50,7 +51,7 @@ export function DraftsScreen(_: SectionProps) {
   const [seed, setSeed] = useState<Seed | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState('');
-  const [results, setResults] = useState<{ items: PublishOutcome[]; appSent: boolean } | null>(null);
+  const [results, setResults] = useState<BulkResult | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,6 +119,7 @@ export function DraftsScreen(_: SectionProps) {
     if (!list.length || busy) return;
     const one = list.length === 1;
     const premium = list.filter((d) => d.isPremium).length;
+    const notify = await autoRecipePushOn();
     const ok = await ui.confirm({
       title: one ? `"${list[0].title || 'এই খসড়া'}" প্রকাশ করবেন?` : `${toBn(list.length)}টি খসড়া প্রকাশ করবেন?`,
       message:
@@ -125,7 +127,10 @@ export function DraftsScreen(_: SectionProps) {
         (premium ? ` প্রিমিয়াম ${one ? 'রেসিপির' : `রেসিপিগুলোর (${toBn(premium)}টি)`} ব্লগে শুধু টিজার যাবে।` : '') +
         `\n\nছবিগুলো আপনার Google Drive-এর "রান্না শিখুন ব্লগের ছবি" ফোল্ডারে রাখা হবে, লিংক থাকলে যে কেউ দেখতে পারবে এমনভাবে, যাতে ব্লগে দেখা যায়। ` +
         'লিংকের ইংরেজি নাম খসড়ার নাম বা রেসিপির নাম থেকে নেওয়া হবে, প্রকাশের পর বদলাবে না।' +
-        `\n\nযে খসড়ায় কিছু বাকি আছে (যেমন মূল ছবি বা ক্যাটাগরি নেই), সেটা প্রকাশ হবে না, কী বাকি তা দেখানো হবে।`,
+        `\n\nযে খসড়ায় কিছু বাকি আছে (যেমন মূল ছবি বা ক্যাটাগরি নেই), সেটা প্রকাশ হবে না, কী বাকি তা দেখানো হবে।` +
+        (notify
+          ? `\n\nপ্রকাশের পর অ্যাপের সব ইউজারের ফোনে ${one ? '"নতুন রেসিপি: …"' : 'নতুন রেসিপির একটি'} নোটিফিকেশন যাবে। না চাইলে "নোটিফিকেশন পাঠান" পাতায় সুইচটি বন্ধ করুন।`
+          : ''),
       ok: one ? 'প্রকাশ করুন' : `${toBn(list.length)}টি প্রকাশ করুন`,
     });
     if (!ok) return;
@@ -226,6 +231,7 @@ export function DraftsScreen(_: SectionProps) {
                 <IconBtn icon="x" label="বন্ধ করুন" onPress={() => setResults(null)} />
               </Row>
               {results.items.some((x) => x.ok) ? <Muted size={12}>সাইটে এখনই দেখা যাবে। {appNote(results.appSent)}</Muted> : null}
+              {results.push ? <Note tone={results.push.sent ? 'ok' : 'warn'} text={results.push.text} /> : null}
               {results.items.map((x, i) => (
                 <View key={i} style={{ marginTop: 8 }}>
                   <Row style={{ alignItems: 'flex-start' }}>

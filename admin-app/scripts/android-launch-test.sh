@@ -125,7 +125,7 @@ case "$MLINE" in
   *) echo "::error::The contact messages page did not work on the phone: $MLINE"; exit 1 ;;
 esac
 # The phone design: top bar, switches and bottom tabs, as a made-up admin (nothing is signed in or written).
-for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings; do
+for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings tab-notify; do
   adb shell am force-stop "$PKG"
   adb logcat -c
   adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null
@@ -147,6 +147,22 @@ for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-se
   esac
   adb logcat -d | grep -E "ReactNativeJS.*(Error|error)" | head -5 || true
 done
+# "নোটিফিকেশন পাঠান": the page with made-up history; checks the message for Firebase and the limits (sends nothing).
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=notify' $PKG" >/dev/null
+for i in $(seq 1 20); do
+  sleep 3
+  adb logcat -d | grep -q "NOTIFYCHECK" && break
+done
+sleep 3
+adb exec-out screencap -p > "$OUT/layout-notify.png" || true
+NLINE=$(adb logcat -d | grep "NOTIFYCHECK" | tail -1)
+echo "Notifications check: $NLINE"
+case "$NLINE" in
+  *"NOTIFYCHECK OK"*) ;;
+  *) echo "::error::The notifications page did not work on the phone: $NLINE"; exit 1 ;;
+esac
 adb shell cmd overlay list | grep -i navbar > "$OUT/navbar-overlays.txt" || true
 
 # The test report's screenshots, small, in the log too (so they can be read without downloading the files).

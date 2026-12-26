@@ -12,6 +12,8 @@ import { loadConnection } from '../lib/connection';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { NotificationsScreen } from './NotificationsScreen';
+import { fcmData, limitProblem, newRecipeMessage, pushProblems, tapPayload, type PushLogItem } from '../lib/push';
 import { replyMailto, type ContactMessage } from '../lib/data/contactData';
 import { Timestamp } from 'firebase/firestore';
 import { Feather } from '@expo/vector-icons';
@@ -206,8 +208,51 @@ function ShellCheck({ show }: { show: string }) {
   );
 }
 
+/**
+ * show=notify: the "নোটিফিকেশন পাঠান" page with made-up history (reads and sends nothing), after checking the message
+ * the admin app hands to Firebase (FCM data message) and the sending limits. The sending itself runs in the Windows
+ * app shell and is checked there (handoff/fcm-main-test.cjs).
+ */
+const NOW = Date.now();
+const SAMPLE_PUSH: PushLogItem[] = [
+  { id: 'p1', kind: 'recipe', source: 'auto', title: 'নতুন রেসিপি: ডিম বিরিয়ানি', body: 'রেসিপিটি এখন অ্যাপে।', recipeId: 'abc', sentAtMs: NOW - 3 * 60_000, by: 'rannashikhun@gmail.com', sent: 1180, failed: 4, removed: 3 },
+  { id: 'p2', kind: 'notice', source: 'manual', title: 'ঈদ মোবারক', body: 'সবাইকে ঈদের শুভেচ্ছা।', recipeId: '', sentAtMs: NOW - 4 * 60_000, by: 'rannashikhun@gmail.com', sent: 1201, failed: 0, removed: 0 },
+];
+
+function NotifyCheck() {
+  useEffect(() => {
+    const bad: string[] = [];
+    const m = newRecipeMessage([{ id: 'AbC123', title: 'ডিম বিরিয়ানি' }]);
+    if (!m) bad.push('message');
+    else {
+      const d = fcmData(m);
+      if (d.channelId !== 'recipes' || !d.title.startsWith('নতুন রেসিপি') || !d.message) bad.push('fields');
+      if (d.body !== JSON.stringify({ type: 'recipe', recipeId: 'abc123' })) bad.push(`body=${d.body}`);
+      if (Object.values(d).some((v) => typeof v !== 'string')) bad.push('types');
+      if (JSON.stringify(d).length > 3500) bad.push('size');
+    }
+    const prem = newRecipeMessage([{ id: 'AbC123', title: 'ডিম', isPremium: true }]);
+    if (!prem || tapPayload(prem).recipeId !== 'AbC123') bad.push('premium id');
+    if (tapPayload({ kind: 'recipe', title: 'a', body: 'b', recipeId: 'r-1x', appId: true }).recipeId !== 'r-1x') bad.push('queued id');
+    const up = fcmData({ kind: 'update', title: 'নতুন', body: 'x', url: 'https://evil.example' });
+    if (up.channelId !== 'updates' || up.body !== '{"type":"update"}') bad.push('update');
+    const no = fcmData({ kind: 'notice', title: 'a', body: 'b', url: 'https://example.com/x' });
+    if (no.channelId !== 'notices' || JSON.parse(no.body).url !== 'https://example.com/x') bad.push('notice');
+    if (!pushProblems({ kind: 'notice', title: 'a', body: 'b', url: 'http://x' }).length) bad.push('http allowed');
+    if (fcmData({ kind: 'tip', title: 'a', body: 'b' }).body !== '{"type":"tip"}') bad.push('tip');
+    const many = newRecipeMessage([{ id: 'a', title: 'এক' }, { id: 'b', title: 'দুই' }]);
+    if (!many || !many.title.startsWith('২টি')) bad.push('many');
+    if (!pushProblems({ kind: 'notice', title: '', body: 'x' }).length) bad.push('empty title allowed');
+    if (!limitProblem(SAMPLE_PUSH, 'manual', NOW)) bad.push('gap limit');
+    if (limitProblem(SAMPLE_PUSH, 'auto', NOW)) bad.push('auto limit');
+    console.log(bad.length ? `NOTIFYCHECK ERR ${bad.join(',')}` : 'NOTIFYCHECK OK');
+  }, []);
+  return <NotificationsScreen go={() => undefined} sample={{ history: SAMPLE_PUSH, recipients: 1234 }} />;
+}
+
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'shell' || show.startsWith('tab-')) return <ShellCheck show={show} />;
+  if (show === 'notify') return <NotifyCheck />;
   if (show === 'contact') return <ContactCheck />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;

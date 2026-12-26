@@ -1,0 +1,34 @@
+    // ---- Push notifications sent from the admin apps (2026-12-26) ----
+    // Paste under "match /databases/{database}/documents {" next to the other admin collections. Uses isAdmin()
+    // and incoming() from the same file. The send itself goes to Firebase Cloud Messaging, not Firestore; this is
+    // only the log ("আগে যা পাঠানো হয়েছে" and the daily limits), written once and never changed.
+    match /pushLog/{logId} {
+      allow list, get: if isAdmin();
+      allow create: if isAdmin() &&
+        incoming().keys().hasOnly(['kind', 'source', 'title', 'body', 'recipeId', 'recipeCount', 'sentAtMs', 'byUid', 'by', 'device', 'sent', 'failed', 'removed']) &&
+        incoming().keys().hasAll(['kind', 'source', 'title', 'body', 'recipeId', 'sentAtMs', 'byUid', 'by', 'device', 'sent', 'failed', 'removed']) &&
+        incoming().kind in ['recipe', 'tip', 'blog', 'update', 'notice'] &&
+        incoming().source in ['manual', 'auto'] &&
+        incoming().title is string && incoming().title.size() <= 100 &&
+        incoming().body is string && incoming().body.size() <= 300 &&
+        incoming().recipeId is string && incoming().recipeId.size() <= 80 &&
+        (!('recipeCount' in incoming()) || (incoming().recipeCount is int && incoming().recipeCount <= 500)) &&
+        incoming().sentAtMs is int &&
+        incoming().sentAtMs > request.time.toMillis() - 600000 && incoming().sentAtMs < request.time.toMillis() + 600000 &&
+        incoming().byUid == request.auth.uid &&
+        incoming().by is string && incoming().by.size() <= 160 &&
+        incoming().device in ['pc', 'android', 'web'] &&
+        incoming().sent is int && incoming().sent >= 0 &&
+        incoming().failed is int && incoming().failed >= 0 &&
+        incoming().removed is int && incoming().removed >= 0;
+      allow update, delete: if false;
+    }
+
+    // ---- Fix for the app's section 8c (pushQueue), needed before publishing ----
+    // In mobile/firebase/firestore.rules (branch mobile-app) the line
+    //     allow read: if isValidId(requestId) && isAdmin();
+    // refuses every query (a list can't check the id), so the Windows admin app can't see pending requests and the
+    // admin pages can't show them. Replace it with the two lines below (same as pushTokens). Emulator: 26/26 with
+    // this change, 24/26 without (handoff/pushlog-rules-test.mjs).
+    //     allow list: if isAdmin();
+    //     allow get: if isValidId(requestId) && isAdmin();
