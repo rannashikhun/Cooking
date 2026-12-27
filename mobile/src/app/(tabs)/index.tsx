@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from '../../lib/nav';
 import React, { useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { FlatList, Linking, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { useBottomSpace, useTabBarScroll } from '../../components/BottomBar';
 import { BlogMini, CategoryCircles, FeaturedCarousel, HomeHero, RecentRow, SectionHead, TipMini, openRecipesWith } from '../../components/HomeParts';
@@ -23,6 +23,8 @@ import { localStore } from '../../lib/localStore';
 import { toBengaliDigits } from '../../lib/format';
 import { LOOK, pageBg } from '../../lib/look';
 import { AdBanner } from '../../components/AdBanner';
+import { NoticeCard, hasContent, isExpired } from '../../components/NoticeCard';
+import { demoNotices } from '../../components/noticeDemo';
 
 const DISMISSED_KEY = 'dismissed-notices';
 
@@ -56,7 +58,8 @@ export default function Home() {
     setDismissed(next);
     localStore.setItem(DISMISSED_KEY, JSON.stringify(next));
   };
-  const notices = theme.notices.filter((n) => n.show && (n.title || n.text) && !dismissed.includes(n.id));
+  const demo = useMemo(() => demoNotices(recipes.find((r) => r.imageUrl)?.imageUrl || ''), [recipes]);
+  const notices = [...theme.notices, ...demo].filter((n) => n.show && hasContent(n) && !isExpired(n) && !dismissed.includes(n.id));
   const banners = theme.banners.filter((b) => b.show && (b.imageUrl || b.title || b.text));
   const tipCats = useMemo(() => [...new Set(tips.map((t) => t.category).filter(Boolean))], [tips]);
   const activeCats = categories.filter((c) => c.isActive !== false);
@@ -207,7 +210,6 @@ export default function Home() {
     return rest;
   }, [theme.homeSections]);
 
-  const toneColor = (tone: string) => (tone === 'warning' ? colors.accent : tone === 'offer' ? LOOK.gold : colors.primary);
 
   return (
     <View style={{ flex: 1, backgroundColor: pageBg(colors.background) }}>
@@ -241,18 +243,15 @@ export default function Home() {
         ) : (
           <>
             {notices.map((nt) => (
-              <View
-                key={nt.id}
-                style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: '#FFFFFF', borderColor: toneColor(nt.tone) + '40', borderWidth: 1, borderLeftWidth: 4, borderLeftColor: toneColor(nt.tone), borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
-              >
-                <Ionicons name={nt.tone === 'warning' ? 'alert-circle' : nt.tone === 'offer' ? 'pricetag' : 'megaphone'} size={18} color={toneColor(nt.tone)} style={{ marginTop: 3 }} />
-                <View style={{ flex: 1 }}>
-                  {nt.title ? <T bold size={14} color={LOOK.ink}>{nt.title}</T> : null}
-                  {nt.text ? <T size={13} color={LOOK.muted}>{nt.text}</T> : null}
-                </View>
-                <Pressable onPress={() => dismiss(nt.id)} hitSlop={10}>
-                  <Ionicons name="close" size={18} color={LOOK.muted} />
-                </Pressable>
+              <View key={nt.id} style={{ marginHorizontal: 16, marginTop: 14 }}>
+                <NoticeCard
+                  n={nt}
+                  onClose={() => dismiss(nt.id)}
+                  onButton={() => openBannerLink(nt.linkType || 'none', nt.linkValue || '')}
+                  onLink={(url) => {
+                    if (/^https:\/\//i.test(url)) Linking.openURL(url).catch(() => undefined);
+                  }}
+                />
               </View>
             ))}
             <RecentRow list={recent} />

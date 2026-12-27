@@ -12,6 +12,10 @@ export const APP_CONFIG_SCHEMA_VERSION = 1;
 
 export const MAX_BANNERS = 5;
 export const MAX_NOTICES = 5;
+/** A notice picture is a small data: image (Spark plan, no Storage) or an https address. */
+export const NOTICE_IMAGE_MAX_CHARS = 115000;
+const NOTICE_DESIGN_KEYS = ['classic', 'soft', 'bold', 'banner', 'imageTop', 'imageSide'];
+const NOTICE_COLOR_KEYS = ['green', 'gold', 'red', 'blue', 'purple', 'pink', 'dark'];
 export const LOGO_MAX_CHARS = 120000;
 export const BANNER_IMAGE_MAX_CHARS = 140000;
 /** Firestore's limit is 1 MiB per document; keep room for the other fields. */
@@ -64,6 +68,19 @@ export interface AppNotice {
   title: string;
   text: string;
   tone: NoticeTone;
+  /** Card design from the admin apps; missing = 'classic' (the old look). */
+  design?: string;
+  /** One of the admin apps' colours; empty = from tone. */
+  color?: string;
+  /** Picture for the banner / imageTop / imageSide designs (data: or https). */
+  imageUrl?: string;
+  /** Text with **bold** and [links](https://…); missing = text. */
+  rich?: string;
+  buttonLabel?: string;
+  linkType?: AppLinkType;
+  linkValue?: string;
+  /** Last day it shows (Bangladesh date, YYYY-MM-DD); empty = no end. */
+  endsAt?: string;
 }
 
 export interface AppConfig {
@@ -266,6 +283,19 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
         title: str(n?.title, 80),
         text: str(n?.text, 300),
         tone: tones.includes(n?.tone) ? n.tone : 'info',
+        design: NOTICE_DESIGN_KEYS.includes(n?.design) ? n.design : 'classic',
+        color: NOTICE_COLOR_KEYS.includes(n?.color) ? n.color : '',
+        imageUrl:
+          typeof n?.imageUrl === 'string' &&
+          n.imageUrl.length <= NOTICE_IMAGE_MAX_CHARS &&
+          /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(n.imageUrl)
+            ? n.imageUrl
+            : '',
+        rich: str(n?.rich, 600),
+        buttonLabel: str(n?.buttonLabel, 30),
+        linkType: n?.linkType === 'pricing' ? 'premium' : linkTypes.includes(n?.linkType) ? n.linkType : 'none',
+        linkValue: str(n?.linkValue, 400),
+        endsAt: /^\d{4}-\d{2}-\d{2}$/.test(str(n?.endsAt, 10)) ? str(n?.endsAt, 10) : '',
       }))
     : [];
 

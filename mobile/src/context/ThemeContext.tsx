@@ -36,8 +36,11 @@ function slimConfig(config: Record<string, unknown> | null): Record<string, unkn
   const banners = Array.isArray(config.banners)
     ? (config.banners as Record<string, unknown>[]).map((b) => ({ ...b, imageUrl: '' }))
     : config.banners;
+  const notices = Array.isArray(config.notices)
+    ? (config.notices as Record<string, unknown>[]).map((n) => ({ ...n, imageUrl: '' }))
+    : config.notices;
   const { updatedAt: _u, ...rest } = config;
-  return { ...rest, banners };
+  return { ...rest, banners, notices };
 }
 
 /**
