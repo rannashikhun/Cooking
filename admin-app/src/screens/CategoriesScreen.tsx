@@ -11,7 +11,7 @@ import {
 } from '../lib/data/recipeData';
 import { errText, toBn } from '../lib/format';
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
-import { Badge, Btn, C, Card, Field, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Field, IconBtn, Loading, MoreBtn, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, Toggle, useMore, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 import { PushToAppCard } from './PushToApp';
 
@@ -62,6 +62,7 @@ export function CategoriesScreen(_: SectionProps) {
     isActive: true,
   });
 
+  const catPage = useMore(cats, 20);
   return (
     <Page
       title="ক্যাটাগরি"
@@ -77,8 +78,9 @@ export function CategoriesScreen(_: SectionProps) {
           <Muted>কোনো ক্যাটাগরি নেই।</Muted>
         </Card>
       ) : (
+        <>
         <Card pad={8}>
-          {cats.map((c, i) => (
+          {catPage.shown.map((c, i) => (
             <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderBottomWidth: i === cats.length - 1 ? 0 : 1, borderBottomColor: C.border }}>
               <T size={13} color={C.faint} style={{ width: 22, textAlign: 'center' }}>
                 {toBn(i + 1)}
@@ -94,6 +96,8 @@ export function CategoriesScreen(_: SectionProps) {
             </View>
           ))}
         </Card>
+        <MoreBtn left={catPage.more} onPress={catPage.showMore} />
+        </>
       )}
 
       {edit ? (

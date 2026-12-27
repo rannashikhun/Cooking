@@ -12,7 +12,7 @@ import {
   type CommentReport,
 } from '../lib/data/commentData';
 import { bnDate, errText, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Chips, Loading, Muted, Note, Page, Row, T, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Loading, MoreBtn, Muted, Note, Page, Row, T, useMore, useUi } from '../ui/kit';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import type { SectionProps } from './Shell';
 
@@ -95,6 +95,7 @@ export function ReportsScreen(_: SectionProps) {
   const openList = items.filter((x) => !x.done);
   const doneList = items.filter((x) => x.done);
   const list = view === 'open' ? openList : doneList;
+  const paged = useMore(list, 10, view);
 
   const card = (r: CommentReport) => (
     <Card key={r.key} pad={14}>
@@ -172,7 +173,10 @@ export function ReportsScreen(_: SectionProps) {
       ) : list.length === 0 ? (
         <Muted style={{ margin: 8 }}>{view === 'open' ? 'নতুন কোনো রিপোর্ট নেই।' : 'এখনও কোনো রিপোর্টের সমাধান করা হয়নি।'}</Muted>
       ) : (
-        <View style={{ gap: 10 }}>{list.map(card)}</View>
+        <>
+          <View style={{ gap: 10 }}>{paged.shown.map(card)}</View>
+          <MoreBtn left={paged.more} onPress={paged.showMore} />
+        </>
       )}
 
       {open ? (

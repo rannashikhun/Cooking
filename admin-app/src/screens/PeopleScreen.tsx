@@ -16,7 +16,7 @@ import {
 import { ordersOfUser, type PayOrder } from '../lib/data/orderData';
 import { OrderRow } from './OrdersScreen';
 import { TIER_LABEL, bnDate, daysLeft, errText, toBn, toMillis } from '../lib/format';
-import { Badge, Btn, C, Card, Chips, Divider, Field, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Divider, Field, H2, IconBtn, Loading, MoreBtn, Muted, Note, NumField, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const FILTERS: { key: PeopleFilter; label: string }[] = [
@@ -140,7 +140,7 @@ export function PeopleScreen(_: SectionProps) {
         </Card>
       )}
       {filter === 'members' && !query && !loading ? <Muted size={12} style={{ marginTop: 8 }}>যাদের মেয়াদ আগে শেষ হবে তারা উপরে।</Muted> : null}
-      {cursor && !loading ? <Btn label="আরও দেখুন" kind="secondary" busy={more} onPress={loadMore} style={{ alignSelf: 'center', marginTop: 12 }} /> : null}
+      {!loading ? <MoreBtn left={cursor ? -1 : 0} busy={more} onPress={() => void loadMore()} /> : null}
 
       {openUid ? <UserSheet uid={openUid} onClose={() => setOpenUid(null)} onChanged={load} /> : null}
     </Page>

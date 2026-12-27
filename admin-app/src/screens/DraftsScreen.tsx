@@ -10,7 +10,7 @@ import { listDrafts, loadHidden, loadRepoDraft, type DraftItem } from '../lib/da
 import { listCategories, type Category, type RecipeBody, type RecipeCard } from '../lib/data/recipeData';
 import { bnDate, errText, toBn } from '../lib/format';
 import { googleErrorText } from '../lib/googleAccess';
-import { Badge, Btn, C, Card, Grid, IconBtn, Loading, Muted, Note, Page, Row, T, Thumb, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Grid, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, T, Thumb, useMore, useUi, useWide } from '../ui/kit';
 import { RecipeEditor, type DraftOrigin } from './RecipesScreen';
 import { deleteHiddenFlow, dismissFlow } from './recipeActions';
 import type { SectionProps } from './Shell';
@@ -159,6 +159,8 @@ export function DraftsScreen(_: SectionProps) {
     }
   };
 
+  const repoPage = useMore(repo, 12);
+  const hiddenPage = useMore(hidden, 12);
   const row = (d: DraftItem) => (
     <Card key={keyOf(d)} pad={12}>
       <Row style={{ alignItems: 'flex-start' }}>
@@ -252,7 +254,12 @@ export function DraftsScreen(_: SectionProps) {
             <Muted size={12}>ভিডিও থেকে লেখা রেসিপি। একবার রেসিপি হিসেবে সেভ করলে বা মুছে ফেললে এখানে আর দেখাবে না।</Muted>
           </Card>
           {repoError ? <Note tone="error" text={`নতুন খসড়ার তালিকা আনা যায়নি: ${repoError}`} /> : null}
-          {repo.length ? <Grid min={wide ? 320 : 280}>{repo.map(row)}</Grid> : !repoError ? <Muted style={{ margin: 8 }}>এখন কোনো নতুন খসড়া নেই।</Muted> : null}
+          {repo.length ? (
+            <>
+              <Grid min={wide ? 320 : 280}>{repoPage.shown.map(row)}</Grid>
+              <MoreBtn left={repoPage.more} onPress={repoPage.showMore} />
+            </>
+          ) : !repoError ? <Muted style={{ margin: 8 }}>এখন কোনো নতুন খসড়া নেই।</Muted> : null}
 
           {isAdmin ? (
             <>
@@ -261,7 +268,12 @@ export function DraftsScreen(_: SectionProps) {
                 <Muted size={12}>রেসিপি পাতায় "খসড়া করুন" চাপলে রেসিপি এখানে আসে। খুলে সেভ করলে আগের জায়গায় ফিরে যায়।</Muted>
               </Card>
               {hiddenError ? <Note tone="error" text={hiddenError} /> : null}
-              {hidden.length ? <Grid min={wide ? 320 : 280}>{hidden.map(row)}</Grid> : !hiddenError ? <Muted style={{ margin: 8 }}>কোনো রেসিপি সরিয়ে রাখা নেই।</Muted> : null}
+              {hidden.length ? (
+                <>
+                  <Grid min={wide ? 320 : 280}>{hiddenPage.shown.map(row)}</Grid>
+                  <MoreBtn left={hiddenPage.more} onPress={hiddenPage.showMore} />
+                </>
+              ) : !hiddenError ? <Muted style={{ margin: 8 }}>কোনো রেসিপি সরিয়ে রাখা নেই।</Muted> : null}
             </>
           ) : null}
         </>

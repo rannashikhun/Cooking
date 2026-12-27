@@ -10,7 +10,7 @@ import { googleErrorText, tryQuietGoogleAccess } from '../lib/googleAccess';
 import { hideOnSite, listSitePosts, removeFromSite, sendToSite, siteBlogId, siteIdFor } from '../lib/postSite';
 import { bnDate, errText, toBn } from '../lib/format';
 import { pickImageDataUrl } from '../lib/image';
-import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, Toggle, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, Toggle, useMore, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const NAME: Record<PostKind, string> = { tip: 'টিপস', blog: 'ব্লগ' };
@@ -159,6 +159,7 @@ export function PostsScreen(_: SectionProps) {
   };
 
   const items = lists[tab];
+  const paged = useMore(items, 12, tab);
   const missing = site ? items.filter((p) => p.isPublished && onSiteOf(p)?.status !== 'LIVE') : [];
   const siteBadge = (p: PostRow) => {
     if (!site) return null;
@@ -245,7 +246,10 @@ export function PostsScreen(_: SectionProps) {
             {siteMsg ? <Note tone="error" text={siteMsg} /> : null}
           </Card>
           {items.length ? (
-            <Grid min={wide ? 320 : 280}>{items.map(row)}</Grid>
+            <>
+              <Grid min={wide ? 320 : 280}>{paged.shown.map(row)}</Grid>
+              <MoreBtn left={paged.more} onPress={paged.showMore} />
+            </>
           ) : !error ? (
             <Muted style={{ margin: 8 }}>এখনো কোনো {NAME[tab]} নেই। ওপরের "নতুন {NAME[tab]} লিখুন" চাপুন।</Muted>
           ) : null}

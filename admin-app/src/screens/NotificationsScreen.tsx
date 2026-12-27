@@ -32,7 +32,7 @@ import {
   type PushLogItem,
   type PushMessage,
 } from '../lib/push';
-import { Badge, Btn, C, Card, Chips, Field, H2, Muted, Note, Page, Row, T, Thumb, Toggle, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Field, H2, MoreBtn, Muted, Note, Page, Row, T, Thumb, Toggle, useMore, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const DEFAULTS: Record<PushKind, { title: string; body: string; url: string }> = {
@@ -236,6 +236,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
     if (!sample) await setAutoRecipePush(v).catch(() => undefined);
   };
 
+  const histPage = useMore(history, 8);
   return (
     <Page title="নোটিফিকেশন পাঠান" subtitle="অ্যাপের সব ইউজারের ফোনে নোটিফিকেশন: ঘোষণা, নতুন ভার্সন, নতুন রেসিপি, টিপস বা ব্লগ।">
       <Card style={{ marginBottom: 12 }}>
@@ -382,7 +383,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
         <H2 right={<Btn small kind="ghost" icon="refresh-cw" label="আবার দেখুন" onPress={() => void loadHistory()} />}>আগে যা পাঠানো হয়েছে</H2>
         {!shared ? <Muted size={12}>ডাটাবেসের নিয়ম এখনো নতুন খাতা নিচ্ছে না, তাই শুধু এই যন্ত্র থেকে পাঠানোগুলো দেখা যাচ্ছে।</Muted> : null}
         {!history.length ? <Muted>এখনো কিছু পাঠানো হয়নি।</Muted> : null}
-        {history.map((h) => (
+        {histPage.shown.map((h) => (
           <View key={h.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
             <Feather name={h.source === 'auto' ? 'zap' : 'bell'} size={16} color={C.muted} style={{ marginTop: 3 }} />
             <View style={{ flex: 1 }}>
@@ -400,6 +401,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
             </View>
           </View>
         ))}
+        <MoreBtn left={histPage.more} onPress={histPage.showMore} />
       </Card>
     </Page>
   );

@@ -19,7 +19,7 @@ import {
 } from '../lib/data/recipeData';
 import { bnDate, errText, kbText, toBn } from '../lib/format';
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
-import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
 import { BloggerPostSheet } from './BloggerPostSheet';
 import { PushToAppCard } from './PushToApp';
@@ -191,7 +191,7 @@ export function RecipesScreen(_: SectionProps) {
           ))}
         </Grid>
       )}
-      {cursor && !loading ? <Btn label="আরও দেখুন" kind="secondary" busy={more} onPress={loadMore} style={{ alignSelf: 'center', marginTop: 12 }} /> : null}
+      {!loading ? <MoreBtn left={cursor ? -1 : 0} busy={more} onPress={() => void loadMore()} /> : null}
 
       {editId !== null ? (
         <RecipeEditor

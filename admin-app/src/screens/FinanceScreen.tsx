@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { totalExpenses, siteIncome } from '../lib/data/dashboardData';
 import { addExpense, deleteExpense, listExpenses, recentSiteOrders, type Expense, type SiteOrder } from '../lib/data/peopleData';
 import { TIER_LABEL, bnDate, dhakaDay, errText, taka, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Field, Grid, H2, IconBtn, Loading, Muted, Note, NumField, Page, Row, Stat, T, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Field, Grid, H2, IconBtn, Loading, MoreBtn, Muted, Note, NumField, Page, Row, Stat, T, useMore, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gray' }> = {
@@ -71,6 +71,8 @@ export function FinanceScreen(_: SectionProps) {
     }
   };
 
+  const expPage = useMore(expenses, 10);
+  const ordPage = useMore(orders, 10);
   return (
     <Page title="আয় ও খরচ" subtitle="পেমেন্ট সাইটের চালু করা অর্ডার থেকে আয় আর আপনার লেখা খরচের হিসাব।">
       <Grid min={220}>
@@ -96,7 +98,7 @@ export function FinanceScreen(_: SectionProps) {
           ) : expenses.length === 0 ? (
             <Muted>এখনো কোনো খরচ লেখা হয়নি।</Muted>
           ) : (
-            expenses.map((x) => (
+            expPage.shown.map((x) => (
               <Row key={x.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
                 <View style={{ flex: 1 }}>
                   <T size={14} weight="semibold">{taka(x.amount)}</T>
@@ -109,6 +111,7 @@ export function FinanceScreen(_: SectionProps) {
               </Row>
             ))
           )}
+          <MoreBtn left={expPage.more} onPress={expPage.showMore} />
         </Card>
       </Grid>
 
@@ -119,7 +122,7 @@ export function FinanceScreen(_: SectionProps) {
         ) : orders.length === 0 ? (
           <Muted>কোনো অর্ডার নেই, বা পড়ার অনুমতি নেই।</Muted>
         ) : (
-          orders.map((o) => {
+          ordPage.shown.map((o) => {
             const st = STATUS[o.status] || { label: o.status || '—', tone: 'gray' as const };
             return (
               <Row key={o.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
@@ -138,6 +141,7 @@ export function FinanceScreen(_: SectionProps) {
             );
           })
         )}
+        <MoreBtn left={ordPage.more} onPress={ordPage.showMore} />
       </Card>
     </Page>
   );

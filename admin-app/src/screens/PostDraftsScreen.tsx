@@ -14,7 +14,7 @@ import {
   type PostKind,
 } from '../lib/data/postDraftData';
 import { bnDate, errText, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, useUi, useWide } from '../ui/kit';
+import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, Tabs, Thumb, useMore, useUi, useWide } from '../ui/kit';
 import { PushToAppCard } from './PushToApp';
 import { appNote, signalApp } from '../lib/data/appPulse';
 import type { SectionProps } from './Shell';
@@ -139,6 +139,7 @@ export function PostDraftsScreen(_: SectionProps) {
   };
 
   const items = lists[tab];
+  const paged = useMore(items, 12, tab);
   const row = (d: PostDraftRow) => (
     <Card key={keyOf(d)} pad={12}>
       <Row style={{ alignItems: 'flex-start' }}>
@@ -191,7 +192,10 @@ export function PostDraftsScreen(_: SectionProps) {
             <Note text="অ্যাপের টিপস পাতায় এখনো ছবি দেখানোর জায়গা নেই। ছবি দেখাতে অ্যাপে একটা ছোট বদল লাগবে; তার আগে টিপস ছবি ছাড়া প্রকাশ হবে।" />
           ) : null}
           {items.length ? (
-            <Grid min={wide ? 320 : 280}>{items.map(row)}</Grid>
+            <>
+              <Grid min={wide ? 320 : 280}>{paged.shown.map(row)}</Grid>
+              <MoreBtn left={paged.more} onPress={paged.showMore} />
+            </>
           ) : !errors[tab] ? (
             <Muted style={{ margin: 8 }}>এখন কোনো খসড়া {NAME[tab]} নেই।</Muted>
           ) : null}

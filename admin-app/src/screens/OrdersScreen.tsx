@@ -12,7 +12,7 @@ import {
   type PayOrder,
 } from '../lib/data/orderData';
 import { TIER_LABEL, bnDate, errText, taka, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Chips, Divider, Field, IconBtn, Loading, Muted, Note, Page, Row, Sheet, T, useUi } from '../ui/kit';
+import { Badge, Btn, C, Card, Chips, Divider, Field, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, useMore, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 export const ORDER_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gray' }> = {
@@ -46,6 +46,7 @@ export function OrdersScreen(_: SectionProps) {
       });
   }, [tab]);
   useEffect(load, [load]);
+  const paged = useMore(items, 15, tab);
 
   return (
     <Page
@@ -62,9 +63,10 @@ export function OrdersScreen(_: SectionProps) {
         ) : items.length === 0 ? (
           <Muted style={{ padding: 8 }}>{tab === 'pending' ? 'যাচাইয়ের অপেক্ষায় কোনো অর্ডার নেই।' : 'কোনো অর্ডার নেই।'}</Muted>
         ) : (
-          items.map((o) => <OrderRow key={o.id} o={o} onPress={() => setOpen(o)} />)
+          paged.shown.map((o) => <OrderRow key={o.id} o={o} onPress={() => setOpen(o)} />)
         )}
       </Card>
+      <MoreBtn left={paged.more} onPress={paged.showMore} />
       {open ? (
         <OrderSheet
           order={open}
