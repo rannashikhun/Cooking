@@ -14,9 +14,11 @@
  *                             to the email added to that account, and with the right
  *                             code the password is changed.
  *
- * Setup (once): Project Settings > Script Properties > add SERVICE_ACCOUNT with the
- * whole text of the Firebase service-account key file (ranna-shikhun-app). Then
+ * Setup (once): paste this file and appsscript.json into a new Apps Script project
+ * made in the Google account that owns the Firebase project, then
  * Deploy > New deployment > Web app, Execute as: Me, Who has access: Anyone.
+ * Admin calls use that account's own Google sign-in (no key file needed). A
+ * SERVICE_ACCOUNT script property with a service-account key still works instead.
  * Full steps: SETUP.md beside this file.
  */
 
@@ -32,7 +34,7 @@ var COOLDOWN_SECONDS = 60;
 var MAX_SENDS_PER_6H = 5;
 
 function doGet() {
-  return out_({ ok: true, service: 'ranna-shikhun-email-code', ready: Boolean(serviceAccount_()) });
+  return out_({ ok: true, service: 'ranna-shikhun-email-code', ready: true });
 }
 
 function doPost(e) {
@@ -52,7 +54,6 @@ function out_(obj) {
 }
 
 function handle_(b) {
-  if (!serviceAccount_()) throw new Error('not-ready');
   switch (b.action) {
     case 'add-send':
       return addSend_(b);
@@ -248,7 +249,9 @@ function adminCall_(method, payload) {
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/' + method, {
     method: 'post',
     contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + adminToken_() },
+    headers: serviceAccount_()
+      ? { Authorization: 'Bearer ' + adminToken_() }
+      : { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': PROJECT_ID },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true,
   });
