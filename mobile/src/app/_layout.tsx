@@ -5,7 +5,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Linking, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdPreviewHost } from '../components/AdPreviewHost';
 import { PremiumGateHost } from '../components/PremiumGate';
@@ -28,6 +28,15 @@ import { loadLocalStore } from '../lib/localStore';
 import { startVisitStats } from '../lib/visitStats';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Web preview only: phones show no scroll bars, so hide the browser's own bars
+// and the preview looks like the real app.
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('no-scrollbars')) {
+  const st = document.createElement('style');
+  st.id = 'no-scrollbars';
+  st.textContent = '*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}';
+  document.head.appendChild(st);
+}
 
 try {
   GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });

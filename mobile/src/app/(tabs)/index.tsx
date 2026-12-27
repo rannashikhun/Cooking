@@ -255,11 +255,8 @@ export default function Home() {
               </View>
             ))}
             <RecentRow list={recent} />
-            {homeSections.map((sec, i) => (
-              <React.Fragment key={sec.key}>
-                {renderSection(sec)}
-                {i === 2 ? <AdBanner /> : null}
-              </React.Fragment>
+            {homeSections.map((sec) => (
+              <React.Fragment key={sec.key}>{renderSection(sec)}</React.Fragment>
             ))}
             <AdBanner />
           </>
