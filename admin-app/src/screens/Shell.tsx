@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
@@ -72,7 +73,7 @@ export function Shell() {
   return <DesktopShell />;
 }
 
-function DesktopShell() {
+export function DesktopShell() {
   const { role, user } = useAuth();
   const { conn } = useConnection();
   const wide = useWide();
@@ -94,62 +95,114 @@ function DesktopShell() {
     setMenuOpen(false);
   };
 
-  const nav = (
+  // The side menu can be folded to a narrow strip of icons; the choice is kept for the next start.
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(FOLD_KEY).then((v) => setFolded(v === '1'), () => undefined);
+  }, []);
+  const fold = (v: boolean) => {
+    setFolded(v);
+    AsyncStorage.setItem(FOLD_KEY, v ? '1' : '0').catch(() => undefined);
+  };
+  const [tip, setTip] = useState<{ label: string; y: number } | null>(null);
+
+  const nav = (rail: boolean) => (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 14 }}>
-        <Image source={require('../../assets/icon-tile.png')} style={{ width: 42, height: 42, borderRadius: 11 }} resizeMode="contain" />
-        <View style={{ flex: 1 }}>
-          <T size={16} weight="bold" color="#fff">
-            রান্না শিখুন
-          </T>
-          <T size={12} color="#E3C77E">
-            অ্যাপ অ্যাডমিন
-          </T>
-        </View>
+      <View style={{ flexDirection: rail ? 'column' : 'row', alignItems: 'center', gap: 10, padding: rail ? 12 : 16, paddingBottom: rail ? 8 : 12 }}>
+        <Image source={require('../../assets/icon-tile.png')} style={{ width: rail ? 40 : 42, height: rail ? 40 : 42, borderRadius: 11 }} resizeMode="contain" />
+        {rail ? null : (
+          <View style={{ flex: 1 }}>
+            <T size={16} weight="bold" color="#fff">
+              রান্না শিখুন
+            </T>
+            <T size={12} color="#E3C77E">
+              অ্যাপ অ্যাডমিন
+            </T>
+          </View>
+        )}
+        {wide ? (
+          <Pressable
+            onPress={() => {
+              setTip(null);
+              fold(!rail);
+            }}
+            accessibilityLabel={rail ? 'মেনু খুলুন' : 'মেনু লুকান'}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: pressed || hovered ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)',
+            })}
+          >
+            <Feather name={rail ? 'chevrons-right' : 'chevrons-left'} size={18} color="#DDEADF" />
+          </Pressable>
+        ) : null}
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 10 }}>
-        {NAV_GROUPS.map((g) => {
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: rail ? 8 : 10, paddingBottom: 10 }}>
+        {NAV_GROUPS.map((g, gi) => {
           const items = allowed.filter((x) => x.group === g.key);
           if (!items.length) return null;
           return (
-            <View key={g.key} style={{ marginTop: 8 }}>
-              <T size={11} weight="semibold" color="#8FB297" style={{ paddingHorizontal: 12, marginBottom: 2, letterSpacing: 0.6 }}>
-                {g.label}
-              </T>
+            <View key={g.key} style={{ marginTop: rail ? 4 : 8 }}>
+              {rail ? (
+                gi ? <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginHorizontal: 10, marginVertical: 6 }} /> : null
+              ) : (
+                <T size={11} weight="semibold" color="#8FB297" style={{ paddingHorizontal: 12, marginBottom: 2, letterSpacing: 0.6 }}>
+                  {g.label}
+                </T>
+              )}
               {items.map((x) => {
                 const on = x.key === sec.key;
                 const badge = x.key === 'chat' ? unread : 0;
                 return (
                   <Pressable
                     key={x.key}
-                    onPress={() => go(x.key)}
-                    style={({ pressed }) => ({
+                    onPress={() => {
+                      setTip(null);
+                      go(x.key);
+                    }}
+                    accessibilityLabel={x.label}
+                    onHoverIn={rail ? (e) => setTip({ label: x.label, y: (e.nativeEvent as unknown as { clientY?: number }).clientY ?? 0 }) : undefined}
+                    onHoverOut={rail ? () => setTip(null) : undefined}
+                    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',
+                      justifyContent: rail ? 'center' : 'flex-start',
                       gap: 11,
-                      paddingHorizontal: 10,
+                      paddingHorizontal: rail ? 0 : 10,
                       paddingVertical: 7,
                       marginVertical: 1,
                       borderRadius: 11,
-                      backgroundColor: on ? 'rgba(255,255,255,0.14)' : pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
+                      backgroundColor: on ? 'rgba(255,255,255,0.14)' : pressed || hovered ? 'rgba(255,255,255,0.07)' : 'transparent',
                     })}
                   >
                     <View
                       style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 9,
+                        width: rail ? 36 : 28,
+                        height: rail ? 36 : 28,
+                        borderRadius: rail ? 11 : 9,
                         alignItems: 'center',
                         justifyContent: 'center',
                         backgroundColor: on ? '#D9B25C' : 'rgba(255,255,255,0.07)',
                       }}
                     >
-                      <Feather name={x.icon} size={15} color={on ? '#22362A' : '#B9CFBE'} />
+                      <Feather name={x.icon} size={rail ? 17 : 15} color={on ? '#22362A' : '#B9CFBE'} />
+                      {rail && badge > 0 ? (
+                        <View style={{ position: 'absolute', top: -4, right: -6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#E46B5F', alignItems: 'center', justifyContent: 'center' }}>
+                          <T size={10} weight="bold" color="#fff">
+                            {badge > 99 ? '৯৯+' : toBn(badge)}
+                          </T>
+                        </View>
+                      ) : null}
                     </View>
-                    <T size={14} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }} numberOfLines={1}>
-                      {x.label}
-                    </T>
-                    {badge > 0 ? (
+                    {rail ? null : (
+                      <T size={14} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }} numberOfLines={1}>
+                        {x.label}
+                      </T>
+                    )}
+                    {!rail && badge > 0 ? (
                       <View style={{ minWidth: 22, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, backgroundColor: '#E46B5F', alignItems: 'center' }}>
                         <T size={12} weight="bold" color="#fff">
                           {toBn(badge)}
@@ -165,25 +218,29 @@ function DesktopShell() {
       </ScrollView>
       <Pressable
         onPress={() => go('settings')}
+        accessibilityLabel="সেটিংস"
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: rail ? 'center' : 'flex-start',
           gap: 10,
-          padding: 14,
+          padding: rail ? 12 : 14,
           borderTopWidth: 1,
           borderTopColor: 'rgba(255,255,255,0.12)',
           backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
         })}
       >
         <Avatar uri={me?.shownPhoto} name={me?.name || user?.email || ''} size={36} bg="#D9B25C" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T size={13} weight="semibold" color="#fff" numberOfLines={1}>
-            {role === 'admin' ? me?.name || 'অ্যাডমিন' : user?.email || 'মডারেটর'}
-          </T>
-          <T size={11} color="#9FBFA4" numberOfLines={1}>
-            {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? user?.email || 'অ্যাপের প্রজেক্ট' : conn.label}
-          </T>
-        </View>
+        {rail ? null : (
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T size={13} weight="semibold" color="#fff" numberOfLines={1}>
+              {role === 'admin' ? me?.name || 'অ্যাডমিন' : user?.email || 'মডারেটর'}
+            </T>
+            <T size={11} color="#9FBFA4" numberOfLines={1}>
+              {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? user?.email || 'অ্যাপের প্রজেক্ট' : conn.label}
+            </T>
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -192,10 +249,17 @@ function DesktopShell() {
   if (wide) {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
-        <View style={{ width: 248, backgroundColor: C.sidebar }}>{nav}</View>
+        <View style={{ width: folded ? 76 : 252, backgroundColor: C.sidebar }}>{nav(folded)}</View>
         <View style={{ flex: 1 }}>
           <Comp key={sec.key} go={go} />
         </View>
+        {folded && tip ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 82, top: Math.max(4, tip.y - 15), paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#1D2B22' }}>
+            <T size={12.5} weight="medium" color="#fff">
+              {tip.label}
+            </T>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -212,11 +276,13 @@ function DesktopShell() {
         <Comp key={sec.key} go={go} />
       </View>
       <SideDrawer visible={menuOpen} onClose={() => setMenuOpen(false)}>
-        {nav}
+        {nav(false)}
       </SideDrawer>
     </View>
   );
 }
+
+const FOLD_KEY = 'admin.sideMenuFolded';
 
 /** The phone's side menu. It draws over the whole screen, so its items stay clear of the status bar and the navigation buttons. */
 export function SideDrawer({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {

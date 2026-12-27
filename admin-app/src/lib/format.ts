@@ -67,3 +67,17 @@ export function errText(e: unknown): string {
 /** Characters of a stored string → "123 KB". */
 export const kbText = (chars: number) => `${toBn(Math.max(1, Math.round(chars / 1024)))} KB`;
 
+
+/** "এইমাত্র", "৫ মিনিট আগে", "৩ ঘণ্টা আগে", "২ দিন আগে", or the date after a week. */
+export function ago(v: unknown, now = Date.now()): string {
+  const ms = toMillis(v);
+  if (ms === null) return '—';
+  const m = Math.floor((now - ms) / 60_000);
+  if (m < 1) return 'এইমাত্র';
+  if (m < 60) return `${toBn(m)} মিনিট আগে`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${toBn(h)} ঘণ্টা আগে`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${toBn(d)} দিন আগে`;
+  return bnDate(ms);
+}

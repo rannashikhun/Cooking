@@ -180,7 +180,14 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
     isPremium: kind === 'recipe' ? !!recipe?.isPremium : undefined,
   };
   const problems = pushProblems(msg);
-  const waitWhy = limitProblem(history, 'manual');
+  // The wait is worked out again every few seconds, so the button opens by itself once the 10 minutes are over.
+  const [now, setNow] = useState(Date.now());
+  const waitWhy = limitProblem(history, 'manual', now);
+  useEffect(() => {
+    if (!waitWhy) return;
+    const t = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(t);
+  }, [waitWhy]);
 
   const send = async () => {
     if (sample || problems.length || waitWhy) return;
@@ -236,7 +243,7 @@ export function NotificationsScreen({ sample }: SectionProps & { sample?: { hist
     if (!sample) await setAutoRecipePush(v).catch(() => undefined);
   };
 
-  const histPage = useMore(history, 8);
+  const histPage = useMore(history, 5);
   return (
     <Page title="নোটিফিকেশন পাঠান" subtitle="অ্যাপের সব ইউজারের ফোনে নোটিফিকেশন: ঘোষণা, নতুন ভার্সন, নতুন রেসিপি, টিপস বা ব্লগ।">
       <Card style={{ marginBottom: 12 }}>

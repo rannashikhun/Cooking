@@ -10,6 +10,7 @@ import {
   getRecipe,
   listCategories,
   listRecipes,
+  countRecipesInCategory,
   saveRecipe,
   setRecipeFlag,
   type Category,
@@ -18,6 +19,13 @@ import {
   type RecipeFilter,
 } from '../lib/data/recipeData';
 import { bnDate, errText, kbText, toBn } from '../lib/format';
+import { countRecipes } from '../lib/data/dashboardData';
+
+const countAllRecipes = async (premium?: boolean) => {
+  const r = await countRecipes(premium);
+  if (r.value === null) throw new Error(r.error || 'count');
+  return r.value;
+};
 import { displayImageUrl, pickImageDataUrl } from '../lib/image';
 import { Badge, Btn, C, Card, Chips, Field, Grid, H2, IconBtn, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, Thumb, Toggle, useUi, useWide } from '../ui/kit';
 import type { SectionProps } from './Shell';
@@ -31,8 +39,13 @@ const FILTERS: { key: RecipeFilter; label: string }[] = [
   { key: 'all', label: 'সব' },
   { key: 'premium', label: 'প্রিমিয়াম' },
   { key: 'free', label: 'ফ্রি' },
-  { key: 'featured', label: 'ফিচার্ড' },
 ];
+
+/** Recipes shown at a time; "আরও দেখুন" brings the next ones. */
+const PAGE = 12;
+const ALL_KEY = '\u0000all';
+const PREMIUM_KEY = '\u0000premium';
+let countCache: { at: number; map: Record<string, number> } | null = null;
 
 export function RecipesScreen(_: SectionProps) {
   const ui = useUi();
@@ -55,7 +68,7 @@ export function RecipesScreen(_: SectionProps) {
     setLoading(true);
     setError('');
     try {
-      const page = await listRecipes({ filter, category, search: query });
+      const page = await listRecipes({ filter, category, search: query, pageSize: PAGE });
       setItems(page.items);
       setCursor(page.cursor);
     } catch (e) {
@@ -73,11 +86,54 @@ export function RecipesScreen(_: SectionProps) {
     listCategories().then(setCats).catch(() => {});
   }, []);
 
+  // How many recipes each chip holds (one small count each; kept for 10 minutes so reopening the page reads nothing).
+  const [counts, setCounts] = useState<Record<string, number>>(countCache?.at && Date.now() - countCache.at < 600_000 ? countCache.map : {});
+  const [countTick, setCountTick] = useState(0);
+  useEffect(() => {
+    if (!cats.length) return;
+    if (countCache && Date.now() - countCache.at < 600_000 && cats.every((c) => c.name in countCache!.map)) {
+      setCounts(countCache.map);
+      return;
+    }
+    let live = true;
+    const map: Record<string, number> = {};
+    const one = (k: string, f: () => Promise<number>) =>
+      f().then(
+        (n) => {
+          map[k] = n;
+          if (live) setCounts((p) => ({ ...p, [k]: n }));
+        },
+        () => undefined
+      );
+    void Promise.all([
+      one(ALL_KEY, () => countAllRecipes()),
+      one(PREMIUM_KEY, () => countAllRecipes(true)),
+      ...cats.map((c) => one(c.name, () => countRecipesInCategory(c.name))),
+    ]).then(() => {
+      if (ALL_KEY in map) countCache = { at: Date.now(), map };
+    });
+    return () => {
+      live = false;
+    };
+  }, [cats, countTick]);
+  const recount = () => {
+    countCache = null;
+    setCountTick((n) => n + 1);
+  };
+  const free = counts[ALL_KEY] !== undefined && counts[PREMIUM_KEY] !== undefined ? counts[ALL_KEY] - counts[PREMIUM_KEY] : null;
+  // How many are still to come, when the counts above can tell (otherwise -1: "আরও দেখুন" without a number).
+  const leftCount = () => {
+    if (query) return -1;
+    const total = category ? (filter === 'all' ? counts[category] : undefined) : filterCount(filter);
+    return typeof total === 'number' && total > items.length ? total - items.length : -1;
+  };
+  const filterCount = (k: RecipeFilter) => (k === 'all' ? counts[ALL_KEY] : k === 'premium' ? counts[PREMIUM_KEY] : k === 'free' ? free : null);
+
   const loadMore = async () => {
     if (!cursor) return;
     setMore(true);
     try {
-      const page = await listRecipes({ filter, category, search: query, after: cursor });
+      const page = await listRecipes({ filter, category, search: query, after: cursor, pageSize: PAGE });
       setItems((x) => [...x, ...page.items]);
       setCursor(page.cursor);
     } catch (e) {
@@ -93,6 +149,7 @@ export function RecipesScreen(_: SectionProps) {
     try {
       await setRecipeFlag(r.id, field, value);
       ui.toast(field === 'isPremium' ? (value ? 'প্রিমিয়াম করা হলো' : 'ফ্রি করা হলো') : value ? 'ফিচার্ডে যোগ হলো' : 'ফিচার্ড থেকে সরানো হলো');
+      if (field === 'isPremium') recount();
     } catch (e) {
       setItems((x) => x.map((y) => (y.id === r.id ? { ...y, [field]: !value } : y)));
       ui.toast(errText(e), 'error');
@@ -102,7 +159,7 @@ export function RecipesScreen(_: SectionProps) {
   return (
     <Page
       title="রেসিপি"
-      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি, ফিচার্ড, খসড়া করা আর মুছে ফেলা এখান থেকে।"
+      subtitle="অ্যাপের সব রেসিপি। নতুন যোগ, এডিট, প্রিমিয়াম/ফ্রি, খসড়া করা আর মুছে ফেলা এখান থেকে।"
       right={<Btn label="নতুন রেসিপি" icon="plus" onPress={() => setEditId('')} />}
     >
       <PushToAppCard what="প্রিমিয়াম রেসিপির তালিকা" />
@@ -119,13 +176,14 @@ export function RecipesScreen(_: SectionProps) {
           {query ? <Btn label="মুছুন" kind="ghost" onPress={() => { setSearch(''); setQuery(''); }} /> : null}
         </Row>
         <View style={{ height: 12 }} />
-        <Chips options={FILTERS} value={filter} onChange={setFilter} />
+        <Chips options={FILTERS.map((f) => ({ ...f, count: filterCount(f.key) }))} value={filter} onChange={setFilter} />
         {cats.length ? (
           <View style={{ marginTop: 10 }}>
             <Chips
-              options={[{ key: '', label: 'সব ক্যাটাগরি' }, ...cats.map((c) => ({ key: c.name, label: c.name }))]}
+              options={[{ key: '', label: 'সব ক্যাটাগরি', count: counts[ALL_KEY] }, ...cats.map((c) => ({ key: c.name, label: c.name, count: counts[c.name] }))]}
               value={category}
               onChange={setCategory}
+              scroll
             />
           </View>
         ) : null}
@@ -153,7 +211,6 @@ export function RecipesScreen(_: SectionProps) {
                     <Muted size={12}>{[r.category, r.cookTime].filter(Boolean).join(' · ') || '—'}</Muted>
                     <Row wrap gap={6} style={{ marginTop: 6 }}>
                       <Badge label={r.isPremium ? 'প্রিমিয়াম' : 'ফ্রি'} tone={r.isPremium ? 'gold' : 'green'} />
-                      {r.isFeatured && r.isPremium ? <Badge label="ফিচার্ড" tone="blue" /> : null}
                       {r.rating ? <Badge label={`★ ${toBn(r.rating.toFixed(1))}`} tone="gray" /> : null}
                     </Row>
                   </View>
@@ -163,7 +220,6 @@ export function RecipesScreen(_: SectionProps) {
                 <Muted size={11}>{bnDate(r.createdAt)}</Muted>
                 <Row gap={2}>
                   <IconBtn icon={r.isPremium ? 'lock' : 'unlock'} color={r.isPremium ? C.gold : C.primary} onPress={() => flip(r, 'isPremium')} label="প্রিমিয়াম/ফ্রি" />
-                  {r.isPremium ? <IconBtn icon="star" color={r.isFeatured ? C.gold : C.faint} onPress={() => flip(r, 'isFeatured')} label="ফিচার্ড" /> : null}
                   <IconBtn icon="edit-2" color={C.text} onPress={() => setEditId(r.id)} label="এডিট" />
                   {isAdmin ? (
                     <IconBtn
@@ -171,7 +227,10 @@ export function RecipesScreen(_: SectionProps) {
                       color={C.muted}
                       label="খসড়া করুন"
                       onPress={async () => {
-                        if (await hideFlow(ui, r)) setItems((x) => x.filter((y) => y.id !== r.id));
+                        if (await hideFlow(ui, r)) {
+                          setItems((x) => x.filter((y) => y.id !== r.id));
+                          recount();
+                        }
                       }}
                     />
                   ) : null}
@@ -181,7 +240,10 @@ export function RecipesScreen(_: SectionProps) {
                       color={C.accent}
                       label="মুছুন"
                       onPress={async () => {
-                        if (await deleteFlow(ui, r)) setItems((x) => x.filter((y) => y.id !== r.id));
+                        if (await deleteFlow(ui, r)) {
+                          setItems((x) => x.filter((y) => y.id !== r.id));
+                          recount();
+                        }
                       }}
                     />
                   ) : null}
@@ -191,7 +253,7 @@ export function RecipesScreen(_: SectionProps) {
           ))}
         </Grid>
       )}
-      {!loading ? <MoreBtn left={cursor ? -1 : 0} busy={more} onPress={() => void loadMore()} /> : null}
+      {!loading ? <MoreBtn left={cursor ? leftCount() : 0} busy={more} onPress={() => void loadMore()} /> : null}
 
       {editId !== null ? (
         <RecipeEditor

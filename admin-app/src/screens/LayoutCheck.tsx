@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { loadRepoDraft } from '../lib/data/draftData';
 import { blogRecipes, countComments, parseReportMessage } from '../lib/data/commentData';
-import { loadConnection } from '../lib/connection';
+import { DEFAULT_CONNECTION, loadConnection } from '../lib/connection';
+import { ConnCtx } from '../context/ConnectionContext';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import { ChatScreen } from './ChatScreen';
@@ -21,7 +22,9 @@ import { fcmData, limitProblem, newRecipeMessage, pushProblems, tapPayload, type
 import type { ChatMessage, ChatThread } from '../lib/data/chatData';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
-import { SideDrawer, type SectionKey } from './Shell';
+import { DesktopShell, SideDrawer, type SectionKey } from './Shell';
+import { DashSample, type DashData } from './DashboardScreen';
+import type { DayStats } from '../lib/data/statsData';
 import { PhoneShell, type TabKey } from './PhoneShell';
 import { AuthTestProvider } from '../context/AuthContext';
 import { listPostDrafts, loadPostDraft, type PostDraft } from '../lib/data/postDraftData';
@@ -232,9 +235,60 @@ function ShellCheck({ show }: { show: string }) {
   const tabs: TabKey[] = ['home', 'content', 'drafts', 'inbox', 'more'];
   return (
     <AuthTestProvider>
-      {tabs.includes(name as TabKey) ? <PhoneShell startTab={name as TabKey} /> : <PhoneShell startSection={name as SectionKey} />}
+      <DashSample.Provider value={sampleDash()}>
+        {show === 'desk' ? (
+          <ConnCtx.Provider value={{ conn: DEFAULT_CONNECTION, setConn: async () => undefined }}>
+            <DesktopShell />
+          </ConnCtx.Provider>
+        ) : tabs.includes(name as TabKey) ? <PhoneShell startTab={name as TabKey} /> : <PhoneShell startSection={name as SectionKey} />}
+      </DashSample.Provider>
     </AuthTestProvider>
   );
+}
+
+/** Made-up numbers for the dashboard in the layout test (nothing is read). */
+function sampleDash(): DashData {
+  const now = Date.now();
+  const day = 86400_000;
+  const days: DayStats[] = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(now - (29 - i) * day + 6 * 3600_000).toISOString().slice(0, 10);
+    const w = Math.sin(i / 3) * 0.3 + 1 + i / 40;
+    return { day: d, opens: Math.round(60 * w), users: Math.round(32 * w), newUsers: Math.round(4 + 3 * Math.cos(i / 2)), signedIn: 5, minutes: 90, views: Math.round(85 * w + (i % 4) * 9), hours: [], hourMinutes: [], live: [] };
+  });
+  return {
+    users: { value: 1248 },
+    new7: { value: 36 },
+    newToday: { value: 5 },
+    recipes: { value: 128 },
+    premium: { value: 34 },
+    categories: { value: 18 },
+    members: { standard: 21, pro: 9, expiringSoon: [{ uid: 'a', name: 'নাসরিন আক্তার', tier: 'standard', expiresAt: now + 3 * day }] },
+    pending: { value: 2 },
+    income: { value: 45600 },
+    expenses: { value: 12000 },
+    recent: [
+      { uid: 'u1', name: 'সাবরিনা ইসলাম', contact: '', createdAt: now - 40 * 60_000, tier: 'basic' },
+      { uid: 'u2', name: 'রাকিব হাসান', contact: '', createdAt: now - 5 * 3600_000, tier: 'pro' },
+      { uid: 'u3', name: 'Tanvir Ahmed', contact: '', createdAt: now - day, tier: 'basic' },
+    ],
+    days,
+    recipeList: [
+      { id: 'r1', title: 'চিকেন বিরিয়ানি', category: 'ভাত ও পোলাও', imageUrl: '', isPremium: true, createdAt: now - 2 * 3600_000 },
+      { id: 'r2', title: 'বেগুন ভর্তা', category: 'ভর্তা', imageUrl: '', isPremium: false, createdAt: now - day },
+      { id: 'r3', title: 'পাটিসাপটা পিঠা খেজুর গুড়ের পায়েশ দিয়ে', category: 'পিঠা', imageUrl: '', isPremium: false, createdAt: now - 2 * day },
+      { id: 'r4', title: 'গরুর মাংসের কালা ভুনা', category: 'মাংস', imageUrl: '', isPremium: true, createdAt: now - 4 * day },
+    ],
+    orders: [
+      { id: 'o1', name: 'মারিয়া সুলতানা', plan: 'প্রো (৩ মাস)', tier: 'pro', amount: 299, method: 'bkash', createdAt: now - 25 * 60_000 },
+      { id: 'o2', name: 'Arif Hossain', plan: 'স্ট্যান্ডার্ড (১ মাস)', tier: 'standard', amount: 99, method: 'nagad', createdAt: now - 3 * 3600_000 },
+    ],
+    threads: [
+      { uid: 't1', name: 'ফারহানা ইয়াসমিন', photo: '', lastMessage: 'আপু, কেকটা ফুলছে না কেন? ডিম ঠিকমতো ফেটিয়েছিলাম।', lastFromAdmin: false, unread: 2, updatedAt: now - 12 * 60_000 },
+      { uid: 't2', name: 'মোঃ সোহেল', photo: '', lastMessage: 'ধন্যবাদ, পেমেন্ট হয়ে গেছে।', lastFromAdmin: false, unread: 1, updatedAt: now - 2 * 3600_000 },
+      { uid: 't3', name: 'Nusrat Jahan', photo: '', lastMessage: 'ঠিক আছে, দেখে জানাচ্ছি।', lastFromAdmin: true, unread: 0, updatedAt: now - day },
+    ],
+    unread: 3,
+  };
 }
 
 /**
@@ -274,13 +328,19 @@ function NotifyCheck() {
     if (!pushProblems({ kind: 'notice', title: '', body: 'x' }).length) bad.push('empty title allowed');
     if (!limitProblem(SAMPLE_PUSH, 'manual', NOW)) bad.push('gap limit');
     if (limitProblem(SAMPLE_PUSH, 'auto', NOW)) bad.push('auto limit');
+    // The 10-minute wait must end 10 minutes after the last send, even when that time came from a clock running fast.
+    const one = (at: number): PushLogItem[] => [{ id: 'x', kind: 'notice', source: 'manual', title: 't', body: 'b', recipeId: '', sentAtMs: at, by: '', sent: 1, failed: 0, removed: 0 }];
+    const t0 = Date.UTC(2026, 0, 5, 4, 0);
+    if (!limitProblem(one(t0), 'manual', t0 + 9 * 60_000)) bad.push('gap 9min');
+    if (limitProblem(one(t0), 'manual', t0 + 10 * 60_000 + 1000)) bad.push('gap 10min');
+    if (limitProblem(one(t0 + 60 * 60_000), 'manual', t0 + 10 * 60_000 + 1000)) bad.push('future clock');
     console.log(bad.length ? `NOTIFYCHECK ERR ${bad.join(',')}` : 'NOTIFYCHECK OK');
   }, []);
   return <NotificationsScreen go={() => undefined} sample={{ history: SAMPLE_PUSH, recipients: 1234 }} />;
 }
 
 export function LayoutCheck({ show }: { show: string }) {
-  if (show === 'shell' || show.startsWith('tab-')) return <ShellCheck show={show} />;
+  if (show === 'shell' || show === 'desk' || show.startsWith('tab-')) return <ShellCheck show={show} />;
   if (show === 'notify') return <NotifyCheck />;
   if (show === 'chat') return <ChatCheck />;
   if (show === 'notice' || show === 'notice-edit') return <NoticeCheck edit={show === 'notice-edit'} />;

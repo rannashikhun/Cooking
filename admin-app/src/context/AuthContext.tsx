@@ -150,7 +150,7 @@ export function useAuth(): AuthState {
  * "could not read" state; nothing is written.
  */
 export function AuthTestProvider({ children }: { children: ReactNode }) {
-  const fake = { uid: 'layout-check', email: 'test@example.com', displayName: 'Mokaddes', emailVerified: true, phoneNumber: null, photoURL: null } as unknown as User;
+  const fake = { uid: 'layout-check', email: 'test@example.com', displayName: 'রান্না শিখুন', emailVerified: true, phoneNumber: null, photoURL: null } as unknown as User;
   const no = async () => undefined;
   return <Ctx.Provider value={{ loading: false, user: fake, role: 'admin', signInPassword: no, signInGoogle: no, signOut: no }}>{children}</Ctx.Provider>;
 }

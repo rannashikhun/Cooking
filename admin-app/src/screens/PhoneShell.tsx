@@ -60,8 +60,8 @@ const MORE_GROUPS: { title: string; keys: SectionKey[] }[] = [
   { title: 'অ্যাকাউন্ট', keys: ['settings'] },
 ];
 
-/** Solid colour tiles for the icons in "আরও", one colour after another. */
-const TONES: [string, string][] = (['green', 'gold', 'blue', 'purple', 'teal', 'red', 'pink', 'orange'] as const).map((k): [string, string] => [TILE[k].bg, '#fff']);
+/** Soft colour tiles for the icons in "আরও" (light background, coloured icon), one colour after another. */
+const TONES: [string, string][] = (['green', 'gold', 'blue', 'purple', 'teal', 'red', 'pink', 'orange'] as const).map((k): [string, string] => [TILE[k].soft, TILE[k].bg]);
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -131,9 +131,10 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
   const cur = tabs.find((t) => t.key === tab) ?? tabs[0];
   const sectionKey: SectionKey | null = cur.key === 'more' ? morePage : picked[cur.key] && cur.sections.includes(picked[cur.key]!) ? picked[cur.key]! : cur.sections[0];
   const sec = sectionKey ? byKey(sectionKey) : undefined;
-  const name = (user?.displayName || '').trim().split(/\s+/)[0] || 'অ্যাডমিন';
+  // The whole name (for example "রান্না শিখুন"), on its own line under the greeting so it is never cut.
+  const name = (role === 'admin' && me?.name ? me.name : user?.displayName || '').trim() || 'অ্যাডমিন';
 
-  const title = cur.key === 'home' ? `${greeting()}, ${name}` : cur.key === 'more' ? (sec ? (sec.key === 'customize' ? SHORT.customize! : sec.label) : 'আরও') : cur.label;
+  const title = cur.key === 'home' ? name : cur.key === 'more' ? (sec ? (sec.key === 'customize' ? SHORT.customize! : sec.label) : 'আরও') : cur.label;
   const subtitle =
     cur.key === 'home'
       ? 'আজ অ্যাপে কী হচ্ছে, এক নজরে'
@@ -153,6 +154,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
       <StatusBar style="light" />
       <Header
         top={insets.top}
+        kicker={cur.key === 'home' ? `${greeting()},` : undefined}
         title={title}
         subtitle={subtitle}
         back={cur.key === 'more' && !!sec ? () => setMorePage(null) : undefined}
@@ -210,6 +212,7 @@ interface QuickItem {
 
 function Header({
   top,
+  kicker,
   title,
   subtitle,
   back,
@@ -221,6 +224,7 @@ function Header({
   quick,
 }: {
   top: number;
+  kicker?: string;
   title: string;
   subtitle: string;
   back?: () => void;
@@ -244,8 +248,13 @@ function Header({
         ) : (
           <Image source={require('../../assets/icon-tile.png')} style={{ width: 40, height: 40, borderRadius: 12 }} resizeMode="contain" />
         )}
-        <View style={{ flex: 1 }}>
-          <T size={19} weight="bold" color="#fff" numberOfLines={1}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {kicker ? (
+            <T size={13} weight="medium" color="#E3C77E" numberOfLines={1}>
+              {kicker}
+            </T>
+          ) : null}
+          <T size={kicker ? 20 : 19} weight="bold" color="#fff" numberOfLines={1}>
             {title}
           </T>
           {subtitle ? (

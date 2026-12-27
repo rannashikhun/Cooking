@@ -17,6 +17,7 @@ import { C, Loading, PHONE, UiProvider } from './ui/kit';
 import { LoginScreen, NoAccessScreen } from './screens/LoginScreen';
 import { Shell } from './screens/Shell';
 import { LayoutCheck } from './screens/LayoutCheck';
+import { desktopBridge } from './lib/desktop';
 
 /** On the phone the app draws edge to edge (the green top bar goes under the status bar), so other screens keep clear of the system bars here. */
 function Inset({ children }: { children: ReactNode }) {
@@ -43,7 +44,9 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS === 'web') {
       // Only for checking the phone design in a browser: ?phone=1&layout-check=shell (the Windows software never has this).
-      const m = typeof window !== 'undefined' && PHONE ? /[?&]layout-check=(shell|tab-[A-Za-z]+)/.exec(window.location?.search || '') : null;
+      const q = typeof window !== 'undefined' ? window.location?.search || '' : '';
+      // ?layout-check=desk shows the Windows design with made-up numbers (only in a browser, never in the Windows software).
+      const m = PHONE ? /[?&]layout-check=(shell|tab-[A-Za-z]+)/.exec(q) : !desktopBridge() ? /[?&]layout-check=(desk)\b/.exec(q) : null;
       if (m) setLayoutCheck(m[1]);
       return;
     }
@@ -84,7 +87,7 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={PHONE ? [] : ['top', 'bottom']}>
         {fontsLoaded && layoutCheck ? (
           <UiProvider>
-            {layoutCheck === 'shell' || layoutCheck.startsWith('tab-') ? (
+            {layoutCheck === 'shell' || layoutCheck === 'desk' || layoutCheck.startsWith('tab-') ? (
               <LayoutCheck key={layoutCheck} show={layoutCheck} />
             ) : (
               <Inset>

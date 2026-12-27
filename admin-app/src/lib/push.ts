@@ -334,7 +334,10 @@ export async function recentSends(n = 30): Promise<{ items: PushLogItem[]; share
   }
   const key = (x: PushLogItem) => `${x.sentAtMs}|${x.title}`;
   const seen = new Set(remote.map(key));
-  const items = [...remote, ...local.filter((l) => !seen.has(key(l)))].sort((a, b) => b.sentAtMs - a.sentAtMs).slice(0, n);
+  // A request left on this phone is logged here when it is left, and again by the PC when it really goes:
+  // keep only the PC's line for it, so it is not listed twice and the 10 minutes count from the real send.
+  const sentLater = (l: PushLogItem) => remote.some((r) => r.title === l.title && r.body === l.body && r.sentAtMs >= l.sentAtMs && r.sentAtMs - l.sentAtMs < 3 * 86400_000);
+  const items = [...remote, ...local.filter((l) => !seen.has(key(l)) && !sentLater(l))].sort((a, b) => b.sentAtMs - a.sentAtMs).slice(0, n);
   return { items, shared };
 }
 
@@ -347,9 +350,10 @@ export function limitProblem(items: PushLogItem[], source: PushSource, now = Dat
       : null;
   }
   if (today.length >= PUSH.limits.manualPerDay) return `আজ হাতে লেখা ${toBn(PUSH.limits.manualPerDay)}টি নোটিফিকেশন পাঠানো হয়ে গেছে। কাল আবার পাঠাতে পারবেন।`;
-  const last = items.find((x) => x.source === 'manual');
+  // A time well ahead of this device's clock (another device's clock running fast) is left out, so the wait can never get stuck.
+  const last = items.filter((x) => x.source === 'manual' && x.sentAtMs <= now + 2 * 60_000).reduce((a, x) => Math.max(a, Math.min(x.sentAtMs, now)), 0);
   if (last) {
-    const wait = Math.ceil((last.sentAtMs + PUSH.limits.manualGapMin * 60_000 - now) / 60_000);
+    const wait = Math.ceil((last + PUSH.limits.manualGapMin * 60_000 - now) / 60_000);
     if (wait > 0) return `আগের নোটিফিকেশনের পর ${toBn(PUSH.limits.manualGapMin)} মিনিট পার হয়নি। আর ${toBn(wait)} মিনিট পর পাঠাতে পারবেন।`;
   }
   return null;

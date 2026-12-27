@@ -19,6 +19,7 @@ import {
 } from 'firebase/firestore';
 import { fb } from '../firebase';
 import { dhakaDayNum, toMillis } from '../format';
+import { readDays, dhakaDayStr, type DayStats } from './statsData';
 
 export type Num = { value: number | null; error?: string };
 
@@ -152,4 +153,95 @@ export async function statsTotals(): Promise<Record<string, unknown> | null> {
   } catch {
     return null;
   }
+}
+
+// ---- for the new dashboard: short lists (a few reads each) ----
+
+export interface ShortRecipe {
+  id: string;
+  title: string;
+  category: string;
+  imageUrl: string;
+  isPremium: boolean;
+  createdAt: number | null;
+}
+
+/** The newest recipes (n reads). */
+export async function recentRecipes(n = 4): Promise<ShortRecipe[]> {
+  const { db, paths } = fb();
+  const snap = await getDocs(query(collection(db, paths.recipes), orderBy('createdAt', 'desc'), limit(n)));
+  return snap.docs.map((d) => ({
+    id: d.id,
+    title: d.get('title') || '(নাম নেই)',
+    category: d.get('category') || '',
+    imageUrl: d.get('imageUrl') || '',
+    isPremium: d.get('isPremium') === true,
+    createdAt: toMillis(d.get('createdAt')),
+  }));
+}
+
+export interface ShortOrder {
+  id: string;
+  name: string;
+  plan: string;
+  tier: string;
+  amount: number;
+  method: string;
+  createdAt: number | null;
+}
+
+/** Payments waiting to be checked, newest first (at most 20 reads; sorted here, so no index is needed). */
+export async function pendingOrderList(n = 4): Promise<ShortOrder[]> {
+  const { db, paths } = fb();
+  const snap = await getDocs(query(collection(db, paths.siteOrders), where('status', '==', 'pending'), limit(20)));
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      name: d.get('userName') || d.get('userEmail') || 'সদস্য',
+      plan: d.get('planName') || '',
+      tier: d.get('planTier') || '',
+      amount: Number(d.get('amount')) || 0,
+      method: d.get('paymentMethod') || '',
+      createdAt: toMillis(d.get('createdAt')),
+    }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, n);
+}
+
+export interface ShortThread {
+  uid: string;
+  name: string;
+  photo: string;
+  lastMessage: string;
+  lastFromAdmin: boolean;
+  unread: number;
+  updatedAt: number | null;
+}
+
+/** The latest conversations from app users (n reads). */
+export async function recentThreads(n = 4): Promise<ShortThread[]> {
+  const { db } = fb();
+  const snap = await getDocs(query(collection(db, 'directThreads'), orderBy('updatedAt', 'desc'), limit(n)));
+  return snap.docs.map((d) => ({
+    uid: d.id,
+    name: d.get('userName') || 'সদস্য',
+    photo: typeof d.get('userPhotoURL') === 'string' && d.get('userPhotoURL').length < 160000 ? d.get('userPhotoURL') : '',
+    lastMessage: d.get('lastMessage') || '',
+    lastFromAdmin: d.get('lastSenderRole') === 'admin',
+    unread: Number(d.get('unreadByAdmin')) || 0,
+    updatedAt: toMillis(d.get('updatedAt')),
+  }));
+}
+
+let seriesCache: { at: number; days: DayStats[] } | null = null;
+
+/**
+ * The app's last 30 days of visits (one read per day that had visits). Kept for 10 minutes, so going back
+ * to the dashboard doesn't read them again; `fresh` reads again (the refresh button).
+ */
+export async function last30Days(fresh = false): Promise<DayStats[]> {
+  if (!fresh && seriesCache && Date.now() - seriesCache.at < 10 * 60_000) return seriesCache.days;
+  const days = await readDays(dhakaDayStr(29), dhakaDayStr(0));
+  seriesCache = { at: Date.now(), days };
+  return days;
 }

@@ -119,8 +119,8 @@ export const H2 = ({ children, right, icon, tone = 'green' }: { children: ReactN
     {right}
   </View>
 );
-export const Muted = ({ children, size = 13, style }: { children: ReactNode; size?: number; style?: StyleProp<TextStyle> }) => (
-  <T size={size} color={C.muted} style={style}>
+export const Muted = ({ children, size = 13, style, numberOfLines }: { children: ReactNode; size?: number; style?: StyleProp<TextStyle>; numberOfLines?: number }) => (
+  <T size={size} color={C.muted} style={style} numberOfLines={numberOfLines}>
     {children}
   </T>
 );
@@ -393,19 +393,36 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key:
   );
 }
 
-export function Chips<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
-  return (
-    <Row wrap gap={6}>
-      {options.map((o) => {
+/** `count` shows a small number beside a chip's name (for example how many recipes are in a category). */
+export function Chips<K extends string>({ options, value, onChange, scroll }: { options: { key: K; label: string; count?: number | null }[]; value: K; onChange: (k: K) => void; scroll?: boolean }) {
+  const chips = options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} style={[s.chip, on && { backgroundColor: C.primary, borderColor: C.primary }]}>
+          <Pressable key={o.key} onPress={() => onChange(o.key)} style={[s.chip, { flexDirection: 'row', alignItems: 'center', gap: 6 }, on && { backgroundColor: C.primary, borderColor: C.primary }]}>
             <T size={13} weight="semibold" color={on ? '#fff' : C.text}>
               {o.label}
             </T>
+            {typeof o.count === 'number' ? (
+              <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 999, backgroundColor: on ? 'rgba(255,255,255,0.22)' : C.primarySoft, alignItems: 'center' }}>
+                <T size={11} weight="bold" color={on ? '#fff' : C.primary} style={{ lineHeight: 17 }}>
+                  {toBnDigits(o.count)}
+                </T>
+              </View>
+            ) : null}
           </Pressable>
         );
-      })}
+      });
+  // On the phone a long row slides sideways instead of taking many lines.
+  if (scroll && PHONE) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 8 }}>
+        {chips}
+      </ScrollView>
+    );
+  }
+  return (
+    <Row wrap gap={6}>
+      {chips}
     </Row>
   );
 }
@@ -455,13 +472,18 @@ export const TILE: Record<StatTone, { bg: string; deep: string; soft: string }> 
   orange: { bg: '#E46A2E', deep: '#A9471A', soft: '#FDEDE4' },
 };
 
-/** A colourful number tile: solid colour, white text and two soft circles. `compact` for the one-page dashboard. */
+/**
+ * A number card: white card, the icon in a soft round tile of its colour, the number big and one short line under it.
+ * Every card has the same height (each text line is cut to one line), so cards in a row always line up.
+ * `compact` for the Windows dashboard's row of cards. `up` shows a small up arrow before `sub` (a rise).
+ */
 export function Stat({
   label,
   value,
   icon,
   tone = 'green',
   sub,
+  up,
   onPress,
   compact,
 }: {
@@ -470,41 +492,98 @@ export function Stat({
   icon: IconName;
   tone?: StatTone;
   sub?: string;
+  up?: boolean;
   onPress?: () => void;
   compact?: boolean;
 }) {
   const t = TILE[tone];
-  const shadow = (Platform.OS === 'web' ? { boxShadow: `0 8px 20px ${t.bg}40` } : { elevation: 3, shadowColor: t.deep, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }) as ViewStyle;
-  const pad = compact ? 14 : PHONE ? 14 : 16;
+  const subLine = sub ? (
+    <Row gap={3} style={{ marginTop: PHONE ? 1 : 0 }}>
+      {up ? <Feather name="arrow-up" size={12} color={t.bg} /> : null}
+      <T size={11.5} weight="medium" color={up ? t.bg : C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+        {sub}
+      </T>
+    </Row>
+  ) : null;
+  if (PHONE) {
+    // Every phone card has the same height: icon on top, the number and its name at the bottom.
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        style={({ pressed }) => [s.card, { height: 140, padding: 14, borderRadius: 22, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: t.soft, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name={icon} size={19} color={t.bg} />
+          </View>
+          {onPress ? <Feather name="chevron-right" size={17} color={C.faint} /> : null}
+        </Row>
+        <View>
+          <T size={22} weight="bold" numberOfLines={1} style={{ lineHeight: 30 }}>
+            {value}
+          </T>
+          <T size={12.5} weight="medium" color={C.text} numberOfLines={1} style={{ lineHeight: 18 }}>
+            {label}
+          </T>
+          {subLine || <T size={11.5}> </T>}
+        </View>
+      </Pressable>
+    );
+  }
+  if (compact) {
+    // The Windows dashboard's number cards: icon and name on top, the number, then a small line under it.
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+          s.card,
+          { height: 118, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, justifyContent: 'space-between' },
+          hovered && onPress ? { borderColor: t.bg + '66', transform: [{ translateY: -1 }] } : null,
+          { opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <Row gap={12}>
+          <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: t.soft, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name={icon} size={21} color={t.bg} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T size={13} weight="medium" color={C.muted} numberOfLines={1}>
+              {label}
+            </T>
+            <T size={23} weight="bold" numberOfLines={1} style={{ lineHeight: 31 }}>
+              {value}
+            </T>
+          </View>
+        </Row>
+        {subLine || <T size={11.5}> </T>}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [
-        { backgroundColor: t.bg, borderRadius: PHONE ? 22 : 18, padding: pad, overflow: 'hidden', minHeight: compact ? 0 : PHONE ? 128 : 112, opacity: pressed ? 0.88 : 1 },
-        shadow,
-        compact ? { flex: 1 } : null,
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        s.card,
+        { height: 104, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18 },
+        hovered && onPress ? { borderColor: t.bg + '66' } : null,
+        { opacity: pressed ? 0.85 : 1 },
       ]}
     >
-      <View pointerEvents="none" style={{ position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.12)', top: -50, right: -36 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', width: 90, height: 90, borderRadius: 45, backgroundColor: 'rgba(0,0,0,0.08)', bottom: -44, left: -20 }} />
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ width: compact ? 34 : 38, height: compact ? 34 : 38, borderRadius: compact ? 11 : 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-          <Feather name={icon} size={compact ? 17 : 19} color="#fff" />
-        </View>
-        {onPress ? <Feather name="arrow-up-right" size={16} color="rgba(255,255,255,0.75)" /> : null}
-      </Row>
-      <T size={compact ? 22 : PHONE ? 23 : 25} weight="bold" color="#fff" style={{ marginTop: compact ? 8 : 10 }} numberOfLines={1}>
-        {value}
-      </T>
-      <T size={compact ? 12.5 : 13} weight="medium" color="rgba(255,255,255,0.92)" numberOfLines={compact ? 1 : 2}>
-        {label}
-      </T>
-      {sub ? (
-        <T size={11.5} color="rgba(255,255,255,0.75)" numberOfLines={compact ? 1 : 2} style={{ marginTop: 2 }}>
-          {sub}
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.soft, alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name={icon} size={21} color={t.bg} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T size={13} weight="medium" color={C.muted} numberOfLines={1}>
+          {label}
         </T>
-      ) : null}
+        <T size={22} weight="bold" numberOfLines={1} style={{ lineHeight: 30 }}>
+          {value}
+        </T>
+        {subLine}
+      </View>
     </Pressable>
   );
 }
