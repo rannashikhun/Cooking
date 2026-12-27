@@ -104,11 +104,18 @@ export const H1 = ({ children }: { children: ReactNode }) => (
     {children}
   </T>
 );
-export const H2 = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+export const H2 = ({ children, right, icon, tone = 'green' }: { children: ReactNode; right?: ReactNode; icon?: IconName; tone?: StatTone }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8 }}>
-    <T size={17} weight="bold" style={{ flexShrink: 1 }}>
-      {children}
-    </T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 }}>
+      {icon ? (
+        <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: TILE[tone].soft, alignItems: 'center', justifyContent: 'center' }}>
+          <Feather name={icon} size={15} color={TILE[tone].bg} />
+        </View>
+      ) : null}
+      <T size={17} weight="bold" style={{ flexShrink: 1 }}>
+        {children}
+      </T>
+    </View>
     {right}
   </View>
 );
@@ -434,46 +441,70 @@ export function Note({ text, tone = 'info' }: { text: string; tone?: 'info' | 'w
   );
 }
 
-export function Stat({ label, value, icon, tone = 'green', sub, onPress }: { label: string; value: string; icon: IconName; tone?: 'green' | 'red' | 'gold' | 'blue'; sub?: string; onPress?: () => void }) {
-  const map = { green: [C.primarySoft, C.primary], red: [C.accentSoft, C.accent], gold: [C.goldSoft, C.gold], blue: [C.blueSoft, C.blue] } as const;
-  const [bg, fg] = map[tone];
-  if (PHONE) {
-    return (
-      <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.card, { padding: 14, minHeight: 128, opacity: pressed ? 0.85 : 1 }]}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name={icon} size={18} color={fg} />
-          </View>
-          {onPress ? <Feather name="arrow-up-right" size={16} color={C.faint} /> : null}
-        </Row>
-        <T size={22} weight="bold" style={{ marginTop: 10 }} numberOfLines={1}>
-          {value}
-        </T>
-        <T size={12.5} weight="medium" color={C.muted} numberOfLines={2}>
-          {label}
-        </T>
-        {sub ? (
-          <T size={11.5} color={C.faint} numberOfLines={2} style={{ marginTop: 2 }}>
-            {sub}
-          </T>
-        ) : null}
-      </Pressable>
-    );
-  }
+export type StatTone = 'green' | 'red' | 'gold' | 'blue' | 'purple' | 'teal' | 'pink' | 'orange';
+
+/** Colours of the stat tiles: a deep main colour and a lighter one for the soft circles. */
+export const TILE: Record<StatTone, { bg: string; deep: string; soft: string }> = {
+  green: { bg: '#1F7A4A', deep: '#135533', soft: '#E6F0E8' },
+  red: { bg: '#D2473F', deep: '#9C2B25', soft: '#FBECEA' },
+  gold: { bg: '#D69A26', deep: '#9E6C12', soft: '#FBF2DF' },
+  blue: { bg: '#2F6BE0', deep: '#1D47A3', soft: '#EAF0FC' },
+  purple: { bg: '#7A4BD6', deep: '#54309E', soft: '#F1EBFB' },
+  teal: { bg: '#11908A', deep: '#0A6560', soft: '#E3F5F3' },
+  pink: { bg: '#D9488A', deep: '#A12C62', soft: '#FCE9F2' },
+  orange: { bg: '#E46A2E', deep: '#A9471A', soft: '#FDEDE4' },
+};
+
+/** A colourful number tile: solid colour, white text and two soft circles. `compact` for the one-page dashboard. */
+export function Stat({
+  label,
+  value,
+  icon,
+  tone = 'green',
+  sub,
+  onPress,
+  compact,
+}: {
+  label: string;
+  value: string;
+  icon: IconName;
+  tone?: StatTone;
+  sub?: string;
+  onPress?: () => void;
+  compact?: boolean;
+}) {
+  const t = TILE[tone];
+  const shadow = (Platform.OS === 'web' ? { boxShadow: `0 8px 20px ${t.bg}40` } : { elevation: 3, shadowColor: t.deep, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }) as ViewStyle;
+  const pad = compact ? 14 : PHONE ? 14 : 16;
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.card, { padding: 16, opacity: pressed ? 0.85 : 1 }]}>
-      <Row gap={12}>
-        <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Feather name={icon} size={20} color={fg} />
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [
+        { backgroundColor: t.bg, borderRadius: PHONE ? 22 : 18, padding: pad, overflow: 'hidden', minHeight: compact ? 0 : PHONE ? 128 : 112, opacity: pressed ? 0.88 : 1 },
+        shadow,
+        compact ? { flex: 1 } : null,
+      ]}
+    >
+      <View pointerEvents="none" style={{ position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.12)', top: -50, right: -36 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', width: 90, height: 90, borderRadius: 45, backgroundColor: 'rgba(0,0,0,0.08)', bottom: -44, left: -20 }} />
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{ width: compact ? 34 : 38, height: compact ? 34 : 38, borderRadius: compact ? 11 : 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+          <Feather name={icon} size={compact ? 17 : 19} color="#fff" />
         </View>
-        <View style={{ flex: 1 }}>
-          <Muted size={13}>{label}</Muted>
-          <T size={22} weight="bold">
-            {value}
-          </T>
-        </View>
+        {onPress ? <Feather name="arrow-up-right" size={16} color="rgba(255,255,255,0.75)" /> : null}
       </Row>
-      {sub ? <Muted size={12} style={{ marginTop: 6 }}>{sub}</Muted> : null}
+      <T size={compact ? 22 : PHONE ? 23 : 25} weight="bold" color="#fff" style={{ marginTop: compact ? 8 : 10 }} numberOfLines={1}>
+        {value}
+      </T>
+      <T size={compact ? 12.5 : 13} weight="medium" color="rgba(255,255,255,0.92)" numberOfLines={compact ? 1 : 2}>
+        {label}
+      </T>
+      {sub ? (
+        <T size={11.5} color="rgba(255,255,255,0.75)" numberOfLines={compact ? 1 : 2} style={{ marginTop: 2 }}>
+          {sub}
+        </T>
+      ) : null}
     </Pressable>
   );
 }

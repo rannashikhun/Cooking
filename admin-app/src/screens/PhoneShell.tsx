@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { onAdminProfile, type AdminProfile } from '../lib/data/adminProfile';
 import { useUnreadChats } from './ChatScreen';
 import { toBn } from '../lib/format';
-import { Avatar, Badge, C, Card, Muted, T, type IconName } from '../ui/kit';
+import { Avatar, Badge, C, Card, Muted, T, TILE, type IconName } from '../ui/kit';
 import { SECTIONS, type SectionKey } from './Shell';
 
 export type TabKey = 'home' | 'content' | 'drafts' | 'inbox' | 'more';
@@ -60,12 +60,8 @@ const MORE_GROUPS: { title: string; keys: SectionKey[] }[] = [
   { title: 'অ্যাকাউন্ট', keys: ['settings'] },
 ];
 
-const TONES: [string, string][] = [
-  [C.primarySoft, C.primary],
-  [C.goldSoft, C.gold],
-  [C.blueSoft, C.blue],
-  [C.accentSoft, C.accent],
-];
+/** Solid colour tiles for the icons in "আরও", one colour after another. */
+const TONES: [string, string][] = (['green', 'gold', 'blue', 'purple', 'teal', 'red', 'pink', 'orange'] as const).map((k): [string, string] => [TILE[k].bg, '#fff']);
 
 function greeting(): string {
   const h = new Date().getHours();

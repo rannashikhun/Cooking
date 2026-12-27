@@ -161,10 +161,10 @@ export function VisitorsScreen(_: SectionProps) {
           <Loading />
         ) : (
           <Grid min={wide ? 200 : 140}>
-            <Stat icon="radio" label="এখন অ্যাপে (আনুমানিক)" value={bnNum(nowIn)} sub={`গত ${toBn(window)} মিনিটে যারা অ্যাপ খুলেছে`} />
+            <Stat icon="radio" tone="teal" label="এখন অ্যাপে (আনুমানিক)" value={bnNum(nowIn)} sub={`গত ${toBn(window)} মিনিটে যারা অ্যাপ খুলেছে`} />
             <Stat icon="zap" tone="gold" label="গত ৫ মিনিটে খুলেছে" value={bnNum(last5)} />
             <Stat icon="clock" tone="blue" label="গত ৩০ মিনিটে খুলেছে" value={bnNum(last30)} />
-            <Stat icon="sun" label="আজ এ পর্যন্ত ভিজিটর" value={bnNum(live.today.users)} sub={`ভিজিট ${bnNum(live.today.opens)}বার`} />
+            <Stat icon="sun" tone="orange" label="আজ এ পর্যন্ত ভিজিটর" value={bnNum(live.today.users)} sub={`ভিজিট ${bnNum(live.today.opens)}বার`} />
           </Grid>
         )}
         <Muted size={12}>
@@ -199,9 +199,9 @@ export function VisitorsScreen(_: SectionProps) {
             <Stat icon="users" label="ভিজিটর" value={bnNum(t.users)} sub={period === 'day' ? 'আজ আলাদা ফোন' : 'প্রতিদিনের আলাদা ফোন যোগ করে'} />
             <Stat icon="log-in" tone="blue" label="ভিজিট" value={bnNum(t.opens)} sub="অ্যাপ খোলা (৩০ মিনিটের বিরতিতে নতুন ভিজিট)" />
             <Stat icon="user-plus" tone="gold" label="নতুন ফোন" value={bnNum(t.newUsers)} sub="প্রথমবার অ্যাপ খুলেছে" />
-            <Stat icon="user-check" label="লগইন করা ভিজিটর" value={bnNum(t.signedIn)} />
+            <Stat icon="user-check" tone="purple" label="লগইন করা ভিজিটর" value={bnNum(t.signedIn)} />
             <Stat icon="clock" tone="blue" label="গড়ে প্রতি ভিজিটে" value={minutesText(avgMinutes)} sub={`মোট ${minutesText(t.minutes)}`} />
-            <Stat icon="book-open" tone="red" label="রেসিপি খোলা হয়েছে" value={bnNum(t.views)} />
+            <Stat icon="book-open" tone="pink" label="রেসিপি খোলা হয়েছে" value={bnNum(t.views)} />
           </Grid>
 
           <Grid min={wide ? 460 : 300}>
