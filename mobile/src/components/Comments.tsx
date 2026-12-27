@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from '../lib/nav';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -9,13 +10,38 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { pickCommentImage } from '../lib/commentImage';
 import { db } from '../lib/firebase';
-import { timeAgo, toBengaliDigits } from '../lib/format';
+import { resolveImageUrl, timeAgo, toBengaliDigits } from '../lib/format';
 import { localStore } from '../lib/localStore';
 import { COMMENT_REPORT_REASONS, addRecipeComment, deleteRecipeComment, reportComment, type CommentReportReason } from '../lib/service';
 import type { RecipeComment } from '../lib/types';
 import { Avatar, Pic, T } from './ui';
 
 const BLOCKED_KEY = 'blockedCommenters';
+const LOGO = require('../../assets/logo-icon.png');
+
+/** Replies the admin apps write carry byAdmin: true (only admins may set it, by the database rules). */
+const isAdminComment = (c: RecipeComment) => c.byAdmin === true;
+/** The badge already says "অ্যাডমিন", so the name drops the "(অ্যাডমিন)" the admin apps add. */
+const adminName = (name: string) => name.replace(/\s*[([]\s*(অ্যাডমিন|এডমিন|admin)\s*[)\]]\s*/gi, ' ').trim() || 'রান্না শিখুন';
+
+/** The admin's own picture if a reply has one, otherwise the app's logo. */
+function AdminAvatar({ uri, size }: { uri?: string; size: number }) {
+  const { theme } = useAppTheme();
+  const own = resolveImageUrl(uri);
+  const [failed, setFailed] = useState(false);
+  if (own && !failed) return <Avatar uri={own} name="র" size={size} />;
+  const custom = resolveImageUrl(theme.logoUrl);
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E2D6', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Image
+        source={custom ? { uri: custom } : LOGO}
+        onError={() => setFailed(true)}
+        style={{ width: size * 0.78, height: size * 0.78 }}
+        contentFit="contain"
+      />
+    </View>
+  );
+}
 
 function readBlocked(): string[] {
   try {
@@ -54,7 +80,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
 
   // Comments the admin hid never show. Comments from people this phone has blocked stay hidden (only here, on this phone).
   const visible = useMemo(() => comments.filter((c) => c.hidden !== true), [comments]);
-  const shown = useMemo(() => visible.filter((c) => !blocked.includes(c.authorUid)), [visible, blocked]);
+  const shown = useMemo(() => visible.filter((c) => isAdminComment(c) || !blocked.includes(c.authorUid)), [visible, blocked]);
   const hiddenCount = visible.length - shown.length;
   const roots = useMemo(() => shown.filter((c) => !c.parentCommentId), [shown]);
   const repliesOf = (id: string) =>
@@ -135,14 +161,16 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     }
   };
 
-  const Item = ({ c, reply }: { c: RecipeComment; reply?: boolean }) => (
+  const Item = ({ c, reply }: { c: RecipeComment; reply?: boolean }) => {
+    const admin = isAdminComment(c);
+    return (
     <View style={{ flexDirection: 'row', gap: 10, marginLeft: reply ? 42 : 0, marginTop: 14 }}>
-      <Avatar uri={c.authorPhotoUrl} name={c.authorName} size={reply ? 30 : 36} />
+      {admin ? <AdminAvatar uri={c.authorPhotoUrl} size={reply ? 30 : 36} /> : <Avatar uri={c.authorPhotoUrl} name={c.authorName} size={reply ? 30 : 36} />}
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ backgroundColor: '#F7F5F0', borderRadius: 14, borderTopLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <T bold size={13}>{c.authorName}</T>
-            {c.byAdmin === true ? (
+            <T bold size={13}>{admin ? adminName(c.authorName) : c.authorName}</T>
+            {admin ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
                 <Ionicons name="shield-checkmark" size={10} color="#FFFFFF" />
                 <T bold size={10} color="#FFFFFF">অ্যাডমিন</T>
@@ -150,7 +178,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
             ) : null}
             <T muted size={11}>{timeAgo(c.createdAt)}</T>
           </View>
-          {c.replyToName && reply ? <T size={12} color={colors.primary}>@{c.replyToName}</T> : null}
+          {c.replyToName && reply ? <T size={12} color={colors.primary}>@{adminName(c.replyToName)}</T> : null}
           {c.text ? <T size={14}>{c.text}</T> : null}
           {c.imageUrl ? (
             <Pressable onPress={() => setViewing(c.imageUrl!)} style={{ marginTop: 6, alignSelf: 'flex-start', borderRadius: 10, overflow: 'hidden' }}>
@@ -167,7 +195,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
               <T bold size={12} color={colors.accent}>মুছুন</T>
             </Pressable>
           ) : null}
-          {user?.uid !== c.authorUid ? (
+          {user?.uid !== c.authorUid && !admin ? (
             <>
               <Pressable onPress={() => (user ? setAsk({ kind: 'report', c }) : router.push('/login'))} hitSlop={8} accessibilityLabel="মন্তব্যটি রিপোর্ট করুন">
                 <T size={12} color={colors.muted}>রিপোর্ট</T>
@@ -180,7 +208,8 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
         </View>
       </View>
     </View>
-  );
+    );
+  };
 
   return (
     <View style={{ marginHorizontal: 16, marginTop: 16, padding: 16, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#ECE7DC' }}>
@@ -199,7 +228,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
           {replyTo ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 8 }}>
               <Ionicons name="return-down-forward" size={14} color={colors.primary} />
-              <T size={12} color={colors.primary} style={{ flex: 1 }}>{replyTo.authorName}-কে উত্তর দিচ্ছেন</T>
+              <T size={12} color={colors.primary} style={{ flex: 1 }}>{isAdminComment(replyTo) ? adminName(replyTo.authorName) : replyTo.authorName}-কে উত্তর দিচ্ছেন</T>
               <Pressable onPress={() => setReplyTo(null)} hitSlop={8}>
                 <Ionicons name="close-circle" size={18} color={colors.muted} />
               </Pressable>

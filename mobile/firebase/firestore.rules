@@ -1014,7 +1014,8 @@ service cloud.firestore {
         (!('error' in d) || (d.error is string && d.error.size() <= 500));
     }
     match /pushQueue/{requestId} {
-      allow read: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin();
+      allow get: if isValidId(requestId) && isAdmin();
       allow create: if isValidId(requestId) && isAdmin() && isValidPushRequest(incoming()) &&
         incoming().status == 'pending' && incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time;

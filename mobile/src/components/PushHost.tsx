@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { Alert, AppState, Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
@@ -80,7 +80,7 @@ export function PushHost() {
     }, 900);
     getPushPermission().then((p) => {
       const can = p === 'undetermined' || (Platform.OS === 'web' && p === 'unsupported');
-      if (can && shouldShowPushAsk(opens.current)) timer = setTimeout(() => setAsk(true), 15000);
+      if (can && shouldShowPushAsk(opens.current)) timer = setTimeout(() => setAsk(true), 6000);
     });
     return () => {
       off();
@@ -92,6 +92,11 @@ export function PushHost() {
   // Save (or refresh) the address, and who is signed in, whenever that changes.
   useEffect(() => {
     savePushToken(uid).catch(() => {});
+    // Back from Android settings (notifications turned on there): save the address then.
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') savePushToken(uid).catch(() => {});
+    });
+    return () => sub.remove();
   }, [uid]);
 
   return <PushAskCard visible={ask} onClose={() => setAsk(false)} uid={uid} />;

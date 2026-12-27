@@ -96,8 +96,12 @@ export async function getPushPermission(): Promise<PushPermission> {
   if (!pushSupported || !Device.isDevice) return 'unsupported';
   try {
     const p = await Notifications.getPermissionsAsync();
-    if (p.granted) return 'granted';
-    return p.canAskAgain === false || p.status === 'denied' ? 'denied' : 'undetermined';
+    if (p.status === 'granted') return 'granted';
+    // Allowed once but switched off in Android settings: only settings can turn it back on.
+    if (p.granted) return 'denied';
+    // Android 13+ reports "denied" before it has ever asked (notifications are off
+    // until allowed), so whether Android may still ask is what counts here.
+    return p.canAskAgain === false ? 'denied' : 'undetermined';
   } catch {
     return 'unsupported';
   }

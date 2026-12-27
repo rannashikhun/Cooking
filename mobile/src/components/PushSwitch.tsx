@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Switch, View } from 'react-native';
+import { AppState, Linking, Platform, Switch, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -18,6 +18,10 @@ export function PushSwitch() {
 
   useEffect(() => {
     getPushPermission().then(setPerm).catch(() => {});
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') getPushPermission().then(setPerm).catch(() => {});
+    });
+    return () => sub.remove();
   }, []);
 
   if (Platform.OS === 'web') return null;
