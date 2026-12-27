@@ -163,6 +163,13 @@ export async function requestRecoveryEmail(profile: UserProfile, newEmail: strin
   await verifyBeforeUpdateEmail(user, email);
 }
 
+/** Checks the current password with Firebase (a fresh sign-in) before an email change. */
+export async function checkCurrentPassword(password: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('no-user');
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+}
+
 /** Removes the number's lookup entry (used when the account is deleted). */
 export async function deletePhoneLogin(profile: UserProfile): Promise<void> {
   const phoneId = phoneIdFromAuthEmail(profile.email);

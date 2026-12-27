@@ -4,6 +4,7 @@ import { collection, limitToLast, onSnapshot, orderBy, query } from 'firebase/fi
 import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdminAvatar, useAdminProfile } from '../components/AdminAvatar';
 import { Button, Empty, Loader, T } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
@@ -21,6 +22,7 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<DirectMessage>>(null);
+  const admin = useAdminProfile();
 
   useEffect(() => {
     if (!user) return;
@@ -64,9 +66,7 @@ export default function Messages() {
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={
           <View style={{ alignItems: 'center', gap: 6, paddingVertical: 14, marginBottom: 6 }}>
-            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: '#F1F6EF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '22' }}>
-              <Ionicons name="headset" size={27} color={colors.primary} />
-            </View>
+            <AdminAvatar uri={admin?.photo} size={58} />
             <T bold size={15}>
               এডমিন সাপোর্ট
             </T>
@@ -78,7 +78,13 @@ export default function Messages() {
         renderItem={({ item }) => {
           const mine = item.senderRole === 'user';
           return (
-            <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%' }}>
+            <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: mine ? '82%' : '88%', flexDirection: 'row', alignItems: 'flex-end', gap: 7 }}>
+              {!mine ? (
+                <View style={{ marginBottom: 16 }}>
+                  <AdminAvatar uri={admin?.photo} size={30} />
+                </View>
+              ) : null}
+              <View style={{ flexShrink: 1 }}>
               <View
                 style={{
                   backgroundColor: mine ? colors.primary : '#FFFFFF',
@@ -103,6 +109,7 @@ export default function Messages() {
               <T muted size={10} style={{ textAlign: mine ? 'right' : 'left', marginTop: 2 }}>
                 {timeAgo(item.createdAt)}
               </T>
+              </View>
             </View>
           );
         }}

@@ -20,7 +20,8 @@ import { useToast } from '../context/ToastContext';
 import { PRIVACY_URL } from '../lib/config';
 import { auth } from '../lib/firebase';
 import { friendlyAuthError } from '../lib/format';
-import { sendPhonePasswordReset, signInWithPhone } from '../lib/recoveryEmail';
+import { emailCodeMessage, getEmailCodeUrl, resetPasswordWithCode, sendResetCode } from '../lib/emailCode';
+import { phoneIdFromAuthEmail, sendPhonePasswordReset, signInWithPhone } from '../lib/recoveryEmail';
 import { resolveAuthIdentifier, syncUserProfile } from '../lib/service';
 
 export default function Login() {
@@ -34,6 +35,11 @@ export default function Login() {
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Forgot password by code (mobile-number accounts, when the email-code service is set up).
+  const [reset, setReset] = useState<{ phone: string; sentTo: string } | null>(null);
+  const [resetCode, setResetCode] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
 
   const { next } = useLocalSearchParams<{ next?: string }>();
   const done = () => {
@@ -115,7 +121,21 @@ export default function Login() {
         setError('সঠিক মোবাইল নম্বর লিখুন।');
         return;
       }
-      const sentTo = await sendPhonePasswordReset(resolveAuthIdentifier(raw).authEmail);
+      const authEmail = resolveAuthIdentifier(raw).authEmail;
+      const phone = phoneIdFromAuthEmail(authEmail);
+      if (phone && (await getEmailCodeUrl())) {
+        try {
+          const masked = await sendResetCode(phone);
+          setReset({ phone, sentTo: masked });
+          setResetCode('');
+          setNewPass('');
+          toast(`${masked} ঠিকানায় একটা কোড পাঠানো হয়েছে।`);
+        } catch (e) {
+          setError(emailCodeMessage(e));
+        }
+        return;
+      }
+      const sentTo = await sendPhonePasswordReset(authEmail);
       if (sentTo.length) {
         toast(`পাসওয়ার্ড বদলানোর লিংক ${sentTo.join(' ও ')} ঠিকানায় পাঠানো হয়েছে। ইনবক্সে না পেলে স্প্যাম ফোল্ডার দেখুন।`);
       } else {
@@ -123,6 +143,25 @@ export default function Login() {
       }
     } catch (e) {
       setError(friendlyAuthError(e));
+    }
+  };
+
+  const finishReset = async () => {
+    if (!reset) return;
+    setError(null);
+    const digits = resetCode.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/\D/g, '');
+    if (digits.length !== 6) return setError('ইমেইলে আসা ৬ অঙ্কের কোডটি লিখুন।');
+    if (newPass.length < 6) return setError('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+    setResetBusy(true);
+    try {
+      await resetPasswordWithCode(reset.phone, digits, newPass);
+      setPassword(newPass);
+      setReset(null);
+      toast('পাসওয়ার্ড বদলানো হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।');
+    } catch (e) {
+      setError(emailCodeMessage(e));
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -192,12 +231,30 @@ export default function Login() {
               <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
             </Pressable>
           </View>
-          {mode === 'login' ? (
+          {mode === 'login' && !reset ? (
             <Pressable onPress={forgot} style={{ alignSelf: 'flex-end' }} hitSlop={6}>
               <T size={13} bold color={colors.primary}>
                 পাসওয়ার্ড ভুলে গেছেন?
               </T>
             </Pressable>
+          ) : null}
+          {mode === 'login' && reset ? (
+            <View style={{ gap: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.primary + '44', borderRadius: 16, padding: 14 }}>
+              <T bold size={14}>
+                নতুন পাসওয়ার্ড দিন
+              </T>
+              <T size={13} color="#4B5563" style={{ lineHeight: 20 }}>
+                {reset.sentTo} ঠিকানায় "রান্না শিখুন" থেকে একটা ৬ অঙ্কের কোড গেছে। ইনবক্সে না পেলে স্প্যাম ফোল্ডার দেখুন।
+              </T>
+              <Input label="কোড" icon="keypad-outline" value={resetCode} onChangeText={(v) => setResetCode(v.slice(0, 7))} placeholder="৬ অঙ্কের কোড" keyboardType="number-pad" autoCapitalize="none" />
+              <Input label="নতুন পাসওয়ার্ড" icon="lock-closed-outline" value={newPass} onChangeText={setNewPass} placeholder="কমপক্ষে ৬ অক্ষর" secureTextEntry autoCapitalize="none" />
+              <Button title="পাসওয়ার্ড বদলান" icon="checkmark-circle-outline" loading={resetBusy} onPress={finishReset} />
+              <Pressable onPress={() => { setReset(null); setError(null); }} style={{ alignSelf: 'center' }} hitSlop={8}>
+                <T size={13} muted>
+                  বাদ দিন
+                </T>
+              </Pressable>
+            </View>
           ) : null}
           {error ? (
             <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#FDF0EE', borderRadius: 12, padding: 10 }}>

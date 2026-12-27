@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router } from '../lib/nav';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -10,38 +9,19 @@ import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { pickCommentImage } from '../lib/commentImage';
 import { db } from '../lib/firebase';
-import { resolveImageUrl, timeAgo, toBengaliDigits } from '../lib/format';
+import { timeAgo, toBengaliDigits } from '../lib/format';
 import { localStore } from '../lib/localStore';
 import { COMMENT_REPORT_REASONS, addRecipeComment, deleteRecipeComment, reportComment, type CommentReportReason } from '../lib/service';
-import type { RecipeComment } from '../lib/types';
+import type { RecipeComment, UserProfile } from '../lib/types';
+import { AdminAvatar } from './AdminAvatar';
 import { Avatar, Pic, T } from './ui';
 
 const BLOCKED_KEY = 'blockedCommenters';
-const LOGO = require('../../assets/logo-icon.png');
 
 /** Replies the admin apps write carry byAdmin: true (only admins may set it, by the database rules). */
 const isAdminComment = (c: RecipeComment) => c.byAdmin === true;
 /** The badge already says "অ্যাডমিন", so the name drops the "(অ্যাডমিন)" the admin apps add. */
 const adminName = (name: string) => name.replace(/\s*[([]\s*(অ্যাডমিন|এডমিন|admin)\s*[)\]]\s*/gi, ' ').trim() || 'রান্না শিখুন';
-
-/** The admin's own picture if a reply has one, otherwise the app's logo. */
-function AdminAvatar({ uri, size }: { uri?: string; size: number }) {
-  const { theme } = useAppTheme();
-  const own = resolveImageUrl(uri);
-  const [failed, setFailed] = useState(false);
-  if (own && !failed) return <Avatar uri={own} name="র" size={size} />;
-  const custom = resolveImageUrl(theme.logoUrl);
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E2D6', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Image
-        source={custom ? { uri: custom } : LOGO}
-        onError={() => setFailed(true)}
-        style={{ width: size * 0.78, height: size * 0.78 }}
-        contentFit="contain"
-      />
-    </View>
-  );
-}
 
 function readBlocked(): string[] {
   try {
@@ -105,24 +85,28 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     if (!image && clean.length < 2) return toast('কমপক্ষে ২ অক্ষরের মন্তব্য লিখুন বা একটি ছবি দিন।');
     setSending(true);
     try {
-      const root = replyTo ? (replyTo.parentCommentId ? comments.find((c) => c.id === replyTo.parentCommentId) || replyTo : replyTo) : null;
-      await addRecipeComment(
-        recipeId,
-        user,
-        clean,
-        replyTo && root
-          ? { recipeTitle, parentCommentId: root.id, replyToUid: replyTo.authorUid, replyToName: replyTo.authorName }
-          : undefined,
-        image || undefined
-      );
+      await addRecipeComment(recipeId, user, clean, undefined, image || undefined);
       setText('');
       setImage(null);
-      setReplyTo(null);
     } catch {
       toast('মন্তব্য পাঠানো যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setSending(false);
     }
+  };
+
+  /** Replies go under the thread's first comment, naming the person answered. */
+  const sendReply = async (target: RecipeComment, replyText: string, replyImage: string | null) => {
+    if (!user) return router.push('/login');
+    const root = target.parentCommentId ? comments.find((c) => c.id === target.parentCommentId) || target : target;
+    await addRecipeComment(
+      recipeId,
+      user,
+      replyText,
+      { recipeTitle, parentCommentId: root.id, replyToUid: target.authorUid, replyToName: target.authorName },
+      replyImage || undefined
+    );
+    setReplyTo(null);
   };
 
   const remove = (c: RecipeComment) =>
@@ -187,8 +171,8 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 16, paddingLeft: 6 }}>
-          <Pressable onPress={() => (user ? setReplyTo(c) : router.push('/login'))} hitSlop={8}>
-            <T bold size={12} color={colors.primary}>উত্তর দিন</T>
+          <Pressable onPress={() => (user ? setReplyTo(replyTo?.id === c.id ? null : c) : router.push('/login'))} hitSlop={8}>
+            <T bold size={12} color={colors.primary}>{replyTo?.id === c.id ? 'উত্তর বাদ দিন' : 'উত্তর দিন'}</T>
           </Pressable>
           {user && (user.uid === c.authorUid || user.role === 'admin') ? (
             <Pressable onPress={() => remove(c)} hitSlop={8}>
@@ -225,15 +209,6 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
 
       {user ? (
         <View style={{ marginTop: 12, borderWidth: 1, borderColor: '#E7E2D6', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
-          {replyTo ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 8 }}>
-              <Ionicons name="return-down-forward" size={14} color={colors.primary} />
-              <T size={12} color={colors.primary} style={{ flex: 1 }}>{isAdminComment(replyTo) ? adminName(replyTo.authorName) : replyTo.authorName}-কে উত্তর দিচ্ছেন</T>
-              <Pressable onPress={() => setReplyTo(null)} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.muted} />
-              </Pressable>
-            </View>
-          ) : null}
           <TextInput
             placeholder="আপনার মতামত বা প্রশ্ন লিখুন..."
             placeholderTextColor="#9C9385"
@@ -277,14 +252,27 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
         </Pressable>
       )}
 
-      {roots.map((c) => (
-        <View key={c.id}>
-          <Item c={c} />
-          {repliesOf(c.id).map((r) => (
-            <Item key={r.id} c={r} reply />
-          ))}
-        </View>
-      ))}
+      {roots.map((c) => {
+        const box = (target: RecipeComment) =>
+          replyTo?.id === target.id && user ? (
+            <ReplyBox
+              key={`box-${target.id}`}
+              user={user}
+              target={target}
+              indent={target.parentCommentId ? 82 : 46}
+              name={isAdminComment(target) ? adminName(target.authorName) : target.authorName}
+              onCancel={() => setReplyTo(null)}
+              onSend={(t, img) => sendReply(target, t, img)}
+            />
+          ) : null;
+        return (
+          <View key={c.id}>
+            <Item c={c} />
+            {box(c)}
+            {repliesOf(c.id).map((r) => [<Item key={r.id} c={r} reply />, box(r)])}
+          </View>
+        );
+      })}
       {visible.length === 0 ? <T muted size={13} style={{ marginTop: 14 }}>এখনও কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</T> : null}
       {hiddenCount > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
@@ -297,6 +285,102 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
 
       <ImageViewer uri={viewing} onClose={() => setViewing(null)} />
       <AskSheet ask={ask} busy={asking} onCancel={() => setAsk(null)} onConfirm={confirmAsk} />
+    </View>
+  );
+}
+
+/** The reply box that opens right under the comment being answered. */
+function ReplyBox({
+  user,
+  target,
+  name,
+  indent,
+  onCancel,
+  onSend,
+}: {
+  user: UserProfile;
+  target: RecipeComment;
+  name: string;
+  indent: number;
+  onCancel: () => void;
+  onSend: (text: string, image: string | null) => Promise<void>;
+}) {
+  const { colors, font, scale } = useAppTheme();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [image, setImage] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const addPhoto = async () => {
+    setPicking(true);
+    try {
+      const url = await pickCommentImage();
+      if (url) setImage(url);
+    } catch (e: any) {
+      toast(e?.message || 'ছবি যোগ করা যায়নি।');
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const send = async () => {
+    const clean = text.trim();
+    if (!image && clean.length < 2) return toast('কমপক্ষে ২ অক্ষরের উত্তর লিখুন বা একটি ছবি দিন।');
+    setSending(true);
+    try {
+      await onSend(clean, image);
+    } catch {
+      toast('উত্তর পাঠানো যায়নি। আবার চেষ্টা করুন।');
+      setSending(false);
+    }
+  };
+
+  return (
+    <View style={{ marginLeft: indent, marginTop: 10, borderWidth: 1, borderColor: colors.primary + '55', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 8 }}>
+        <Avatar uri={user.photoURL} name={user.displayName} size={22} />
+        <T size={12} color={colors.primary} style={{ flex: 1 }}>
+          {name}-কে উত্তর দিচ্ছেন
+        </T>
+        <Pressable onPress={onCancel} hitSlop={8} accessibilityLabel="উত্তর বাদ দিন">
+          <Ionicons name="close-circle" size={18} color={colors.muted} />
+        </Pressable>
+      </View>
+      <TextInput
+        placeholder="আপনার উত্তর লিখুন..."
+        placeholderTextColor="#9C9385"
+        value={text}
+        onChangeText={setText}
+        autoFocus
+        multiline
+        maxLength={1000}
+        style={{ minHeight: 52, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, fontFamily: font.regular, fontSize: 14 * scale, color: colors.text, textAlignVertical: 'top' }}
+      />
+      {image ? (
+        <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Pic uri={image} style={{ width: 96, height: 72, borderRadius: 10 }} />
+            <Pressable onPress={() => setImage(null)} hitSlop={8} style={{ position: 'absolute', top: -7, right: -7, width: 22, height: 22, borderRadius: 11, backgroundColor: '#1F2937', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="close" size={14} color="#FFF" />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#EEE9DE', paddingHorizontal: 6, paddingVertical: 5 }}>
+        <Pressable onPress={addPhoto} disabled={picking} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6 }} accessibilityLabel="ছবি যোগ করুন">
+          {picking ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="image-outline" size={18} color={colors.primary} />}
+          <T bold size={12} color={colors.primary}>{image ? 'ছবি বদলান' : 'ছবি'}</T>
+        </Pressable>
+        <Pressable
+          onPress={send}
+          disabled={sending}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primary, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, opacity: sending ? 0.7 : 1 }}
+        >
+          {sending ? <ActivityIndicator size="small" color="#FFF" /> : <Ionicons name="send" size={13} color="#FFF" />}
+          <T bold size={12.5} color="#FFF">উত্তর পাঠান</T>
+        </Pressable>
+      </View>
     </View>
   );
 }
