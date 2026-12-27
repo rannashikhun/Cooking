@@ -13,6 +13,10 @@ export const LOGO_MAX_CHARS = 120000;
 export const BANNER_IMAGE_MAX_CHARS = 140000;
 /** Firestore's limit is 1 MiB per document; keep room for the other fields. */
 export const DOC_SOFT_LIMIT = 980000;
+/** A notice's picture (a JPEG data URL about 80 KB). */
+export const NOTICE_IMAGE_MAX_CHARS = 115000;
+export const NOTICE_DESIGN_KEYS = ['classic', 'soft', 'bold', 'banner', 'imageTop', 'imageSide'];
+export const NOTICE_COLOR_KEYS = ['green', 'gold', 'red', 'blue', 'purple', 'pink', 'dark'];
 
 export type HomeSectionKey =
   | 'banners'
@@ -59,8 +63,18 @@ export interface AppNotice {
   id: string;
   show: boolean;
   title: string;
+  /** Plain text (older app builds show only this). */
   text: string;
   tone: NoticeTone;
+  // Added 2026-12-27 (see lib/notices.ts and handoff/NOTICE_DESIGNS.md); older app builds ignore them.
+  design?: string;
+  color?: string;
+  imageUrl?: string;
+  rich?: string;
+  buttonLabel?: string;
+  linkType?: AppLinkType;
+  linkValue?: string;
+  endsAt?: string;
 }
 
 export interface AppConfig {
@@ -263,6 +277,15 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
         title: str(n?.title, 80),
         text: str(n?.text, 300),
         tone: tones.includes(n?.tone) ? n.tone : 'info',
+        design: NOTICE_DESIGN_KEYS.includes(n?.design) ? n.design : 'classic',
+        color: NOTICE_COLOR_KEYS.includes(n?.color) ? n.color : '',
+        imageUrl:
+          typeof n?.imageUrl === 'string' && n.imageUrl.length <= NOTICE_IMAGE_MAX_CHARS && /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(n.imageUrl) ? n.imageUrl : '',
+        rich: str(n?.rich, 600),
+        buttonLabel: str(n?.buttonLabel, 30),
+        linkType: linkTypes.includes(n?.linkType) ? n.linkType : 'none',
+        linkValue: str(n?.linkValue, 400),
+        endsAt: /^\d{4}-\d{2}-\d{2}$/.test(str(n?.endsAt, 10)) ? str(n?.endsAt, 10) : '',
       }))
     : [];
 

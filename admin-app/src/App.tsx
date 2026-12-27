@@ -49,7 +49,7 @@ export default function App() {
     }
     if (Platform.OS !== 'android') return;
     const read = (url: string | null | undefined) => {
-      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts|chat|notice|notify|shell|tab-[A-Za-z]+)$/.exec(url) : null;
+      const m = url ? /^rannashikhunadmin:\/\/layout-check\?show=(menu|sheet|dialog|draft|comments|postdraft|posts|chat|notice|notice-edit|notify|shell|tab-[A-Za-z]+)$/.exec(url) : null;
       if (m) setLayoutCheck(m[1]);
     };
     void Linking.getInitialURL().then(read);

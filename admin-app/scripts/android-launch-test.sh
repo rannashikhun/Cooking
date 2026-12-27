@@ -125,6 +125,28 @@ case "$MLINE" in
   *"CHATCHECK OK"*) ;;
   *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true; echo "::error::The user messages page did not work on the phone: $MLINE"; exit 1 ;;
 esac
+# "হোমের নোটিস": the notice cards in three designs, then the composer open (made-up notices, writes nothing).
+for SHOW in notice notice-edit; do
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null
+  for i in $(seq 1 15); do
+    sleep 2
+    adb logcat -d | grep -q "NOTICECHECK" && break
+  done
+  sleep 4
+  adb exec-out screencap -p > "$OUT/layout-$SHOW.png" || true
+  NLINE=$(adb logcat -d | grep "NOTICECHECK" | tail -1)
+  echo "Notice composer check ($SHOW): $NLINE"
+  case "$NLINE" in
+    *"NOTICECHECK OK"*) ;;
+    *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true; echo "::error::The notice page did not work on the phone ($SHOW): $NLINE"; exit 1 ;;
+  esac
+  if adb logcat -d | grep -E "AndroidRuntime: FATAL|ReactNativeJS: .*(TypeError|ReferenceError|Invariant)" >/dev/null; then
+    adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true
+    echo "::error::The notice page threw an error on the phone ($SHOW)"; exit 1
+  fi
+done
 # The phone design: top bar, switches and bottom tabs, as a made-up admin (nothing is signed in or written).
 for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings tab-notify tab-chat; do
   adb shell am force-stop "$PKG"

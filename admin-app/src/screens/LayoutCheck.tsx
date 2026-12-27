@@ -12,6 +12,10 @@ import { loadConnection } from '../lib/connection';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
 import { ChatScreen } from './ChatScreen';
+import { CustomizeScreen } from './CustomizeScreen';
+import { normalizeAppConfig, type AppNotice } from '../lib/appConfig';
+import { APP_LOGO_DATA_URL } from '../lib/logoData';
+import { SAMPLE_NOTICE, isExpired, noticeProblems, parseRich, plainFromRich } from '../lib/notices';
 import { NotificationsScreen } from './NotificationsScreen';
 import { fcmData, limitProblem, newRecipeMessage, pushProblems, tapPayload, type PushLogItem } from '../lib/push';
 import type { ChatMessage, ChatThread } from '../lib/data/chatData';
@@ -181,6 +185,28 @@ const SAMPLE_MSGS: ChatMessage[] = [
   { id: 'c', fromAdmin: false, senderName: 'পরীক্ষা ইউজার', text: 'ডিম বিরিয়ানির রেসিপিটা কি প্রিমিয়াম ছাড়া দেখা যাবে?', createdAt: T0 - 5 * 60_000 },
 ];
 
+/** show=notice (list) or show=notice-edit (the composer open): "হোমের নোটিস" with made-up notices (reads nothing). */
+const SAMPLE_NOTICES: AppNotice[] = [
+  { ...SAMPLE_NOTICE, id: 'n1', design: 'banner', imageUrl: APP_LOGO_DATA_URL },
+  { ...SAMPLE_NOTICE, id: 'n2', design: 'bold', color: 'blue', title: 'নতুন ভিডিও রেসিপি', rich: 'প্রতিদিন সন্ধ্যায় নতুন ভিডিও। [ইউটিউবে দেখুন](https://www.youtube.com)', linkType: 'tips', buttonLabel: 'টিপস দেখুন' },
+  { ...SAMPLE_NOTICE, id: 'n3', design: 'soft', color: 'red', tone: 'warning', title: 'রাতে কিছুক্ষণ সার্ভিস বন্ধ', rich: 'আজ রাত ২টা থেকে ৩টা পর্যন্ত অ্যাপ আপডেট হবে।', linkType: 'none', buttonLabel: '' },
+];
+
+function NoticeCheck({ edit }: { edit: boolean }) {
+  useEffect(() => {
+    const bad: string[] = [];
+    const parts = parseRich('দেখুন [এখানে](https://www.rannashikhun.com) আর **মোটা** https://example.com/a');
+    if (parts.filter((p) => p.url).length !== 2 || !parts.some((p) => p.bold)) bad.push('parse');
+    if (!plainFromRich('[এখানে](https://a.com/x)').includes('এখানে (https://a.com/x)')) bad.push('plain');
+    const back = normalizeAppConfig({ notices: SAMPLE_NOTICES }).notices;
+    if (back.length !== 3 || back[0].design !== 'banner' || !back[0].imageUrl || back[1].linkType !== 'tips' || back[0].rich !== SAMPLE_NOTICES[0].rich) bad.push('normalize');
+    if (noticeProblems(SAMPLE_NOTICES[0]).length) bad.push(`problems:${noticeProblems(SAMPLE_NOTICES[0]).join('|')}`);
+    if (!isExpired({ endsAt: '2020-01-01' }) || isExpired({ endsAt: '' })) bad.push('expiry');
+    console.log(bad.length ? `NOTICECHECK ERR ${bad.join(',')}` : `NOTICECHECK OK ${edit ? 'edit' : 'list'}`);
+  }, [edit]);
+  return <CustomizeScreen go={() => undefined} sample={SAMPLE_NOTICES} startEdit={edit} />;
+}
+
 function ChatCheck() {
   useEffect(() => {
     console.log(`CHATCHECK OK threads=${SAMPLE_THREADS.length} messages=${SAMPLE_MSGS.length}`);
@@ -257,6 +283,7 @@ export function LayoutCheck({ show }: { show: string }) {
   if (show === 'shell' || show.startsWith('tab-')) return <ShellCheck show={show} />;
   if (show === 'notify') return <NotifyCheck />;
   if (show === 'chat') return <ChatCheck />;
+  if (show === 'notice' || show === 'notice-edit') return <NoticeCheck edit={show === 'notice-edit'} />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;
   if (show === 'postdraft') return <PostDraftCheck />;
