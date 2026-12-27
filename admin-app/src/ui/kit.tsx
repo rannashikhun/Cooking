@@ -595,7 +595,7 @@ export function Sheet({
   head?: ReactNode;
 }) {
   const wide = useWide();
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   // A Modal draws over the whole screen on Android (edge to edge), so keep its content clear of the
   // status bar at the top and the navigation buttons or gesture bar at the bottom.
   const insets = useSafeAreaInsets();
@@ -624,7 +624,7 @@ export function Sheet({
             </T>
           </View>
           <ScrollView
-            ref={scroller}
+            ref={scroller as never}
             onContentSizeChange={stickBottom ? () => scroller.current?.scrollToEnd({ animated: false }) : undefined}
             contentContainerStyle={{ padding: wide ? 22 : PHONE ? 16 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }}
             keyboardShouldPersistTaps="handled"
