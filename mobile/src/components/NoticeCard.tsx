@@ -6,6 +6,7 @@
  */
 import { Ionicons } from '@expo/vector-icons';
 import { Image, Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '../context/ThemeContext';
 import type { AppNotice, NoticeTone } from '../lib/appConfig';
 import { LOOK } from '../lib/look';
@@ -147,11 +148,16 @@ export function NoticeCard({ n, onClose, onButton, onLink }: Props) {
       <View style={[{ borderRadius: 20, overflow: 'hidden', backgroundColor: vivid.dark }, shadow]}>
         <Image source={{ uri: pic }} style={{ width: '100%', aspectRatio: 16 / 9 }} resizeMode="cover" />
         {/* Darker toward the bottom, so the white words read on any picture. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0 }}>
-          {[0, 0.06, 0.18, 0.34, 0.5, 0.66].map((o, i) => (
-            <View key={i} style={{ flex: 1, backgroundColor: `rgba(0,0,0,${o})` }} />
-          ))}
-        </View>
+        <Svg pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} width="100%" height="100%">
+          <Defs>
+            <LinearGradient id={`shade_${n.id}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#000" stopOpacity="0" />
+              <Stop offset="0.35" stopColor="#000" stopOpacity="0.05" />
+              <Stop offset="1" stopColor="#000" stopOpacity="0.72" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#shade_${n.id})`} />
+        </Svg>
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16 }}>
           <Title size={18} color="#FFFFFF" />
           <Body color="rgba(255,255,255,0.92)" linkColor="#FFE08A" size={13.5} />
