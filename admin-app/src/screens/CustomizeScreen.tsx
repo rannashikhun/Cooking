@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from 'react-native';
+import { Pressable, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { DOC_SOFT_LIMIT, MAX_NOTICES, normalizeAppConfig, type AppLinkType, type AppNotice, type NoticeTone } from '../lib/appConfig';
 import { saveNotices, watchAppConfig, type ConfigState } from '../lib/data/appConfigData';
@@ -473,7 +473,7 @@ function NoticeEditor({ initial, saving, onClose, onSave }: { initial: AppNotice
         <TextInput
           value={rich}
           onChangeText={(v) => up({ rich: v.slice(0, NOTICE_LIMITS.rich) })}
-          onSelectionChange={(e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => setSel(e.nativeEvent.selection)}
+          onSelectionChange={(e: TextInputSelectionChangeEvent) => setSel(e.nativeEvent.selection)}
           multiline
           placeholder="নোটিসের লেখা… লিঙ্ক দিতে লেখার অংশ বেছে “লিঙ্ক যোগ করুন” চাপুন।"
           placeholderTextColor={C.faint}
