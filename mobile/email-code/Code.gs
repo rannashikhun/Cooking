@@ -301,3 +301,10 @@ function adminToken_() {
   cache.put('admin-token', token, 3000);
   return token;
 }
+
+/** Run once from the editor: checks that this Google account can manage the app's sign-ins. */
+function selfTest() {
+  var res = adminCall_('accounts:lookup', { localId: ['self-test-none'] });
+  Logger.log('Admin access OK: ' + JSON.stringify(res).slice(0, 120));
+  Logger.log('Mail left today: ' + MailApp.getRemainingDailyQuota());
+}

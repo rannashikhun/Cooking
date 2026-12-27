@@ -1,21 +1,13 @@
-# ইমেইল কোড চালু করা (একবারই)
+# ইমেইল কোড (চালু আছে)
 
-অ্যাপ এখন ইমেইলে লিংকের বদলে ৬ অঙ্কের কোড পাঠাতে পারে। কোড যায় রান্না শিখুনের Gmail (rannashikhun@gmail.com) থেকে, প্রেরকের নাম "রান্না শিখুন"। Gmail-এ প্রেরকের পাশে যে ছবি দেখায় সেটা ওই Google একাউন্টের নিজের প্রোফাইল ছবি, তাই সেখানে অ্যাপের লোগো বসানো থাকলে লোগোই দেখাবে।
+অ্যাপ ইমেইলে লিংকের বদলে ৬ অঙ্কের কোড পাঠায়। কোড যায় রান্না শিখুনের Gmail (rannashikhun@gmail.com) থেকে, প্রেরকের নাম "রান্না শিখুন"। Gmail-এ প্রেরকের পাশে যে গোল ছবি দেখায় সেটা ওই Google একাউন্টের নিজের প্রোফাইল ছবি।
 
-পুরোটা ফ্রি: Google Apps Script (Gmail থেকে দিনে ১০০টা পর্যন্ত মেইল)।
+পুরোটা ফ্রি: Google Apps Script (Gmail থেকে দিনে ১০০টা পর্যন্ত মেইল)। কোনো কী ফাইল লাগে না: স্ক্রিপ্ট rannashikhun@gmail.com-এর নিজের অনুমতিতে Firebase একাউন্ট বদলায়।
 
-1. rannashikhun@gmail.com দিয়ে লগইন করে https://script.google.com খুলুন > **New project**। নাম দিন "Ranna Shikhun Email Code"।
-2. Code.gs-এর সব লেখা মুছে এই ফোল্ডারের `Code.gs` পুরোটা বসান, Save।
-3. বাম পাশে ⚙ **Project Settings** > নিচে **Script Properties** > **Add script property**:
-   - Property: `SERVICE_ACCOUNT`
-   - Value: Firebase সার্ভিস একাউন্ট কী ফাইলের (ranna-shikhun-app-…json, নোটিফিকেশন পাঠাতে যেটা পিসি অ্যাপে দেওয়া আছে) পুরো লেখা।
-   - Save। (এটা গোপন জিনিস, শুধু এখানেই থাকে।)
-4. উপরে **Deploy** > **New deployment** > ধরন **Web app**।
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-   - **Deploy** চাপুন, Google অনুমতি চাইলে নিজের একাউন্ট বেছে Allow দিন (Gmail থেকে মেইল পাঠানো আর বাইরের সাইটে যোগাযোগের অনুমতি)।
-5. যে **Web app URL** দেখায় (https://script.google.com/macros/s/…/exec) সেটা Claude-কে পাঠান। Claude সেটা `public/app-links/email-code.json`-এ বসালে নতুন APK ছাড়াই অ্যাপে কোড চালু হবে।
+- প্রজেক্ট: script.google.com-এ "Ranna Shikhun Email Code" (rannashikhun@gmail.com)।
+- Web app URL: `public/app-links/email-code.json` (main) আর `mobile/src/lib/emailCode.ts`-এ বসানো।
+- এখানকার `Code.gs` আর `appsscript.json` ওই প্রজেক্টের কপি। এডিটরে `selfTest` চালালে দেখায় Firebase অনুমতি ঠিক আছে কিনা আর আজ কতগুলো মেইল বাকি।
 
-URL বসানোর আগ পর্যন্ত অ্যাপ আগের মতো Firebase-এর লিংক পাঠাবে।
+কোড বদলালে: এডিটরে বসিয়ে Save > Deploy > Manage deployments > ✏ > Version: New version > Deploy (URL একই থাকে)।
 
-কোড বদলালে: Deploy > Manage deployments > ✏ > Version: New version > Deploy (URL একই থাকে)।
+নতুন করে বানাতে হলে: New project > Code.gs আর appsscript.json বসান (Project Settings-এ "Show appsscript.json" চালু করে) > selfTest চালিয়ে Allow > Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone) > নতুন URL দুই জায়গায় বসান।

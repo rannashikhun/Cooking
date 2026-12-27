@@ -16,7 +16,7 @@ import { auth } from './firebase';
 import { localStore } from './localStore';
 
 /** Set here once the web app is deployed (optional; the JSON file works too). */
-const EMAIL_CODE_URL = '';
+const EMAIL_CODE_URL = 'https://script.google.com/macros/s/AKfycby09W2wTjyidmkLVavx9tDZRvUj8CzXVpvgGfOHBJglGQq0z8d29pfFNOVClH3Hxsl5rQ/exec';
 const LINKS_JSON = 'https://rannashikhun.github.io/Cooking/app-links/email-code.json';
 const CACHE_KEY = 'emailCodeUrl';
 const URL_RE = /^https:\/\/script\.google(usercontent)?\.com\/[A-Za-z0-9_\-/.]+$/;
