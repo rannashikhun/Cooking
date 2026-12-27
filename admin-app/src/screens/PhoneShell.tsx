@@ -4,7 +4,7 @@
  * frame around it is different. Pages that are not on a tab are listed under "আরও".
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, View } from 'react-native';
+import { BackHandler, Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,6 +62,16 @@ const MORE_GROUPS: { title: string; keys: SectionKey[] }[] = [
 
 /** Soft colour tiles for the icons in "আরও" (light background, coloured icon), one colour after another. */
 const TONES: [string, string][] = (['green', 'gold', 'blue', 'purple', 'teal', 'red', 'pink', 'orange'] as const).map((k): [string, string] => [TILE[k].soft, TILE[k].bg]);
+
+/**
+ * Letter size that keeps the greeting line on one line: the room left beside the logo, bell and photo,
+ * divided by the text's width at 1px (Bangla letters, with their marks, are about half as wide as high).
+ */
+function fitSize(text: string, screen: number): number {
+  const room = screen - 32 - 40 - 40 - 42 - 36;
+  const perPx = [...text].reduce((a, ch) => a + (/[\u0981-\u0983\u09BC\u09C1-\u09C4\u09CD\u09E2\u09E3]/.test(ch) ? 0.05 : ch === ' ' ? 0.28 : ch === ',' ? 0.25 : 0.5), 0);
+  return Math.max(12, Math.min(19, Math.floor((room / perPx) * 2) / 2));
+}
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -131,10 +141,10 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
   const cur = tabs.find((t) => t.key === tab) ?? tabs[0];
   const sectionKey: SectionKey | null = cur.key === 'more' ? morePage : picked[cur.key] && cur.sections.includes(picked[cur.key]!) ? picked[cur.key]! : cur.sections[0];
   const sec = sectionKey ? byKey(sectionKey) : undefined;
-  // The whole name (for example "রান্না শিখুন"), on its own line under the greeting so it is never cut.
+  // Greeting and the whole name (for example "শুভ সকাল, রান্না শিখুন") on one line; the letters get smaller to fit.
   const name = (role === 'admin' && me?.name ? me.name : user?.displayName || '').trim() || 'অ্যাডমিন';
 
-  const title = cur.key === 'home' ? name : cur.key === 'more' ? (sec ? (sec.key === 'customize' ? SHORT.customize! : sec.label) : 'আরও') : cur.label;
+  const title = cur.key === 'home' ? `${greeting()}, ${name}` : cur.key === 'more' ? (sec ? (sec.key === 'customize' ? SHORT.customize! : sec.label) : 'আরও') : cur.label;
   const subtitle =
     cur.key === 'home'
       ? 'আজ অ্যাপে কী হচ্ছে, এক নজরে'
@@ -154,7 +164,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
       <StatusBar style="light" />
       <Header
         top={insets.top}
-        kicker={cur.key === 'home' ? `${greeting()},` : undefined}
+        fit={cur.key === 'home'}
         title={title}
         subtitle={subtitle}
         back={cur.key === 'more' && !!sec ? () => setMorePage(null) : undefined}
@@ -212,7 +222,7 @@ interface QuickItem {
 
 function Header({
   top,
-  kicker,
+  fit,
   title,
   subtitle,
   back,
@@ -224,7 +234,7 @@ function Header({
   quick,
 }: {
   top: number;
-  kicker?: string;
+  fit?: boolean;
   title: string;
   subtitle: string;
   back?: () => void;
@@ -235,6 +245,7 @@ function Header({
   onAvatar: () => void;
   quick?: QuickItem[];
 }) {
+  const { width } = useWindowDimensions();
   return (
     <View style={{ backgroundColor: C.primary, paddingTop: top + 8, paddingBottom: quick ? 18 : 16, paddingHorizontal: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
       {/* Two soft circles give the bar some depth without a picture. */}
@@ -249,12 +260,7 @@ function Header({
           <Image source={require('../../assets/icon-tile.png')} style={{ width: 40, height: 40, borderRadius: 12 }} resizeMode="contain" />
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
-          {kicker ? (
-            <T size={13} weight="medium" color="#E3C77E" numberOfLines={1}>
-              {kicker}
-            </T>
-          ) : null}
-          <T size={kicker ? 20 : 19} weight="bold" color="#fff" numberOfLines={1}>
+          <T size={fit ? fitSize(title, width) : 19} weight="bold" color="#fff" numberOfLines={1}>
             {title}
           </T>
           {subtitle ? (
