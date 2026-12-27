@@ -36,7 +36,7 @@ import {
 } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import { fb } from '../firebase';
-import { readAppConfig } from './appConfigData';
+import { loadAdminProfile, photoOk } from './adminProfile';
 import { errText } from '../format';
 
 export const REPORT_PREFIX = '[মন্তব্য রিপোর্ট]';
@@ -155,43 +155,15 @@ export async function deleteCommentById(recipeId: string, id: string): Promise<n
 
 // ---------- Replies from the admin ----------
 
-/** The name an admin reply shows in the app. */
-export const ADMIN_REPLY_NAME = 'রান্না শিখুন (অ্যাডমিন)';
+/** The name older admin replies were saved with (still recognised as the admin's). */
+export const OLD_ADMIN_REPLY_NAME = 'রান্না শিখুন (অ্যাডমিন)';
 const ID_OK = /^[A-Za-z0-9_-]{1,128}$/;
-
-const PHOTO_MAX = 160_000;
-const photoOk = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= PHOTO_MAX && /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(v);
-
-/**
- * The picture shown beside an admin reply in the app: the signed-in admin's own profile picture (Google account,
- * or the photo on their user profile), else the app's logo from অ্যাপ কাস্টমাইজ. Empty if there is none.
- */
-export async function adminReplyPhoto(): Promise<{ url: string; from: 'profile' | 'logo' | 'none' }> {
-  const { db, auth, paths } = fb();
-  const u = auth.currentUser;
-  if (!u) return { url: '', from: 'none' };
-  if (photoOk(u.photoURL)) return { url: u.photoURL, from: 'profile' };
-  try {
-    const snap = await getDoc(doc(db, paths.users, u.uid));
-    const p = snap.exists() ? snap.get('photoURL') : '';
-    if (photoOk(p)) return { url: p, from: 'profile' };
-  } catch {
-    // No profile to read: try the logo.
-  }
-  try {
-    const cfg = await readAppConfig();
-    if (photoOk(cfg?.logoUrl)) return { url: cfg.logoUrl, from: 'logo' };
-  } catch {
-    // No picture then; the app shows the first letter.
-  }
-  return { url: '', from: 'none' };
-}
 
 /**
  * Replies to a comment as the admin. It is saved like a reply written in the app (same fields, under the same top
- * comment, with the admin's picture from adminReplyPhoto as authorPhotoUrl), so the app shows it under that comment straight away, and the person gets the app's usual
- * "new reply" notification.
+ * comment), with the admin profile's name and picture (adminProfile.ts: by default "রান্না শিখুন" and the app's
+ * logo), so the app shows it under that comment straight away, and the person gets the app's usual
+ * "new reply" notification. The name carries no "(অ্যাডমিন)": the app shows an অ্যাডমিন badge from byAdmin.
  *
  * It also asks to mark the reply byAdmin: true, so an updated app can show an "অ্যাডমিন" badge. Until the
  * database rules allow that field (admin-app/handoff/README-admin-comment-reply.md) the reply is saved without it.
@@ -199,19 +171,19 @@ export async function adminReplyPhoto(): Promise<{ url: string; from: 'profile' 
 export async function replyAsAdmin(
   to: AdminComment,
   text: string,
-  recipeTitle: string,
-  photoUrl = ''
+  recipeTitle: string
 ): Promise<{ reply: AdminComment; badge: boolean; notified: boolean }> {
   const { db, auth, paths } = fb();
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('আবার লগইন করুন।');
   const clean = text.trim().slice(0, 1000);
   if (clean.length < 2) throw new Error('কমপক্ষে ২ অক্ষরের উত্তর লিখুন।');
+  const me = await loadAdminProfile();
   const rootId = to.parentCommentId || to.id;
   const id = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const base: Record<string, unknown> = {
     authorUid: uid,
-    authorName: ADMIN_REPLY_NAME,
+    authorName: me.name.slice(0, 100),
     text: clean,
     parentCommentId: rootId,
     replyToName: (to.authorName || 'সদস্য').slice(0, 100),
@@ -219,7 +191,7 @@ export async function replyAsAdmin(
   };
   if (ID_OK.test(to.authorUid)) base.replyToUid = to.authorUid;
   // The app shows this picture beside the reply (its Avatar takes an https address or a small data URL).
-  if (photoOk(photoUrl)) base.authorPhotoUrl = photoUrl;
+  if (photoOk(me.shownPhoto)) base.authorPhotoUrl = me.shownPhoto;
   const ref = doc(commentsOf(to.recipeId), id);
   let badge = true;
   try {
@@ -238,10 +210,10 @@ export async function replyAsAdmin(
       await setDoc(doc(db, paths.users, to.authorUid, 'notifications', `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`), {
         type: 'comment_reply',
         title: 'আপনার মন্তব্যে নতুন রিপ্লাই এসেছে',
-        message: `রান্না শিখুন "${dish}"-এ আপনার মন্তব্যের উত্তর দিয়েছে: "${clean.slice(0, 120)}"`.slice(0, 400),
+        message: `${me.name} "${dish}"-এ আপনার মন্তব্যের উত্তর দিয়েছে: "${clean.slice(0, 120)}"`.slice(0, 400),
         recipeId: to.recipeId.slice(0, 128),
         senderUid: uid,
-        senderName: ADMIN_REPLY_NAME,
+        senderName: me.name.slice(0, 100),
         isRead: false,
         createdAt: serverTimestamp(),
       });

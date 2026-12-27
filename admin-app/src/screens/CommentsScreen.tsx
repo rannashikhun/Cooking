@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { readAppConfig } from '../lib/data/appConfigData';
+import { loadAdminProfile, onAdminProfile, type AdminProfile } from '../lib/data/adminProfile';
 import {
-  ADMIN_REPLY_NAME,
-  adminReplyPhoto,
+  OLD_ADMIN_REPLY_NAME,
   RulesNotReady,
   appRecipes,
   countComments,
@@ -16,7 +16,7 @@ import {
   type CommentRecipe,
 } from '../lib/data/commentData';
 import { bnDate, errText, toBn } from '../lib/format';
-import { Badge, Btn, C, Card, Chips, Field, Loading, Muted, Note, Page, Row, Sheet, T, Thumb, useUi } from '../ui/kit';
+import { Avatar, Badge, Btn, C, Card, Chips, Field, Loading, MoreBtn, Muted, Note, Page, Row, Sheet, T, Thumb, useMore, useUi } from '../ui/kit';
 import type { SectionProps } from './Shell';
 
 const DEFAULT_BLOG = 'https://ranna-shikhun.blogspot.com';
@@ -80,6 +80,7 @@ export function CommentsScreen(_: SectionProps) {
   }, [items, counts, search, filter, counting]);
 
   const total = Object.values(counts).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+  const page = useMore(shown, 15, `${search}|${filter}`);
 
   return (
     <Page
@@ -110,7 +111,7 @@ export function CommentsScreen(_: SectionProps) {
         <Muted style={{ margin: 8 }}>{filter === 'with' ? 'কোনো রেসিপিতে এখনও মন্তব্য নেই।' : 'কোনো রেসিপি পাওয়া যায়নি।'}</Muted>
       ) : (
         <View style={{ gap: 8 }}>
-          {shown.map((x) => (
+          {page.shown.map((x) => (
             <Pressable key={x.id} onPress={() => setOpen(x)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
               <Card pad={12}>
                 <Row>
@@ -133,6 +134,7 @@ export function CommentsScreen(_: SectionProps) {
               </Card>
             </Pressable>
           ))}
+          <MoreBtn left={page.more} onPress={page.showMore} />
         </View>
       )}
 
@@ -181,15 +183,9 @@ export function RecipeCommentsSheet({
   const [replyTo, setReplyTo] = useState<AdminComment | null>(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
-  const [photo, setPhoto] = useState<{ url: string; from: 'profile' | 'logo' | 'none' } | null>(null);
-
-  // The picture that goes with an admin reply, looked up once when the reply box first opens.
-  useEffect(() => {
-    if (!replyTo || photo) return;
-    void adminReplyPhoto()
-      .then(setPhoto)
-      .catch(() => setPhoto({ url: '', from: 'none' }));
-  }, [replyTo, photo]);
+  // The name and picture an admin reply goes out with (সেটিংস → অ্যাডমিন প্রোফাইল).
+  const [me, setMe] = useState<AdminProfile | null>(null);
+  useEffect(() => onAdminProfile(setMe), []);
 
   const load = useCallback(async () => {
     setError('');
@@ -203,7 +199,7 @@ export function RecipeCommentsSheet({
           setReplyText('পরীক্ষার উত্তর, পাঠানো হবে না');
         }
         console.log(`REPLYCHECK OK comments=${l.length} replyBox=${first ? 'open' : 'none'}`);
-        void adminReplyPhoto().then((p) => console.log(`PHOTOCHECK OK from=${p.from}`), (e) => console.log(`PHOTOCHECK FAIL ${errText(e)}`));
+        void loadAdminProfile().then((p) => console.log(`PHOTOCHECK OK from=${p.from} name=${p.name.length}`), (e) => console.log(`PHOTOCHECK FAIL ${errText(e)}`));
       }
       onCount?.(l.length);
     } catch (e) {
@@ -221,6 +217,8 @@ export function RecipeCommentsSheet({
   const roots = all.filter((c) => !c.parentCommentId || !all.some((p) => p.id === c.parentCommentId));
   const repliesOf = (id: string) =>
     all.filter((c) => c.parentCommentId === id).sort((a, b) => ((a.createdAt as { seconds?: number })?.seconds || 0) - ((b.createdAt as { seconds?: number })?.seconds || 0));
+  // Ten conversations at a time; a reported comment's sheet shows them all so the reported one is in view.
+  const rootPage = useMore(roots, focusId ? 1000 : 10, recipeId);
 
   const toggleHidden = async (c: AdminComment) => {
     setBusy(c.id);
@@ -267,7 +265,7 @@ export function RecipeCommentsSheet({
     if (!replyTo) return;
     setSending(true);
     try {
-      const r = await replyAsAdmin(replyTo, replyText, title, photo?.url || '');
+      const r = await replyAsAdmin(replyTo, replyText, title);
       setList((l) => {
         const next = [r.reply, ...(l || [])];
         onCount?.(next.length);
@@ -287,19 +285,16 @@ export function RecipeCommentsSheet({
     replyTo?.id === c.id ? (
       <View style={{ marginTop: 10 }}>
         <Row style={{ marginBottom: 8 }}>
-          <Thumb uri={photo?.url} size={30} radius={999} />
+          <Avatar uri={me?.shownPhoto} name={me?.name} size={32} />
           <View style={{ flex: 1 }}>
-            <T size={13} weight="semibold">
-              {ADMIN_REPLY_NAME}
-            </T>
+            <Row gap={6}>
+              <T size={13} weight="semibold">
+                {me?.name || '…'}
+              </T>
+              <Badge label="অ্যাডমিন" tone="blue" />
+            </Row>
             <Muted size={11}>
-              {!photo
-                ? 'ছবি খোঁজা হচ্ছে…'
-                : photo.from === 'profile'
-                  ? 'অ্যাপে উত্তরের পাশে আপনার প্রোফাইলের ছবি দেখাবে।'
-                  : photo.from === 'logo'
-                    ? 'আপনার প্রোফাইলে ছবি নেই, তাই অ্যাপের লোগো দেখাবে।'
-                    : 'কোনো ছবি পাওয়া যায়নি, অ্যাপে নামের প্রথম অক্ষর দেখাবে।'}
+              {!me ? 'প্রোফাইল খোঁজা হচ্ছে…' : 'এই নাম আর ছবিতে উত্তর যাবে। বদলাতে: সেটিংস → অ্যাডমিন প্রোফাইল।'}
             </Muted>
           </View>
         </Row>
@@ -315,7 +310,7 @@ export function RecipeCommentsSheet({
         />
         <Row style={{ justifyContent: 'flex-end' }}>
           <Btn label="বাতিল" kind="ghost" small disabled={sending} onPress={() => setReplyTo(null)} />
-          <Btn label="উত্তর পাঠান" icon="send" small busy={sending} disabled={!photo || replyText.trim().length < 2 || replyText.length > 1000} onPress={() => void sendReply()} />
+          <Btn label="উত্তর পাঠান" icon="send" small busy={sending} disabled={!me || replyText.trim().length < 2 || replyText.length > 1000} onPress={() => void sendReply()} />
         </Row>
       </View>
     ) : null;
@@ -336,14 +331,14 @@ export function RecipeCommentsSheet({
         }}
       >
         <Row style={{ alignItems: 'flex-start' }}>
-          <Thumb uri={c.authorPhotoUrl} size={reply ? 30 : 38} radius={999} />
+          <Avatar uri={c.authorPhotoUrl} name={c.authorName} size={reply ? 30 : 38} />
           <View style={{ flex: 1 }}>
             <Row wrap gap={6}>
               <T size={14} weight="semibold">
                 {c.authorName}
               </T>
               <Muted size={11}>{bnDate(c.createdAt, true)}</Muted>
-              {c.byAdmin || c.authorName === ADMIN_REPLY_NAME ? <Badge label="অ্যাডমিন" tone="blue" /> : null}
+              {c.byAdmin || c.authorName === OLD_ADMIN_REPLY_NAME || (!!me && c.authorName === me.name && c.authorPhotoUrl === me.shownPhoto) ? <Badge label="অ্যাডমিন" tone="blue" /> : null}
               {c.hidden ? <Badge label="লুকানো" tone="gray" /> : null}
               {focus ? <Badge label="রিপোর্ট করা" tone="red" /> : null}
             </Row>
@@ -407,12 +402,13 @@ export function RecipeCommentsSheet({
             <Btn label="আবার দেখুন" icon="refresh-cw" kind="ghost" small onPress={() => void load()} />
           </Row>
           {all.length === 0 && !error ? <Muted style={{ marginTop: 10 }}>এই রেসিপিতে কোনো মন্তব্য নেই।</Muted> : null}
-          {roots.map((c) => (
+          {rootPage.shown.map((c) => (
             <View key={`g-${c.id}`}>
               {item(c)}
               {repliesOf(c.id).map((r) => item(r, true))}
             </View>
           ))}
+          <MoreBtn left={rootPage.more} onPress={rootPage.showMore} />
         </>
       )}
       {viewing ? (

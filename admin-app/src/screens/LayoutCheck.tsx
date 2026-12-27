@@ -11,11 +11,10 @@ import { blogRecipes, countComments, parseReportMessage } from '../lib/data/comm
 import { loadConnection } from '../lib/connection';
 import { connectFirebase } from '../lib/firebase';
 import { RecipeCommentsSheet } from './CommentsScreen';
-import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { ChatScreen } from './ChatScreen';
 import { NotificationsScreen } from './NotificationsScreen';
 import { fcmData, limitProblem, newRecipeMessage, pushProblems, tapPayload, type PushLogItem } from '../lib/push';
-import { replyMailto, type ContactMessage } from '../lib/data/contactData';
-import { Timestamp } from 'firebase/firestore';
+import type { ChatMessage, ChatThread } from '../lib/data/chatData';
 import { Feather } from '@expo/vector-icons';
 import { Btn, C, Card, Field, H2, IconBtn, Muted, Note, Row, Sheet, T, useUi } from '../ui/kit';
 import { SideDrawer, type SectionKey } from './Shell';
@@ -170,19 +169,23 @@ function PostsCheck() {
   );
 }
 
-/** show=contact: the "যোগাযোগ বার্তা" page with made-up messages (reads and changes nothing). */
-const SAMPLE_CONTACT: ContactMessage[] = [
-  { id: 'm1', name: 'পরীক্ষা', email: 'test@example.com', subject: 'পরীক্ষা', message: 'এটা একটা পরীক্ষার বার্তা। রেসিপিগুলো খুব ভালো লাগে, আরও মাছের রেসিপি দিলে খুশি হব।', status: 'unread', createdAt: Timestamp.now() },
-  { id: 'm2', name: 'রহিম', email: 'rahim@example.com', subject: 'মেম্বারশিপ', message: 'পেমেন্ট করার পর প্রিমিয়াম চালু হতে কত সময় লাগে?', status: 'read', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000) },
+/** show=chat: the "ইউজারের বার্তা" page with made-up conversations and one open (reads and writes nothing). */
+const T0 = Date.now();
+const SAMPLE_THREADS: ChatThread[] = [
+  { uid: 'u1', name: 'পরীক্ষা ইউজার', contact: 'test@example.com', photo: '', lastMessage: 'ডিম বিরিয়ানির রেসিপিটা কি প্রিমিয়াম ছাড়া দেখা যাবে?', lastFromAdmin: false, unreadByAdmin: 2, unreadByUser: 0, updatedAt: T0 - 5 * 60_000 },
+  { uid: 'u2', name: 'রহিম', contact: '', photo: '', lastMessage: 'ধন্যবাদ, পেয়েছি।', lastFromAdmin: true, unreadByAdmin: 0, unreadByUser: 1, updatedAt: T0 - 86_400_000 },
+];
+const SAMPLE_MSGS: ChatMessage[] = [
+  { id: 'a', fromAdmin: false, senderName: 'পরীক্ষা ইউজার', text: 'আসসালামু আলাইকুম। অ্যাপটা খুব ভালো লাগছে।', createdAt: T0 - 26 * 3600_000 },
+  { id: 'b', fromAdmin: true, senderName: 'রান্না শিখুন', text: 'ওয়ালাইকুম আসসালাম, ধন্যবাদ!', createdAt: T0 - 25 * 3600_000 },
+  { id: 'c', fromAdmin: false, senderName: 'পরীক্ষা ইউজার', text: 'ডিম বিরিয়ানির রেসিপিটা কি প্রিমিয়াম ছাড়া দেখা যাবে?', createdAt: T0 - 5 * 60_000 },
 ];
 
-function ContactCheck() {
+function ChatCheck() {
   useEffect(() => {
-    const url = replyMailto(SAMPLE_CONTACT[0]);
-    const ok = url.startsWith('mailto:test@example.com?subject=Re%3A%20');
-    console.log(ok ? `CONTACTCHECK OK messages=${SAMPLE_CONTACT.length}` : `CONTACTCHECK ERR mailto=${url.slice(0, 80)}`);
+    console.log(`CHATCHECK OK threads=${SAMPLE_THREADS.length} messages=${SAMPLE_MSGS.length}`);
   }, []);
-  return <ContactMessagesScreen go={() => undefined} sample={SAMPLE_CONTACT} />;
+  return <ChatScreen go={() => undefined} sample={{ threads: SAMPLE_THREADS, messages: SAMPLE_MSGS }} />;
 }
 
 /**
@@ -253,7 +256,7 @@ function NotifyCheck() {
 export function LayoutCheck({ show }: { show: string }) {
   if (show === 'shell' || show.startsWith('tab-')) return <ShellCheck show={show} />;
   if (show === 'notify') return <NotifyCheck />;
-  if (show === 'contact') return <ContactCheck />;
+  if (show === 'chat') return <ChatCheck />;
   if (show === 'draft') return <DraftCheck />;
   if (show === 'posts') return <PostsCheck />;
   if (show === 'postdraft') return <PostDraftCheck />;

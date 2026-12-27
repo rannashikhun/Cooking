@@ -109,24 +109,24 @@ case "$SLINE" in
     adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|POSTSSTEP" | tail -40 || true
     echo "::error::The tips and blog page did not work on the phone: $SLINE"; exit 1 ;;
 esac
-# "যোগাযোগ বার্তা": the contact messages page and one message open, with made-up messages (reads nothing).
+# "ইউজারের বার্তা": the conversation list and one conversation open, with made-up messages (reads nothing).
 adb shell am force-stop "$PKG"
 adb logcat -c
-adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=contact' $PKG" >/dev/null
+adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=chat' $PKG" >/dev/null
 for i in $(seq 1 20); do
   sleep 3
-  adb logcat -d | grep -q "CONTACTCHECK" && break
+  adb logcat -d | grep -q "CHATCHECK" && break
 done
 sleep 3
-adb exec-out screencap -p > "$OUT/layout-contact.png" || true
-MLINE=$(adb logcat -d | grep "CONTACTCHECK" | tail -1)
-echo "Contact messages check: $MLINE"
+adb exec-out screencap -p > "$OUT/layout-chat.png" || true
+MLINE=$(adb logcat -d | grep "CHATCHECK" | tail -1)
+echo "User messages check: $MLINE"
 case "$MLINE" in
-  *"CONTACTCHECK OK"*) ;;
-  *) echo "::error::The contact messages page did not work on the phone: $MLINE"; exit 1 ;;
+  *"CHATCHECK OK"*) ;;
+  *) adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime" | tail -40 || true; echo "::error::The user messages page did not work on the phone: $MLINE"; exit 1 ;;
 esac
 # The phone design: top bar, switches and bottom tabs, as a made-up admin (nothing is signed in or written).
-for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings tab-notify; do
+for SHOW in shell tab-content tab-drafts tab-inbox tab-more tab-customize tab-settings tab-notify tab-chat; do
   adb shell am force-stop "$PKG"
   adb logcat -c
   adb shell "am start -W -a android.intent.action.VIEW -d 'rannashikhunadmin://layout-check?show=$SHOW' $PKG" >/dev/null

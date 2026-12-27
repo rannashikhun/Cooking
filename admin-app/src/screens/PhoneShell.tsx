@@ -9,9 +9,10 @@ import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { countUnreadContactMessages } from '../lib/data/contactData';
+import { onAdminProfile, type AdminProfile } from '../lib/data/adminProfile';
+import { useUnreadChats } from './ChatScreen';
 import { toBn } from '../lib/format';
-import { Badge, C, Card, Muted, T, type IconName } from '../ui/kit';
+import { Avatar, Badge, C, Card, Muted, T, type IconName } from '../ui/kit';
 import { SECTIONS, type SectionKey } from './Shell';
 
 export type TabKey = 'home' | 'content' | 'drafts' | 'inbox' | 'more';
@@ -21,7 +22,7 @@ const TAB_DEFS: { key: TabKey; label: string; icon: IconName; sections: SectionK
   { key: 'home', label: 'হোম', icon: 'home', sections: ['dashboard', 'visitors'] },
   { key: 'content', label: 'রেসিপি', icon: 'book-open', sections: ['recipes', 'posts', 'categories'] },
   { key: 'drafts', label: 'খসড়া', icon: 'file-text', sections: ['drafts', 'postDrafts'] },
-  { key: 'inbox', label: 'বার্তা', icon: 'message-circle', sections: ['comments', 'reports', 'contact'] },
+  { key: 'inbox', label: 'বার্তা', icon: 'message-circle', sections: ['chat', 'comments', 'reports'] },
   { key: 'more', label: 'আরও', icon: 'grid', sections: [] },
 ];
 
@@ -36,8 +37,8 @@ const SHORT: Partial<Record<SectionKey, string>> = {
   postDrafts: 'টিপস-ব্লগের খসড়া',
   comments: 'মন্তব্য',
   reports: 'রিপোর্ট',
-  contact: 'যোগাযোগ',
-  customize: 'হোমের নোটিশ',
+  chat: 'ইউজারের বার্তা',
+  customize: 'হোমের নোটিস',
 };
 
 /** One line under each page's name in "আরও". */
@@ -46,14 +47,16 @@ const ABOUT: Partial<Record<SectionKey, string>> = {
   orders: 'পেমেন্ট যাচাই আর মেম্বারশিপ চালু',
   plans: 'মেম্বারশিপের প্ল্যান আর দাম',
   finance: 'আয় আর খরচের হিসাব',
-  customize: 'অ্যাপের হোমে সবার জন্য নোটিশ',
-  settings: 'আপনার অ্যাকাউন্ট আর ব্লগের Google অ্যাকাউন্ট',
+  customize: 'অ্যাপের হোমে ছবি-ব্যানারসহ নোটিস',
+  settings: 'অ্যাডমিন প্রোফাইল, অ্যাকাউন্ট আর ব্লগের Google অ্যাকাউন্ট',
+  notify: 'অ্যাপের সবার ফোনে নোটিফিকেশন',
   visitors: 'অ্যাপে কারা কখন এসেছে',
 };
 
 const MORE_GROUPS: { title: string; keys: SectionKey[] }[] = [
+  { title: 'অ্যাপে জানান', keys: ['customize', 'notify'] },
   { title: 'ইউজার ও টাকা', keys: ['people', 'orders', 'plans', 'finance'] },
-  { title: 'অ্যাপ', keys: ['customize'] },
+  { title: 'অ্যাপ', keys: [] },
   { title: 'অ্যাকাউন্ট', keys: ['settings'] },
 ];
 
@@ -97,17 +100,9 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
   // A page opened from "আরও".
   const [morePage, setMorePage] = useState<SectionKey | null>(startSection && !startOn ? startSection : null);
 
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (role !== 'admin') return;
-    let gone = false;
-    countUnreadContactMessages()
-      .then((n) => !gone && setUnread(n))
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [role, tab, picked]);
+  const unread = useUnreadChats(role === 'admin', `${tab}:${picked.inbox || ''}`);
+  const [me, setMe] = useState<AdminProfile | null>(null);
+  useEffect(() => (role === 'admin' ? onAdminProfile(setMe) : undefined), [role]);
 
   const go = (k: SectionKey) => {
     const t = tabs.find((x) => x.sections.includes(k));
@@ -151,7 +146,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
           ? ABOUT[sec.key] || ''
           : 'বাকি সব পাতা আর সেটিংস'
         : cur.key === 'inbox'
-          ? 'মন্তব্য, রিপোর্ট আর সাইটের বার্তা'
+          ? 'ইউজারের বার্তা, মন্তব্য আর রিপোর্ট'
           : cur.key === 'drafts'
             ? 'প্রকাশের অপেক্ষায় থাকা লেখা'
             : 'রেসিপি, টিপস, ব্লগ আর ক্যাটাগরি';
@@ -166,8 +161,9 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
         subtitle={subtitle}
         back={cur.key === 'more' && !!sec ? () => setMorePage(null) : undefined}
         unread={role === 'admin' ? unread : 0}
-        onBell={role === 'admin' ? () => go('contact') : undefined}
+        onBell={role === 'admin' ? () => go('chat') : undefined}
         initial={(user?.displayName || user?.email || 'অ').trim().charAt(0).toUpperCase()}
+        photo={role === 'admin' ? me?.shownPhoto : undefined}
         onAvatar={() => go('settings')}
         quick={
           cur.key === 'home'
@@ -183,7 +179,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
 
       {cur.key !== 'more' && cur.sections.length > 1 ? (
         <Segments
-          items={cur.sections.map((k) => ({ key: k, label: SHORT[k] || byKey(k)?.label || k, badge: k === 'contact' ? unread : 0 }))}
+          items={cur.sections.map((k) => ({ key: k, label: SHORT[k] || byKey(k)?.label || k, badge: k === 'chat' ? unread : 0 }))}
           value={sectionKey!}
           onChange={(k) => setPicked((p) => ({ ...p, [cur.key]: k }))}
         />
@@ -191,7 +187,7 @@ export function PhoneShell({ startTab, startSection }: { startTab?: TabKey; star
 
       <View style={{ flex: 1 }}>
         {cur.key === 'more' && !sec ? (
-          <MoreList keys={moreKeys} byKey={byKey} onOpen={(k) => setMorePage(k)} user={user?.displayName || ''} email={user?.email || user?.phoneNumber || ''} role={role} initial={(user?.displayName || user?.email || 'অ').trim().charAt(0).toUpperCase()} />
+          <MoreList keys={moreKeys} byKey={byKey} onOpen={(k) => setMorePage(k)} user={user?.displayName || ''} email={user?.email || user?.phoneNumber || ''} role={role} me={role === 'admin' ? me : null} />
         ) : Comp && sec ? (
           <Comp key={sec.key} go={go} />
         ) : null}
@@ -224,6 +220,7 @@ function Header({
   unread,
   onBell,
   initial,
+  photo,
   onAvatar,
   quick,
 }: {
@@ -234,6 +231,7 @@ function Header({
   unread: number;
   onBell?: () => void;
   initial: string;
+  photo?: string;
   onAvatar: () => void;
   quick?: QuickItem[];
 }) {
@@ -261,7 +259,7 @@ function Header({
           ) : null}
         </View>
         {onBell ? (
-          <Pressable onPress={onBell} hitSlop={6} accessibilityLabel="যোগাযোগ বার্তা" style={({ pressed }) => [hb, { opacity: pressed ? 0.7 : 1 }]}>
+          <Pressable onPress={onBell} hitSlop={6} accessibilityLabel="ইউজারের বার্তা" style={({ pressed }) => [hb, { opacity: pressed ? 0.7 : 1 }]}>
             <Feather name="bell" size={19} color="#fff" />
             {unread > 0 ? (
               <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#E3B44F', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.primary }}>
@@ -272,10 +270,14 @@ function Header({
             ) : null}
           </Pressable>
         ) : null}
-        <Pressable onPress={onAvatar} hitSlop={6} accessibilityLabel="সেটিংস" style={({ pressed }) => [{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#E3C77E', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 }]}>
-          <T size={16} weight="bold" color={C.primaryDark}>
-            {initial}
-          </T>
+        <Pressable onPress={onAvatar} hitSlop={6} accessibilityLabel="সেটিংস" style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#E3C77E', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', opacity: pressed ? 0.8 : 1 }]}>
+          {photo ? (
+            <Avatar uri={photo} size={38} />
+          ) : (
+            <T size={16} weight="bold" color={C.primaryDark}>
+              {initial}
+            </T>
+          )}
         </Pressable>
       </View>
       {quick && quick.length ? (
@@ -384,7 +386,7 @@ function MoreList({
   user,
   email,
   role,
-  initial,
+  me,
 }: {
   keys: SectionKey[];
   byKey: (k: SectionKey) => (typeof SECTIONS)[number] | undefined;
@@ -392,7 +394,7 @@ function MoreList({
   user: string;
   email: string;
   role: string;
-  initial: string;
+  me: AdminProfile | null;
 }) {
   // Pages not named in a group (for example one added later) go under "অ্যাপ".
   const named = new Set(MORE_GROUPS.flatMap((g) => g.keys));
@@ -401,24 +403,27 @@ function MoreList({
   let n = 0;
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
-      <Card pad={16}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <T size={22} weight="bold" color="#fff">
-              {initial}
-            </T>
+      <View style={{ borderRadius: 24, backgroundColor: C.primaryDark, padding: 16, overflow: 'hidden' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(217,178,92,0.18)', top: -70, right: -40 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -50, left: 60 }} />
+        <Pressable onPress={() => onOpen('settings')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ borderWidth: 2, borderColor: '#E3C77E', borderRadius: 32, padding: 2 }}>
+            <Avatar uri={me?.shownPhoto} name={me?.name || user || email} size={56} bg="#D9B25C" />
           </View>
           <View style={{ flex: 1 }}>
-            <T size={16} weight="bold" numberOfLines={1}>
-              {user || email || '—'}
+            <T size={16.5} weight="bold" color="#fff" numberOfLines={1}>
+              {me?.name || user || email || '—'}
             </T>
-            {user && email ? <Muted size={12.5}>{email}</Muted> : null}
-            <View style={{ marginTop: 4 }}>
-              <Badge label={role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} tone={role === 'admin' ? 'green' : 'blue'} />
+            <T size={12} color="#CFE3D3" numberOfLines={1}>
+              {me ? 'অ্যাপে আপনার উত্তরে এই নাম আর ছবি দেখায়' : email}
+            </T>
+            <View style={{ marginTop: 6, flexDirection: 'row' }}>
+              <Badge label={role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} tone="gold" />
             </View>
           </View>
-        </View>
-      </Card>
+          {me ? <Feather name="edit-2" size={17} color="#E3C77E" /> : null}
+        </Pressable>
+      </View>
       {groups.map((g) => (
         <View key={g.title}>
           <T size={13} weight="semibold" color={C.muted} style={{ marginBottom: 8, marginLeft: 4 }}>

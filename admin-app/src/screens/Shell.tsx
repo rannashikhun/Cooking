@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { isDefaultConnection } from '../lib/connection';
-import { C, IconBtn, Muted, PHONE, T, useWide, type IconName } from '../ui/kit';
+import { Avatar, C, IconBtn, Muted, PHONE, T, useWide, type IconName } from '../ui/kit';
 import { toBn } from '../lib/format';
 import { DashboardScreen } from './DashboardScreen';
 import { VisitorsScreen } from './VisitorsScreen';
@@ -17,9 +17,9 @@ import { PostsScreen } from './PostsScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { CommentsScreen } from './CommentsScreen';
-import { ContactMessagesScreen } from './ContactMessagesScreen';
+import { ChatScreen, useUnreadChats } from './ChatScreen';
 import { NotificationsScreen } from './NotificationsScreen';
-import { countUnreadContactMessages } from '../lib/data/contactData';
+import { onAdminProfile, type AdminProfile } from '../lib/data/adminProfile';
 import { startQueueWorker } from '../lib/push';
 import { desktopBridge } from '../lib/desktop';
 import { PeopleScreen } from './PeopleScreen';
@@ -29,30 +29,41 @@ import { FinanceScreen } from './FinanceScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { PhoneShell } from './PhoneShell';
 
-export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'contact' | 'notify' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
+export type SectionKey = 'dashboard' | 'visitors' | 'customize' | 'recipes' | 'drafts' | 'posts' | 'postDrafts' | 'categories' | 'reports' | 'comments' | 'chat' | 'notify' | 'people' | 'orders' | 'plans' | 'finance' | 'settings';
 
 export interface SectionProps {
   go: (k: SectionKey) => void;
 }
 
-export const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; Comp: ComponentType<SectionProps> }[] = [
-  { key: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'grid', adminOnly: true, Comp: DashboardScreen },
-  { key: 'visitors', label: 'ভিজিটর', icon: 'activity', adminOnly: true, Comp: VisitorsScreen },
-  { key: 'customize', label: 'অ্যাপ কাস্টমাইজ', icon: 'sliders', adminOnly: true, Comp: CustomizeScreen },
-  { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, Comp: RecipesScreen },
-  { key: 'drafts', label: 'খসড়া রেসিপি', icon: 'file-text', adminOnly: false, Comp: DraftsScreen },
-  { key: 'posts', label: 'টিপস ও ব্লগ', icon: 'feather', adminOnly: false, Comp: PostsScreen },
-  { key: 'postDrafts', label: 'খসড়া টিপস ও ব্লগ', icon: 'edit-3', adminOnly: false, Comp: PostDraftsScreen },
-  { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, Comp: CategoriesScreen },
-  { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, Comp: ReportsScreen },
-  { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, Comp: CommentsScreen },
-  { key: 'contact', label: 'যোগাযোগ বার্তা', icon: 'mail', adminOnly: true, Comp: ContactMessagesScreen },
-  { key: 'notify', label: 'নোটিফিকেশন পাঠান', icon: 'bell', adminOnly: true, Comp: NotificationsScreen },
-  { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, Comp: PeopleScreen },
-  { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, Comp: OrdersScreen },
-  { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, Comp: PlansScreen },
-  { key: 'finance', label: 'আয় ও খরচ', icon: 'dollar-sign', adminOnly: true, Comp: FinanceScreen },
-  { key: 'settings', label: 'সেটিংস', icon: 'settings', adminOnly: false, Comp: SettingsScreen },
+/** The groups of the Windows software's side menu, in order. */
+export type NavGroup = 'main' | 'content' | 'talk' | 'app' | 'money' | 'account';
+export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
+  { key: 'main', label: 'এক নজরে' },
+  { key: 'content', label: 'রেসিপি ও লেখা' },
+  { key: 'talk', label: 'ইউজারের সাথে' },
+  { key: 'app', label: 'অ্যাপ' },
+  { key: 'money', label: 'মেম্বার ও টাকা' },
+  { key: 'account', label: 'অ্যাকাউন্ট' },
+];
+
+export const SECTIONS: { key: SectionKey; label: string; icon: IconName; adminOnly: boolean; group: NavGroup; Comp: ComponentType<SectionProps> }[] = [
+  { key: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'grid', adminOnly: true, group: 'main', Comp: DashboardScreen },
+  { key: 'visitors', label: 'ভিজিটর', icon: 'activity', adminOnly: true, group: 'main', Comp: VisitorsScreen },
+  { key: 'recipes', label: 'রেসিপি', icon: 'book-open', adminOnly: false, group: 'content', Comp: RecipesScreen },
+  { key: 'drafts', label: 'খসড়া রেসিপি', icon: 'file-text', adminOnly: false, group: 'content', Comp: DraftsScreen },
+  { key: 'posts', label: 'টিপস ও ব্লগ', icon: 'feather', adminOnly: false, group: 'content', Comp: PostsScreen },
+  { key: 'postDrafts', label: 'খসড়া টিপস ও ব্লগ', icon: 'edit-3', adminOnly: false, group: 'content', Comp: PostDraftsScreen },
+  { key: 'categories', label: 'ক্যাটাগরি', icon: 'tag', adminOnly: false, group: 'content', Comp: CategoriesScreen },
+  { key: 'chat', label: 'ইউজারের বার্তা', icon: 'message-square', adminOnly: true, group: 'talk', Comp: ChatScreen },
+  { key: 'comments', label: 'মন্তব্য', icon: 'message-circle', adminOnly: true, group: 'talk', Comp: CommentsScreen },
+  { key: 'reports', label: 'রিপোর্ট ইনবক্স', icon: 'flag', adminOnly: true, group: 'talk', Comp: ReportsScreen },
+  { key: 'notify', label: 'নোটিফিকেশন পাঠান', icon: 'send', adminOnly: true, group: 'talk', Comp: NotificationsScreen },
+  { key: 'customize', label: 'হোমের নোটিস', icon: 'layout', adminOnly: true, group: 'app', Comp: CustomizeScreen },
+  { key: 'people', label: 'ইউজার ও মেম্বার', icon: 'users', adminOnly: true, group: 'money', Comp: PeopleScreen },
+  { key: 'orders', label: 'পেমেন্ট ও মেম্বারশিপ', icon: 'credit-card', adminOnly: true, group: 'money', Comp: OrdersScreen },
+  { key: 'plans', label: 'মেম্বারশিপ প্ল্যান', icon: 'award', adminOnly: true, group: 'money', Comp: PlansScreen },
+  { key: 'finance', label: 'আয় ও খরচ', icon: 'dollar-sign', adminOnly: true, group: 'money', Comp: FinanceScreen },
+  { key: 'settings', label: 'সেটিংস', icon: 'settings', adminOnly: false, group: 'account', Comp: SettingsScreen },
 ];
 
 export function Shell() {
@@ -68,18 +79,10 @@ function DesktopShell() {
   const allowed = SECTIONS.filter((x) => role === 'admin' || !x.adminOnly);
   const [current, setCurrent] = useState<SectionKey>(allowed[0].key);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Unread contact-form messages, shown beside "যোগাযোগ বার্তা" (one read each time a page is opened).
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (role !== 'admin') return;
-    let gone = false;
-    countUnreadContactMessages()
-      .then((n) => !gone && setUnread(n))
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [role, current]);
+  // People waiting for an answer, shown beside "ইউজারের বার্তা" (one small count each time a page is opened).
+  const unread = useUnreadChats(role === 'admin', current);
+  const [me, setMe] = useState<AdminProfile | null>(null);
+  useEffect(() => (role === 'admin' ? onAdminProfile(setMe) : undefined), [role]);
   // Windows app with the notification key: sends the requests the Android admin app leaves (while this app is open).
   useEffect(() => {
     if (role !== 'admin' || !desktopBridge()?.fcmKeyStatus) return;
@@ -104,48 +107,84 @@ function DesktopShell() {
           </T>
         </View>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, gap: 2 }}>
-        {allowed.map((x) => {
-          const on = x.key === sec.key;
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 10 }}>
+        {NAV_GROUPS.map((g) => {
+          const items = allowed.filter((x) => x.group === g.key);
+          if (!items.length) return null;
           return (
-            <Pressable
-              key={x.key}
-              onPress={() => go(x.key)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 11,
-                borderRadius: 12,
-                borderLeftWidth: 3,
-                borderLeftColor: on ? '#D9B25C' : 'transparent',
-                backgroundColor: on ? 'rgba(255,255,255,0.12)' : pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
-              })}
-            >
-              <Feather name={x.icon} size={18} color={on ? '#E3C77E' : '#B9CFBE'} />
-              <T size={14.5} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }}>
-                {x.label}
+            <View key={g.key} style={{ marginTop: 8 }}>
+              <T size={11} weight="semibold" color="#8FB297" style={{ paddingHorizontal: 12, marginBottom: 2, letterSpacing: 0.6 }}>
+                {g.label}
               </T>
-              {x.key === 'contact' && unread > 0 ? (
-                <View style={{ minWidth: 22, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, backgroundColor: '#D9B25C', alignItems: 'center' }}>
-                  <T size={12} weight="bold" color="#2B2B2B">
-                    {toBn(unread)}
-                  </T>
-                </View>
-              ) : null}
-            </Pressable>
+              {items.map((x) => {
+                const on = x.key === sec.key;
+                const badge = x.key === 'chat' ? unread : 0;
+                return (
+                  <Pressable
+                    key={x.key}
+                    onPress={() => go(x.key)}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 11,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      marginVertical: 1,
+                      borderRadius: 11,
+                      backgroundColor: on ? 'rgba(255,255,255,0.14)' : pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 9,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: on ? '#D9B25C' : 'rgba(255,255,255,0.07)',
+                      }}
+                    >
+                      <Feather name={x.icon} size={15} color={on ? '#22362A' : '#B9CFBE'} />
+                    </View>
+                    <T size={14} weight={on ? 'semibold' : 'medium'} color={on ? '#fff' : '#DDEADF'} style={{ flex: 1 }} numberOfLines={1}>
+                      {x.label}
+                    </T>
+                    {badge > 0 ? (
+                      <View style={{ minWidth: 22, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, backgroundColor: '#E46B5F', alignItems: 'center' }}>
+                        <T size={12} weight="bold" color="#fff">
+                          {toBn(badge)}
+                        </T>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
           );
         })}
       </ScrollView>
-      <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' }}>
-        <T size={12} color="#C8DCCB" numberOfLines={1}>
-          {user?.email}
-        </T>
-        <T size={11} color="#9FBFA4" numberOfLines={1}>
-          {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? 'অ্যাপের প্রজেক্ট' : conn.label}
-        </T>
-      </View>
+      <Pressable
+        onPress={() => go('settings')}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          padding: 14,
+          borderTopWidth: 1,
+          borderTopColor: 'rgba(255,255,255,0.12)',
+          backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
+        })}
+      >
+        <Avatar uri={me?.shownPhoto} name={me?.name || user?.email || ''} size={36} bg="#D9B25C" />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T size={13} weight="semibold" color="#fff" numberOfLines={1}>
+            {role === 'admin' ? me?.name || 'অ্যাডমিন' : user?.email || 'মডারেটর'}
+          </T>
+          <T size={11} color="#9FBFA4" numberOfLines={1}>
+            {role === 'admin' ? 'অ্যাডমিন' : 'মডারেটর'} · {isDefaultConnection(conn) ? user?.email || 'অ্যাপের প্রজেক্ট' : conn.label}
+          </T>
+        </View>
+      </Pressable>
     </View>
   );
 

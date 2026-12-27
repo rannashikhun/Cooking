@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -574,8 +575,27 @@ export function useUi(): UiApi {
 }
 
 /** A full-screen sheet for editing one thing (a recipe, a category…). */
-export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Sheet({
+  visible,
+  title,
+  onClose,
+  children,
+  footer,
+  stickBottom,
+  head,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  /** Keeps the newest part (the bottom) in view, as in a chat. */
+  stickBottom?: boolean;
+  /** Something small beside the title (a picture). */
+  head?: ReactNode;
+}) {
   const wide = useWide();
+  const scroller = useRef<ScrollView>(null);
   // A Modal draws over the whole screen on Android (edge to edge), so keep its content clear of the
   // status bar at the top and the navigation buttons or gesture bar at the bottom.
   const insets = useSafeAreaInsets();
@@ -586,7 +606,9 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
   if (!visible && Platform.OS === 'web') return null;
   return (
     <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent={wide} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View
+      <KeyboardAvoidingView
+        enabled={!!stickBottom && Platform.OS !== 'web'}
+        behavior="padding"
         style={
           wide
             ? [s.backdrop, { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]
@@ -596,16 +618,22 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
         <View style={[{ backgroundColor: C.bg, flex: 1, width: '100%' }, wide && { maxWidth: 980, maxHeight: '94%', borderRadius: 18, overflow: 'hidden' }]}>
           <View style={s.sheetHead}>
             <IconBtn icon={PHONE && !wide ? 'arrow-left' : 'x'} onPress={onClose} color={C.text} label="বন্ধ" />
+            {head}
             <T size={PHONE ? 18 : 17} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
               {title}
             </T>
           </View>
-          <ScrollView contentContainerStyle={{ padding: wide ? 22 : PHONE ? 16 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            ref={scroller}
+            onContentSizeChange={stickBottom ? () => scroller.current?.scrollToEnd({ animated: false }) : undefined}
+            contentContainerStyle={{ padding: wide ? 22 : PHONE ? 16 : 14, paddingBottom: 40 + (footer || wide ? 0 : insets.bottom) }}
+            keyboardShouldPersistTaps="handled"
+          >
             {children}
           </ScrollView>
           {footer ? <View style={s.sheetFoot}>{footer}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -653,3 +681,68 @@ export const s = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: PHONE ? 12 : 10, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
   sheetFoot: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border },
 });
+
+// ---------- "আরও দেখুন" ----------
+
+/**
+ * Shows a long list a part at a time: the first `step` items, then `step` more each time "আরও দেখুন" is pressed.
+ * The count starts again when `resetKey` changes (a new filter or search).
+ */
+export function useMore<X>(list: X[] | null | undefined, step = 12, resetKey: unknown = ''): { shown: X[]; more: number; showMore: () => void } {
+  const [n, setN] = useState(step);
+  const last = useRef(resetKey);
+  if (last.current !== resetKey) {
+    last.current = resetKey;
+    if (n !== step) setN(step);
+  }
+  const all = list || [];
+  return { shown: all.slice(0, n), more: Math.max(0, all.length - n), showMore: () => setN((x) => x + step) };
+}
+
+/** The "আরও দেখুন" button under a list. `left` is how many are still hidden (0 hides the button); -1 = unknown (more come from the database). */
+export function MoreBtn({ left, onPress, busy }: { left: number; onPress: () => void; busy?: boolean }) {
+  if (!left) return null;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          alignSelf: 'center',
+          marginTop: 14,
+          marginBottom: 4,
+          paddingHorizontal: 22,
+          height: PHONE ? 46 : 42,
+          borderRadius: 999,
+          backgroundColor: C.primarySoft,
+          borderWidth: 1,
+          borderColor: '#CFE2D4',
+          opacity: pressed || busy ? 0.75 : 1,
+        },
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={C.primary} /> : <Feather name="chevrons-down" size={17} color={C.primary} />}
+      <T size={14} weight="semibold" color={C.primary}>
+        {left > 0 ? `আরও দেখুন (${toBnDigits(left)}টি বাকি)` : 'আরও দেখুন'}
+      </T>
+    </Pressable>
+  );
+}
+
+const toBnDigits = (n: number) => String(n).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
+
+/** A round picture of a person (or the first letter when there is no picture). */
+export function Avatar({ uri, name, size = 40, bg = C.primary }: { uri?: string; name?: string; size?: number; bg?: string }) {
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#EEF0EC' }} resizeMode="cover" />;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <T size={size * 0.42} weight="bold" color="#fff" style={{ lineHeight: Math.round(size * 0.6) }}>
+        {(name || 'অ').trim().charAt(0).toUpperCase()}
+      </T>
+    </View>
+  );
+}
