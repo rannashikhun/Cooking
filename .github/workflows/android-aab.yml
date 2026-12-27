@@ -1,0 +1,99 @@
+name: Android Play Store AAB
+
+# Builds the signed Android App Bundle (AAB) for Google Play from the mobile-app
+# branch. Runs only when started by hand (Actions > this workflow > Run workflow).
+# Needs four repository secrets for the UPLOAD key (Play App Signing keeps the real
+# app signing key at Google):
+#   UPLOAD_KEYSTORE_BASE64   the .jks/.keystore file, base64 encoded
+#   UPLOAD_KEYSTORE_PASSWORD keystore password
+#   UPLOAD_KEY_ALIAS         key alias
+#   UPLOAD_KEY_PASSWORD      key password
+# The AAB is kept as a private workflow artifact (not a public release).
+# Before each new Play upload raise android.versionCode (and version) in mobile/app.json.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the upload key secrets
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KP: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          for v in KS KSP KA KP; do
+            if [ -z "${!v}" ]; then echo "::error::Upload key secrets are missing (see the top of android-aab.yml)."; exit 1; fi
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Use the upload key for release builds
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KS" | base64 -d > android/app/upload.keystore
+          python3 - <<'PY'
+          import re
+          p = 'android/app/build.gradle'
+          s = open(p).read()
+          s = s.replace("signingConfigs {", """signingConfigs {
+                  upload {
+                      storeFile file('upload.keystore')
+                      storePassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('UPLOAD_KEY_ALIAS')
+                      keyPassword System.getenv('UPLOAD_KEY_PASSWORD')
+                  }""", 1)
+          head, sep, tail = s.partition("release {")
+          tail = tail.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.upload", 1)
+          s = head + sep + tail
+          assert "signingConfigs.upload" in s
+          open(p, 'w').write(s)
+          PY
+
+      - name: Build release AAB
+        working-directory: mobile/android
+        env:
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Check signature and target SDK
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          ls -l "$AAB"
+          keytool -printcert -jarfile "$AAB" | head -20
+          mkdir -p ../aab-out && cp "$AAB" ../aab-out/ranna-shikhun-play.aab
+          rm -f android/app/upload.keystore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ranna-shikhun-play-aab
+          path: aab-out/ranna-shikhun-play.aab
+          retention-days: 30
