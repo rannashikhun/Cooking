@@ -1,5 +1,19 @@
 [
   {
+    "slug": "blog-street-food-at-home",
+    "title": "ঘরেই বাংলার স্ট্রিট ফুড: ফুচকা, চটপটি আর ঝালমুড়ি",
+    "category": "ঘরোয়া রান্না",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-28T15:00:00Z"
+  },
+  {
+    "slug": "blog-winter-vegetables",
+    "title": "শীতের সবজি: কোনটা কীভাবে চিনে কিনবেন আর কী রান্না করবেন",
+    "category": "স্বাস্থ্যকর খাবার",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-28T15:00:00Z"
+  },
+  {
     "slug": "blog-fridge-organizing",
     "title": "ফ্রিজ গুছিয়ে রাখার সহজ নিয়ম: কোন খাবার কোথায় রাখবেন",
     "category": "রান্নাঘর ও বাজার",

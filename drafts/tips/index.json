@@ -1,5 +1,19 @@
 [
   {
+    "slug": "tip-crispy-fritters",
+    "title": "বেগুনি, পেঁয়াজু আর পাকোড়া মচমচে করার কৌশল",
+    "category": "রান্নার কৌশল",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-28T15:00:00Z"
+  },
+  {
+    "slug": "tip-homemade-doi",
+    "title": "ঘরে ঘন টক দই জমানোর সহজ উপায়",
+    "category": "রান্নার কৌশল",
+    "coverImage": "cover.jpg",
+    "addedAt": "2026-12-28T15:00:00Z"
+  },
+  {
     "slug": "tip-milk-boil-over",
     "title": "দুধ জ্বাল দেওয়ার সময় উথলে পড়া আর তলায় লেগে যাওয়া ঠেকানোর উপায়",
     "category": "রান্নার কৌশল",
