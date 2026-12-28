@@ -23,3 +23,14 @@
 ## AAB আপলোডের পর
 - Play Console → Test and release → Setup → **App integrity** থেকে **App signing key certificate** এর SHA-1 আর **Upload key certificate** এর SHA-1 কপি করে Firebase প্রজেক্ট `ranna-shikhun-app` → Project settings → Android অ্যাপ `com.rannashikhun.app` → Add fingerprint এ বসাতে হবে। না হলে প্লে স্টোর থেকে নামানো অ্যাপে Google দিয়ে লগইন কাজ করবে না।
 - পরের প্রতিটি আপডেটের আগে `mobile/app.json` এ `android.versionCode` এক বাড়াতে হবে (২, ৩, ...) আর `version` (1.0.1 ...)।
+
+---
+
+## হালনাগাদ ২০২৬-১২-২৯: AAB তৈরি হয়ে গেছে
+
+- প্রথম AAB: `ranna-shikhun-1.0.0-vc1.aab` (version 1.0.0, versionCode 1, targetSdk 36), upload key দিয়ে সই করা ও যাচাই করা।
+- GitHub Secrets লাগেনি। নিয়ম এখন এমন:
+  1. GitHub এ `android-aab-unsigned.yml` সই ছাড়া AAB বানায় (play-aab-unsigned pre-release)।
+  2. Claude সেটা নামিয়ে upload key (`upload-key-PRIVATE` ফোল্ডারে) দিয়ে `jarsigner` এ সই করে দেয়।
+- পরের আপডেটে: `mobile/app.json` এ versionCode ১ বাড়িয়ে একই কাজ। upload key ফোল্ডারটা মুছবেন না।
+- Upload key SHA-1 (Firebase এ যোগ করতে): D7:17:BF:E8:61:49:DA:38:D8:07:E0:E5:6C:0D:CE:B3:89:D3:FA:08
