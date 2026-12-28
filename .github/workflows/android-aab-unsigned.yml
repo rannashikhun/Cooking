@@ -1,0 +1,79 @@
+name: Android Play AAB (unsigned, for local signing)
+
+# Builds the Play Store App Bundle (AAB) from the mobile-app branch WITHOUT a
+# signature and publishes it on the "play-aab-unsigned" pre-release. The upload key
+# never comes to GitHub: the bundle is signed afterwards with jarsigner on the
+# machine that holds the key, then uploaded to Play Console.
+# Runs only when started by hand. Raise android.versionCode in mobile/app.json
+# before every new Play upload.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release without a signature
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/build.gradle'
+          s = open(p).read()
+          head, sep, tail = s.partition("release {")
+          assert sep, "no release block"
+          tail2 = tail.replace("signingConfig signingConfigs.debug", "signingConfig null", 1)
+          assert tail2 != tail, "release signingConfig line not found"
+          open(p, 'w').write(head + sep + tail2)
+          PY
+          grep -n "versionCode\|versionName\|targetSdk" android/app/build.gradle android/build.gradle || true
+
+      - name: Build release AAB
+        working-directory: mobile/android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Check the bundle
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          ls -l "$AAB"
+          unzip -l "$AAB" | grep -i "META-INF/.*\.\(RSA\|SF\|DSA\|EC\)$" && echo "::warning::bundle already signed" || echo "unsigned bundle"
+          mkdir -p ../aab-out && cp "$AAB" ../aab-out/ranna-shikhun-unsigned.aab
+          sha256sum ../aab-out/ranna-shikhun-unsigned.aab
+
+      - name: Publish the unsigned AAB
+        working-directory: aab-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE="Unsigned Play AAB from ${GITHUB_SHA::7}. Not for install; signed later with the upload key."
+          if gh release view play-aab-unsigned >/dev/null 2>&1; then
+            gh release upload play-aab-unsigned ranna-shikhun-unsigned.aab --clobber
+            gh release edit play-aab-unsigned --notes "$NOTE" --prerelease
+          else
+            gh release create play-aab-unsigned ranna-shikhun-unsigned.aab \
+              --target "$GITHUB_SHA" --prerelease \
+              --title "Play AAB (unsigned)" --notes "$NOTE"
+          fi
