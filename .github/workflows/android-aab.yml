@@ -2,12 +2,11 @@ name: Android Play Store AAB
 
 # Builds the signed Android App Bundle (AAB) for Google Play from the mobile-app
 # branch. Runs only when started by hand (Actions > this workflow > Run workflow).
-# Needs four repository secrets for the UPLOAD key (Play App Signing keeps the real
+# Needs two repository secrets for the UPLOAD key (Play App Signing keeps the real
 # app signing key at Google):
-#   UPLOAD_KEYSTORE_BASE64   the .jks/.keystore file, base64 encoded
-#   UPLOAD_KEYSTORE_PASSWORD keystore password
-#   UPLOAD_KEY_ALIAS         key alias
-#   UPLOAD_KEY_PASSWORD      key password
+#   UPLOAD_KEYSTORE_BASE64   the .jks file, base64 encoded
+#   UPLOAD_KEYSTORE_PASSWORD keystore password (also used as the key password)
+# Optional: UPLOAD_KEY_ALIAS (default "upload"), UPLOAD_KEY_PASSWORD (default = keystore password).
 # The AAB is kept as a private workflow artifact (not a public release).
 # Before each new Play upload raise android.versionCode (and version) in mobile/app.json.
 on:
@@ -30,10 +29,8 @@ jobs:
         env:
           KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           KSP: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
-          KA: ${{ secrets.UPLOAD_KEY_ALIAS }}
-          KP: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
-          for v in KS KSP KA KP; do
+          for v in KS KSP; do
             if [ -z "${!v}" ]; then echo "::error::Upload key secrets are missing (see the top of android-aab.yml)."; exit 1; fi
           done
 
@@ -80,8 +77,8 @@ jobs:
         working-directory: mobile/android
         env:
           UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
-          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
-          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS || 'upload' }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD || secrets.UPLOAD_KEYSTORE_PASSWORD }}
         run: ./gradlew bundleRelease --no-daemon
 
       - name: Check signature and target SDK
