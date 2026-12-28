@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from '../lib/nav';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,9 @@ import { AdminAvatar } from './AdminAvatar';
 import { Avatar, Pic, T } from './ui';
 
 const BLOCKED_KEY = 'blockedCommenters';
+
+/** A comment box on screen, for the page to scroll it above the keyboard. */
+export type CommentBox = React.ComponentRef<typeof View>;
 
 /** Replies the admin apps write carry byAdmin: true (only admins may set it, by the database rules). */
 const isAdminComment = (c: RecipeComment) => c.byAdmin === true;
@@ -34,7 +37,19 @@ function readBlocked(): string[] {
 
 type Ask = { kind: 'report' | 'block'; c: RecipeComment } | null;
 
-export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTitle: string }) {
+/**
+ * onInputFocus: the page scrolls the box being typed in above the keyboard (on phones the
+ * keyboard does not push the page up by itself).
+ */
+export function Comments({
+  recipeId,
+  recipeTitle,
+  onInputFocus,
+}: {
+  recipeId: string;
+  recipeTitle: string;
+  onInputFocus?: (box: CommentBox | null) => void;
+}) {
   const { user } = useAuth();
   const { colors, font, scale } = useAppTheme();
   const toast = useToast();
@@ -48,6 +63,7 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
   const [blocked, setBlocked] = useState<string[]>(readBlocked);
   const [ask, setAsk] = useState<Ask>(null);
   const [asking, setAsking] = useState(false);
+  const mainBox = useRef<CommentBox>(null);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -145,10 +161,12 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
     }
   };
 
-  const Item = ({ c, reply }: { c: RecipeComment; reply?: boolean }) => {
+  // A plain function, not a component made inside this one: a component made here is new on every
+  // render, so opening a reply box rebuilt every comment and its pictures and made the page jump.
+  const renderItem = (c: RecipeComment, reply?: boolean) => {
     const admin = isAdminComment(c);
     return (
-    <View style={{ flexDirection: 'row', gap: 10, marginLeft: reply ? 42 : 0, marginTop: 14 }}>
+    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginLeft: reply ? 42 : 0, marginTop: 14 }}>
       {admin ? <AdminAvatar uri={c.authorPhotoUrl} size={reply ? 30 : 36} /> : <Avatar uri={c.authorPhotoUrl} name={c.authorName} size={reply ? 30 : 36} />}
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ backgroundColor: '#F7F5F0', borderRadius: 14, borderTopLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>
@@ -208,12 +226,13 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
       </View>
 
       {user ? (
-        <View style={{ marginTop: 12, borderWidth: 1, borderColor: '#E7E2D6', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
+        <View ref={mainBox} collapsable={false} style={{ marginTop: 12, borderWidth: 1, borderColor: '#E7E2D6', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
           <TextInput
             placeholder="আপনার মতামত বা প্রশ্ন লিখুন..."
             placeholderTextColor="#9C9385"
             value={text}
             onChangeText={setText}
+            onFocus={() => onInputFocus?.(mainBox.current)}
             multiline
             maxLength={1000}
             style={{ minHeight: 64, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6, fontFamily: font.regular, fontSize: 14.5 * scale, color: colors.text, textAlignVertical: 'top' }}
@@ -263,13 +282,19 @@ export function Comments({ recipeId, recipeTitle }: { recipeId: string; recipeTi
               name={isAdminComment(target) ? adminName(target.authorName) : target.authorName}
               onCancel={() => setReplyTo(null)}
               onSend={(t, img) => sendReply(target, t, img)}
+              onFocusBox={onInputFocus}
             />
           ) : null;
         return (
           <View key={c.id}>
-            <Item c={c} />
+            {renderItem(c)}
             {box(c)}
-            {repliesOf(c.id).map((r) => [<Item key={r.id} c={r} reply />, box(r)])}
+            {repliesOf(c.id).map((r) => (
+              <React.Fragment key={r.id}>
+                {renderItem(r, true)}
+                {box(r)}
+              </React.Fragment>
+            ))}
           </View>
         );
       })}
@@ -297,6 +322,7 @@ function ReplyBox({
   indent,
   onCancel,
   onSend,
+  onFocusBox,
 }: {
   user: UserProfile;
   target: RecipeComment;
@@ -304,6 +330,7 @@ function ReplyBox({
   indent: number;
   onCancel: () => void;
   onSend: (text: string, image: string | null) => Promise<void>;
+  onFocusBox?: (box: CommentBox | null) => void;
 }) {
   const { colors, font, scale } = useAppTheme();
   const toast = useToast();
@@ -311,6 +338,15 @@ function ReplyBox({
   const [image, setImage] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
+  const boxRef = useRef<CommentBox>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Focus once the box is laid out (autoFocus opened the keyboard while the box was still
+  // being added, which made the page jump on phones).
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 120);
+    return () => clearTimeout(t);
+  }, []);
 
   const addPhoto = async () => {
     setPicking(true);
@@ -337,7 +373,7 @@ function ReplyBox({
   };
 
   return (
-    <View style={{ marginLeft: indent, marginTop: 10, borderWidth: 1, borderColor: colors.primary + '55', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
+    <View ref={boxRef} collapsable={false} style={{ marginLeft: indent, marginTop: 10, borderWidth: 1, borderColor: colors.primary + '55', borderRadius: 14, backgroundColor: '#FCFBF8', overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 8 }}>
         <Avatar uri={user.photoURL} name={user.displayName} size={22} />
         <T size={12} color={colors.primary} style={{ flex: 1 }}>
@@ -352,7 +388,8 @@ function ReplyBox({
         placeholderTextColor="#9C9385"
         value={text}
         onChangeText={setText}
-        autoFocus
+        ref={inputRef}
+        onFocus={() => onFocusBox?.(boxRef.current)}
         multiline
         maxLength={1000}
         style={{ minHeight: 52, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, fontFamily: font.regular, fontSize: 14 * scale, color: colors.text, textAlignVertical: 'top' }}

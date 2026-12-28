@@ -2,12 +2,12 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { router } from '../../lib/nav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Dimensions, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalInsets } from '../../components/ModalInsets';
-import { Comments } from '../../components/Comments';
+import { Comments, type CommentBox } from '../../components/Comments';
 import { CookMode, D, Dashed, Lined } from '../../components/RecipeDiary';
 import { FloatingBottomNav, useHideOnScroll } from '../../components/BottomBar';
 import { AccessBadge, MoreCard, RecipeCard } from '../../components/RecipeCard';
@@ -60,6 +60,48 @@ export default function RecipeDetail() {
   const [offlineFull, setOfflineFull] = useState(false);
   const offlineIds = useOfflineIds();
   const s = recipeScale;
+
+  // Typing a comment or a reply: the keyboard does not push the page up by itself on phones,
+  // so the page scrolls the box above the keyboard, and the floating buttons step aside.
+  const scrollRef = useRef<any>(null);
+  const offsetY = useRef(0);
+  const kbTop = useRef(0);
+  const typingBox = useRef<CommentBox | null>(null);
+  const [kbH, setKbH] = useState(0);
+  const revealBox = (box: CommentBox | null) => {
+    if (!box) return;
+    box.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const winH = Dimensions.get('window').height;
+      const limit = (kbTop.current > 0 ? Math.min(kbTop.current, winH) : winH) - 16;
+      const top = insets.top + 64;
+      let move = 0;
+      if (y + h > limit) move = y + h - limit;
+      if (y - move < top) move = y - top;
+      if (Math.abs(move) > 4) scrollRef.current?.scrollTo({ y: Math.max(0, offsetY.current + move), animated: true });
+    });
+  };
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      kbTop.current = e.endCoordinates.screenY || 0;
+      setKbH(e.endCoordinates.height || 0);
+      setTimeout(() => revealBox(typingBox.current), 60);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      kbTop.current = 0;
+      typingBox.current = null;
+      setKbH(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onCommentFocus = (box: CommentBox | null) => {
+    typingBox.current = box;
+    // Keyboard already open (moving from one box to another): scroll now.
+    if (kbTop.current > 0) setTimeout(() => revealBox(box), 60);
+  };
 
   // Opening a recipe counts towards the categories shown above the bottom menu.
   useEffect(() => {
@@ -154,11 +196,14 @@ export default function RecipeDetail() {
       <Stack.Screen options={{ title: recipe.title, headerShown: false }} />
       <StatusBar style={barSolid ? 'dark' : 'light'} />
       <Animated.ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={{ paddingBottom: 60 + Math.max(bottomInset, 8) + 40 + (content ? 60 : 0) }}
+        contentContainerStyle={{ paddingBottom: 60 + Math.max(bottomInset, 8) + 40 + (content ? 60 : 0) + kbH }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: false,
           listener: (e: any) => {
+            offsetY.current = e.nativeEvent.contentOffset.y;
             onScroll(e);
             const solidNow = e.nativeEvent.contentOffset.y > heroH - topBarH - 30;
             if (solidNow !== barSolid) setBarSolid(solidNow);
@@ -293,7 +338,7 @@ export default function RecipeDetail() {
 
         {content ? <AdBanner style={{ marginTop: 18 }} /> : null}
 
-        <Comments recipeId={recipe.id} recipeTitle={recipe.title} />
+        <Comments recipeId={recipe.id} recipeTitle={recipe.title} onInputFocus={onCommentFocus} />
 
         {related.length ? (
           <>
@@ -341,7 +386,7 @@ export default function RecipeDetail() {
         </View>
       </View>
 
-      {content && content.steps.length ? (
+      {content && content.steps.length && !kbH ? (
         <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(bottomInset, 8) + 8 + 60 + 10, alignItems: 'center', transform: [{ translateY: cookDrop }] }}>
           <Pressable
             onPress={() => setCooking(true)}
@@ -366,7 +411,7 @@ export default function RecipeDetail() {
         </Animated.View>
       ) : null}
 
-      <FloatingBottomNav hidden={hidden} away />
+      <FloatingBottomNav hidden={hidden || kbH > 0} away />
 
       <OfflineFullSheet open={offlineFull} onClose={() => setOfflineFull(false)} onSwap={swapOffline} />
 
