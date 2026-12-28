@@ -1,6 +1,7 @@
 /**
- * Google AdMob (Android). Test ads until the admin app turns off test ads and
- * sets real ad unit ids (appConfig/main > ads, see lib/adSettings.ts).
+ * Google AdMob (Android). Release builds (preview APK and Play AAB) show the real
+ * ad units; only dev builds use Google's test units. Ids can still be overridden
+ * from appConfig/main > ads (lib/adSettings.ts), else the built-in real units.
  * - asks for consent first where the law needs it (Google's own UMP form),
  * - full-screen ad after every few recipe openings,
  * - rewarded ad that opens one premium recipe; once the ad is watched the app
@@ -20,12 +21,11 @@ import mobileAds, {
 import { getAdSettings } from './adSettings';
 import { recordAdUnlock } from './adUnlock';
 
-/** The ad unit to ask Google for: the real id once set and test ads are off, else Google's test unit. */
+/** The ad unit to ask Google for: the real unit in release builds, Google's test unit in dev builds. */
 export function adUnit(kind: 'banner' | 'interstitial' | 'rewarded' | 'native'): string {
   const s = getAdSettings();
-  const test = __DEV__ || s.useTestAds;
   const real = { banner: s.bannerId, interstitial: s.interstitialId, rewarded: s.rewardedId, native: s.nativeId }[kind];
-  if (!test && real) return real;
+  if (!__DEV__ && real) return real;
   return { banner: TestIds.ADAPTIVE_BANNER, interstitial: TestIds.INTERSTITIAL, rewarded: TestIds.REWARDED, native: TestIds.NATIVE }[kind];
 }
 

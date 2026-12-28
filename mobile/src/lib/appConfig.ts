@@ -115,12 +115,12 @@ export interface AppConfig {
   catalogRefreshDays: number;
   /** Raised by the admin app's "অ্যাপে এখনই পাঠান": phones read the catalog again when it is newer than their copy. */
   catalogVersion: number;
-  /** Google AdMob: ad unit ids and how often ads show. Empty ids = Google's test ads. */
+  /** Google AdMob: ad unit ids and how often ads show. Empty ids = the app's own real units. */
   ads: AdSettings;
 }
 
 export interface AdSettings {
-  /** Show only Google's test ads (safe to tap). Turn off after the app is on Google Play. */
+  /** Old switch, no longer used: release builds always show real ads (test ads only in dev builds). */
   useTestAds: boolean;
   bannerId: string;
   interstitialId: string;
@@ -132,12 +132,17 @@ export interface AdSettings {
   interstitialEvery: number;
 }
 
+/** The app's real AdMob ad units (AdMob app ca-app-pub-5367396735645443~2051795606). */
+export const REAL_AD_UNITS = {
+  bannerId: 'ca-app-pub-5367396735645443/4313474354',
+  interstitialId: 'ca-app-pub-5367396735645443/4345263946',
+  rewardedId: 'ca-app-pub-5367396735645443/6915761972',
+  nativeId: 'ca-app-pub-5367396735645443/6337002460',
+} as const;
+
 export const DEFAULT_AD_SETTINGS: AdSettings = {
-  useTestAds: true,
-  bannerId: '',
-  interstitialId: '',
-  rewardedId: '',
-  nativeId: '',
+  useTestAds: false,
+  ...REAL_AD_UNITS,
   nativeEvery: 8,
   interstitialEvery: 3,
 };
@@ -330,11 +335,11 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
     catalogRefreshDays: int(r.catalogRefreshDays, 1, 30, d.catalogRefreshDays),
     catalogVersion: typeof r.catalogVersion === 'number' && Number.isInteger(r.catalogVersion) && r.catalogVersion > 0 ? r.catalogVersion : 0,
     ads: {
-      useTestAds: bool(r.ads?.useTestAds, true),
-      bannerId: adId(r.ads?.bannerId),
-      interstitialId: adId(r.ads?.interstitialId),
-      rewardedId: adId(r.ads?.rewardedId),
-      nativeId: adId(r.ads?.nativeId),
+      useTestAds: false,
+      bannerId: adId(r.ads?.bannerId) || REAL_AD_UNITS.bannerId,
+      interstitialId: adId(r.ads?.interstitialId) || REAL_AD_UNITS.interstitialId,
+      rewardedId: adId(r.ads?.rewardedId) || REAL_AD_UNITS.rewardedId,
+      nativeId: adId(r.ads?.nativeId) || REAL_AD_UNITS.nativeId,
       nativeEvery: int(r.ads?.nativeEvery, 0, 50, DEFAULT_AD_SETTINGS.nativeEvery),
       interstitialEvery: int(r.ads?.interstitialEvery, 0, 50, DEFAULT_AD_SETTINGS.interstitialEvery),
     },
