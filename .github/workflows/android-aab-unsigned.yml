@@ -4,10 +4,13 @@ name: Android Play AAB (unsigned, for local signing)
 # signature and publishes it on the "play-aab-unsigned" pre-release. The upload key
 # never comes to GitHub: the bundle is signed afterwards with jarsigner on the
 # machine that holds the key, then uploaded to Play Console.
-# Runs only when started by hand. Raise android.versionCode in mobile/app.json
+# Runs when started by hand (or when this file changes). Raise android.versionCode in mobile/app.json
 # before every new Play upload.
 on:
   workflow_dispatch:
+  push:
+    branches: [mobile-app]
+    paths: ['.github/workflows/android-aab-unsigned.yml']
 
 permissions:
   contents: write
