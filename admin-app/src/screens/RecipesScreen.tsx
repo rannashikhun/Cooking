@@ -441,19 +441,19 @@ export function RecipeEditor({
     const zip = origin.zip;
     setCutting('শুরু হচ্ছে…');
     try {
-      const f = await fillFrames(body, zip.frames, setCutting);
+      const f = await fillFrames(card, body, zip.frames, setCutting);
       if (!f) return;
       setCutting('খসড়ায় রাখা হচ্ছে…');
-      const nextZip = { ...zip, frames: f.left };
-      const newId = await saveZipDraft(card, f.body, nextZip, origin.id);
+      const nextZip = { ...zip, frames: f.left, thumb: f.thumb ?? zip.thumb };
+      const newId = await saveZipDraft(f.card, f.body, nextZip, origin.id);
       setBody(f.body);
-      setCard((c) => (c ? { ...c, id: newId } : c));
+      setCard({ ...f.card, id: newId });
       setOrigin({ kind: 'hidden', id: newId, zip: nextZip });
       const got = zip.frames.length - f.left.length;
       ui.toast(
         f.left.length
           ? `${toBn(got)}টি ছবি বসানো হয়েছে। ${framesText(f.left)}-এর সময় ভিডিওতে পাওয়া যায়নি, নিজে ছবি বেছে দিন।`
-          : `${toBn(got)}টি ধাপের ছবি ভিডিও থেকে কেটে বসানো হয়েছে, খসড়ায়ও রাখা হয়েছে।`,
+          : `${toBn(got)}টি ছবি ভিডিও থেকে কেটে বসানো হয়েছে, খসড়ায়ও রাখা হয়েছে।`,
         f.left.length ? 'error' : 'ok'
       );
     } catch (e) {
@@ -498,12 +498,12 @@ export function RecipeEditor({
       {zipInfo?.warnings.length ? <Note tone="warn" text={zipInfo.warnings.join(' ')} /> : null}
       {zipInfo?.frames.length ? (
         <Card style={{ marginBottom: 12 }}>
-          <T size={14} weight="semibold">ধাপের ছবি ভিডিও থেকে কাটা বাকি</T>
+          <T size={14} weight="semibold">ছবি ভিডিও থেকে কাটা বাকি</T>
           <Muted size={12}>
             {framesText(zipInfo.frames)}।{' '}
             {canCutFrames()
               ? 'রেসিপির ভিডিও ফাইলটা বেছে নিলে সফটওয়্যার নিজেই ওই সময়ের পুরো মাপের ছবি কেটে বসাবে।'
-              : 'ফোন থেকে ভিডিওর ছবি কাটা যায় না। PC সফটওয়্যারে এই খসড়া খুলে "ভিডিও থেকে ছবি কাটুন" চাপুন, অথবা এখানে নিজে ছবি বেছে দিন। এখন সেভ করলে এই ধাপগুলো ছবি ছাড়া যাবে।'}
+              : 'ফোন থেকে ভিডিওর ছবি কাটা যায় না। PC সফটওয়্যারে এই খসড়া খুলে "ভিডিও থেকে ছবি কাটুন" চাপুন, অথবা এখানে নিজে ছবি বেছে দিন। এখন সেভ করলে এগুলো ছবি ছাড়া যাবে।'}
           </Muted>
           {cutting ? <Muted size={12} style={{ marginTop: 6 }}>{cutting}</Muted> : null}
           {canCutFrames() ? (

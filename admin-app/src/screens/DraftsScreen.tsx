@@ -213,7 +213,7 @@ export function DraftsScreen(_: SectionProps) {
           <Row wrap gap={6} style={{ marginTop: 6 }}>
             <Badge label={d.isPremium ? 'প্রিমিয়াম' : 'ফ্রি'} tone={d.isPremium ? 'gold' : 'green'} />
             <Badge label="খসড়া" tone="gray" />
-            {d.kind === 'hidden' && d.zip?.frames.length ? <Badge label="ধাপের ছবি কাটা বাকি" tone="gold" /> : null}
+            {d.kind === 'hidden' && d.zip?.frames.length ? <Badge label="ছবি কাটা বাকি" tone="gold" /> : null}
           </Row>
           {d.kind === 'hidden' && d.zip?.frames.length ? (
             <Muted size={11} style={{ marginTop: 4 }}>

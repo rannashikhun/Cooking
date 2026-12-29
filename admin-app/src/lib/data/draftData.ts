@@ -312,7 +312,7 @@ export async function hideRecipe(id: string): Promise<{ title: string }> {
 function zipInfoOf(meta: Record<string, unknown>): ZipInfo {
   const frames = (Array.isArray(meta.frames) ? meta.frames : [])
     .map((f: any) => ({ step: Number(f?.step), time: String(f?.time || ''), seconds: Number(f?.seconds) }))
-    .filter((f) => Number.isInteger(f.step) && f.step >= 0 && Number.isFinite(f.seconds) && f.seconds >= 0);
+    .filter((f) => Number.isInteger(f.step) && f.step >= -1 && Number.isFinite(f.seconds) && f.seconds >= 0);
   return {
     slug: typeof meta.slug === 'string' ? meta.slug : '',
     frames,

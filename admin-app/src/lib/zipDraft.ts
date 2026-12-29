@@ -21,6 +21,8 @@ import { LIMITS, emptyRecipe, type Category, type RecipeBody, type RecipeCard } 
 import type { FrameNeed, ZipInfo } from './data/draftData';
 import { POST_LIMITS, type PostDraft, type PostKind } from './data/postDraftData';
 
+/** FrameNeed.step for the recipe's cover picture (thumbnail) instead of a step. */
+export const COVER_FRAME = -1;
 export const ZIP_MAX_BYTES = 60 * 1024 * 1024;
 const ENTRY_MAX = 40 * 1024 * 1024;
 const TOTAL_MAX = 250 * 1024 * 1024;
@@ -200,6 +202,12 @@ export async function recipeFromZip(z: ZipContents, cats: Category[], takenSlugs
   if (rawSteps.length > LIMITS.list) warnings.push(`ধাপ ${rawSteps.length}টি ছিল, প্রথম ৪০টি নেওয়া হয়েছে।`);
   const coverName = str(r.coverImage, 400);
   if (coverName && !/^https:\/\//i.test(coverName) && !findImage(z, coverName)) throw new ZipError(`মূল ছবি "${coverName}" জিপে নেই।`);
+  // No cover picture but a time: the PC software cuts the thumbnail from the video too (step -1 = the cover).
+  if (!coverName && r.coverTime !== undefined && r.coverTime !== '') {
+    const sec = parseTime(r.coverTime);
+    if (!Number.isFinite(sec)) throw new ZipError(`coverTime "${String(r.coverTime)}" বোঝা যায়নি। mm:ss বা hh:mm:ss লিখুন, যেমন 05:40।`);
+    frames.unshift({ step: COVER_FRAME, time: String(r.coverTime).trim(), seconds: sec });
+  }
 
   const blank = emptyRecipe();
   const wantCat = str(r.category, 60);
@@ -243,6 +251,8 @@ export async function recipeFromZip(z: ZipContents, cats: Category[], takenSlugs
     } catch (e) {
       warnings.push(`মূল ছবি "${coverName}" তৈরি করা যায়নি (${e instanceof Error ? e.message : String(e)})। এডিটরে ছবি বেছে নিন।`);
     }
+  } else if (frames.some((f) => f.step === COVER_FRAME)) {
+    /* the thumbnail is cut from the video later */
   } else if (yt) {
     for (const q of ['maxresdefault', 'sddefault', 'hqdefault']) {
       try {
@@ -256,7 +266,7 @@ export async function recipeFromZip(z: ZipContents, cats: Category[], takenSlugs
   } else warnings.push('জিপে মূল ছবি নেই। এডিটরে ছবি বেছে নিন।');
 
   const withImg = steps.filter((s) => s.image).length;
-  const share = stepShare(body, withImg + frames.length);
+  const share = stepShare(body, withImg + frames.filter((f) => f.step !== COVER_FRAME).length);
   let n = 0;
   for (const s of steps) {
     if (!s.image) continue;
@@ -271,8 +281,7 @@ export async function recipeFromZip(z: ZipContents, cats: Category[], takenSlugs
     }
   }
 
-  let thumb = '';
-  if (card.imageUrl) thumb = await shrinkDataUrl(card.imageUrl, { maxChars: 16_000, maxSide: 240 }).catch(() => '');
+  const thumb = await thumbOf(card.imageUrl);
   return { card, body, zip: { slug, frames, thumb, warnings } };
 }
 
@@ -420,32 +429,48 @@ export async function cutFramesFromVideo(seconds: number[], onStep?: (t: string)
  * Cuts the draft's missing step pictures from a video the admin picks and puts them into the steps.
  * Returns the frames still missing (times past the video's end), or null when the admin cancelled.
  */
-export async function fillFrames(body: RecipeBody, frames: FrameNeed[], onStep?: (t: string) => void): Promise<{ body: RecipeBody; left: FrameNeed[] } | null> {
+export async function fillFrames(
+  card: RecipeCard,
+  body: RecipeBody,
+  frames: FrameNeed[],
+  onStep?: (t: string) => void
+): Promise<{ card: RecipeCard; body: RecipeBody; left: FrameNeed[]; thumb?: string } | null> {
   const cut = await cutFramesFromVideo(frames.map((f) => f.seconds), onStep);
   if (!cut) return null;
   const steps = body.steps.map((s) => ({ ...s }));
+  let next = card;
+  let thumb: string | undefined;
   const have = steps.filter((s) => s.image).length;
-  const share = stepShare(body, have + cut.filter(Boolean).length);
+  const share = stepShare(body, have + cut.filter((c, i) => c && frames[i].step !== COVER_FRAME).length);
   const left: FrameNeed[] = [];
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
     const data = cut[i];
-    if (!data || !steps[f.step]) {
+    const isCover = f.step === COVER_FRAME;
+    if (!data || (!isCover && !steps[f.step])) {
       left.push(f);
       continue;
     }
     onStep?.(`ছবি ছোট করা হচ্ছে (${i + 1}/${frames.length})…`);
     try {
-      steps[f.step].image = await shrinkDataUrl(data, { maxChars: share, maxSide: 800 });
+      if (isCover) {
+        next = { ...next, imageUrl: await shrinkDataUrl(data, { maxChars: LIMITS.cover - 1000, maxSide: 1000 }) };
+        thumb = await thumbOf(next.imageUrl);
+      } else steps[f.step].image = await shrinkDataUrl(data, { maxChars: share, maxSide: 800 });
     } catch {
       left.push(f);
     }
   }
-  return { body: { ...body, steps }, left };
+  return { card: next, body: { ...body, steps }, left, thumb };
+}
+
+/** The small list picture of a zip draft. */
+export async function thumbOf(imageUrl: string): Promise<string> {
+  return imageUrl ? shrinkDataUrl(imageUrl, { maxChars: 16_000, maxSide: 240 }).catch(() => '') : '';
 }
 
 /** "ধাপ ৩ (02:15), ধাপ ৫ (03:40)" in Bangla digits. */
 export function framesText(frames: FrameNeed[]): string {
   const bn = (s: string) => s.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
-  return frames.map((f) => `ধাপ ${bn(String(f.step + 1))} (${f.time})`).join(', ');
+  return frames.map((f) => (f.step === COVER_FRAME ? `থাম্বনেইল (${f.time})` : `ধাপ ${bn(String(f.step + 1))} (${f.time})`)).join(', ');
 }

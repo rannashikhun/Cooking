@@ -11,6 +11,8 @@ admin apps (Android + Windows, shared code in `src/lib/zipDraft.ts`) read it.
   Shows in the tips/blog draft list with the badge "জিপ থেকে"; deleted when published or removed.
 - Fields read: as in the format. Also accepted: `summary` for a recipe subtitle, `image`/`thumbnail` for `coverImage`,
   `youtubeUrl`/`video` for `youtube`, and `imageTime` as plain seconds (`"75"`) besides mm:ss / hh:mm:ss.
+- `coverTime` (format addition 12-29): when a recipe zip has no `coverImage`, the thumbnail is cut from the video at
+  that time like a step's `imageTime` (kept in `frames` with `step: -1`). With neither, the YouTube thumbnail as before.
 - Differences from the format text:
   - No YouTube download. On the PC software the admin picks the video file; the app's own video player cuts the
     full-size frames (no ffmpeg). The phone keeps the times with the draft; the editor shows "ভিডিও থেকে ছবি কাটুন" on the PC.
