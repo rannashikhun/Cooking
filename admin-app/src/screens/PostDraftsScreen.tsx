@@ -4,7 +4,9 @@ import { Image, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import {
   POST_LIMITS,
+  deleteZipPostDraft,
   dismissPostDraft,
+  loadZipPostDraft,
   listPostDrafts,
   loadPostDraft,
   postProblem,
@@ -18,6 +20,8 @@ import { Badge, Btn, C, Card, Field, Grid, IconBtn, Loading, MoreBtn, Muted, Not
 import { PushToAppCard } from './PushToApp';
 import { appNote, signalApp } from '../lib/data/appPulse';
 import type { SectionProps } from './Shell';
+import { ZIP_KIND_NAME, zipUploadFlow } from './zipUpload';
+import { listCategories, type Category } from '../lib/data/recipeData';
 import { TitleNotRestoredError } from '../lib/blogger';
 import { emptyPost, type PostRow } from '../lib/data/postData';
 import { googleErrorText } from '../lib/googleAccess';
@@ -50,6 +54,8 @@ export function PostDraftsScreen(_: SectionProps) {
   const [progress, setProgress] = useState('');
   const [open, setOpen] = useState<{ draft: PostDraft; warnings: string[] } | null>(null);
   const [lastPublished, setLastPublished] = useState(0);
+  const [zipping, setZipping] = useState('');
+  const [cats, setCats] = useState<Category[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,7 +67,24 @@ export function PostDraftsScreen(_: SectionProps) {
 
   useEffect(() => {
     void load();
+    listCategories().then(setCats).catch(() => undefined);
   }, [load]);
+
+  const uploadZip = async () => {
+    const r = await zipUploadFlow(ui, cats, setZipping);
+    if (!r) return;
+    if (r.kind === 'recipe') {
+      ui.toast(`জিপটা রেসিপির। "${r.card.title}" খসড়া রেসিপি পাতায় রাখা হয়েছে।`);
+      return;
+    }
+    ui.toast(`"${r.draft.title}" ${ZIP_KIND_NAME[r.kind]} খসড়া হিসেবে রাখা হয়েছে। দেখে নিয়ে প্রকাশ করুন।`);
+    setTab(r.kind);
+    void load();
+    setOpen({ draft: r.draft, warnings: r.warnings });
+  };
+
+  /** A draft from GitHub or from a zip file. */
+  const loadAny = (row: PostDraftRow, step: (t: string) => void) => (row.zip ? loadZipPostDraft(row.kind, row.slug) : loadPostDraft(row.kind, row.slug, step));
 
   const keyOf = (d: { kind: PostKind; slug: string }) => `${d.kind}:${d.slug}`;
   const drop = (d: { kind: PostKind; slug: string }) =>
@@ -70,6 +93,8 @@ export function PostDraftsScreen(_: SectionProps) {
   const publish = async (d: PostDraft) => {
     const r = await publishPostDraft(d);
     drop(d);
+    // A zip draft is kept in the app's own store: remove it now that it is published.
+    if (isAdmin) void deleteZipPostDraft(d.kind, d.slug).catch(() => undefined);
     setLastPublished(Date.now());
     const sent = await signalApp({ catalog: true });
     let siteErr = '';
@@ -85,7 +110,7 @@ export function PostDraftsScreen(_: SectionProps) {
     setBusy(keyOf(row));
     setProgress('');
     try {
-      setOpen(await loadPostDraft(row.kind, row.slug, setProgress));
+      setOpen(await loadAny(row, setProgress));
     } catch (e) {
       ui.toast(errText(e), 'error');
     } finally {
@@ -99,7 +124,7 @@ export function PostDraftsScreen(_: SectionProps) {
     setBusy(keyOf(row));
     setProgress('');
     try {
-      const { draft, warnings } = await loadPostDraft(row.kind, row.slug, setProgress);
+      const { draft, warnings } = await loadAny(row, setProgress);
       const problem = postProblem(draft);
       if (problem) {
         ui.toast(`${problem} খুলে ঠিক করে নিন।`, 'error');
@@ -130,7 +155,8 @@ export function PostDraftsScreen(_: SectionProps) {
     });
     if (!ok) return;
     try {
-      await dismissPostDraft(row.kind, row.slug, row.title);
+      if (row.zip) await deleteZipPostDraft(row.kind, row.slug);
+      else await dismissPostDraft(row.kind, row.slug, row.title);
       drop(row);
       ui.toast('খসড়া মুছে ফেলা হয়েছে।');
     } catch (e) {
@@ -152,6 +178,7 @@ export function PostDraftsScreen(_: SectionProps) {
           <Row wrap gap={6} style={{ marginTop: 6 }}>
             <Badge label={NAME[d.kind]} tone={d.kind === 'tip' ? 'gold' : 'blue'} />
             <Badge label="খসড়া" tone="gray" />
+            {d.zip ? <Badge label="জিপ থেকে" tone="green" /> : null}
           </Row>
         </View>
       </Row>
@@ -172,8 +199,14 @@ export function PostDraftsScreen(_: SectionProps) {
     <Page
       title="খসড়া টিপস ও ব্লগ"
       subtitle="আগে থেকে লেখা টিপস আর ব্লগ। দেখে নিন, দরকার হলে বদলান, তারপর এক চাপে সাইটে ও অ্যাপে প্রকাশ করুন।"
-      right={<Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" onPress={() => void load()} />}
+      right={
+        <Row gap={8} wrap>
+          {isAdmin ? <Btn label="জিপ আপলোড" icon="upload" busy={!!zipping} disabled={!!busy} onPress={() => void uploadZip()} /> : null}
+          <Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" disabled={!!zipping} onPress={() => void load()} />
+        </Row>
+      }
     >
+      {zipping ? <Note text={zipping} /> : null}
       <PushToAppCard key={lastPublished} what="টিপস ও ব্লগ" />
       <Tabs
         tabs={[

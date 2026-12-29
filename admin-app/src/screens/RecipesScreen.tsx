@@ -33,7 +33,8 @@ import { BloggerPostSheet } from './BloggerPostSheet';
 import { PushToAppCard } from './PushToApp';
 import { deleteFlow, hideFlow } from './recipeActions';
 import { useAuth } from '../context/AuthContext';
-import { dismissRepoDraft, removeHiddenInto } from '../lib/data/draftData';
+import { dismissRepoDraft, removeHiddenInto, saveZipDraft, type ZipInfo } from '../lib/data/draftData';
+import { canCutFrames, fillFrames, framesText } from '../lib/zipDraft';
 
 const FILTERS: { key: RecipeFilter; label: string }[] = [
   { key: 'all', label: 'সব' },
@@ -286,7 +287,7 @@ const DIET: { key: RecipeCard['dietType']; label: string }[] = [
 ];
 
 /** Where a draft opened in the editor came from (see lib/data/draftData.ts). */
-export type DraftOrigin = { kind: 'repo'; slug: string; warnings: string[] } | { kind: 'hidden'; id: string };
+export type DraftOrigin = { kind: 'repo'; slug: string; warnings: string[] } | { kind: 'hidden'; id: string; zip?: ZipInfo };
 
 export function RecipeEditor({
   id,
@@ -316,7 +317,8 @@ export function RecipeEditor({
   const [dirty, setDirty] = useState(!!seed);
   const [origin, setOrigin] = useState<DraftOrigin | null>(seed?.origin ?? null);
   // A draft's English folder name, kept after saving, as the first guess for the blog post's English link.
-  const [draftSlug] = useState(seed?.origin.kind === 'repo' ? seed.origin.slug : '');
+  const [draftSlug] = useState(seed?.origin.kind === 'repo' ? seed.origin.slug : seed?.origin.kind === 'hidden' ? seed.origin.zip?.slug || '' : '');
+  const [cutting, setCutting] = useState('');
   const [bulk, setBulk] = useState('');
   const [posting, setPosting] = useState(false);
   // After a plain save: the recipe is in the database but not yet on the blog, so not on the site or the app.
@@ -432,6 +434,35 @@ export function RecipeEditor({
     if (done) onDeleted(card.id);
   };
 
+  /** A zip draft's missing step pictures, cut from the video the admin picks (PC), then kept in the draft. */
+  const zipInfo = origin?.kind === 'hidden' ? origin.zip : undefined;
+  const cutFrames = async () => {
+    if (!card || !body || origin?.kind !== 'hidden' || !origin.zip?.frames.length) return;
+    const zip = origin.zip;
+    setCutting('শুরু হচ্ছে…');
+    try {
+      const f = await fillFrames(body, zip.frames, setCutting);
+      if (!f) return;
+      setCutting('খসড়ায় রাখা হচ্ছে…');
+      const nextZip = { ...zip, frames: f.left };
+      const newId = await saveZipDraft(card, f.body, nextZip, origin.id);
+      setBody(f.body);
+      setCard((c) => (c ? { ...c, id: newId } : c));
+      setOrigin({ kind: 'hidden', id: newId, zip: nextZip });
+      const got = zip.frames.length - f.left.length;
+      ui.toast(
+        f.left.length
+          ? `${toBn(got)}টি ছবি বসানো হয়েছে। ${framesText(f.left)}-এর সময় ভিডিওতে পাওয়া যায়নি, নিজে ছবি বেছে দিন।`
+          : `${toBn(got)}টি ধাপের ছবি ভিডিও থেকে কেটে বসানো হয়েছে, খসড়ায়ও রাখা হয়েছে।`,
+        f.left.length ? 'error' : 'ok'
+      );
+    } catch (e) {
+      ui.toast(`ভিডিও থেকে ছবি কাটা যায়নি: ${errText(e)}`, 'error');
+    } finally {
+      setCutting('');
+    }
+  };
+
   const size = body ? contentSize(body) : 0;
   const footer = card ? (
     <Row style={{ justifyContent: 'space-between' }}>
@@ -457,13 +488,29 @@ export function RecipeEditor({
       {origin ? (
         <Note
           text={
-            origin.kind === 'repo'
+            origin.kind === 'repo' || origin.zip
               ? 'এটা একটা খসড়া। দেখে নিন, দরকার হলে ঠিক করুন, তারপর নিচের "সেভ করে সাইট ও অ্যাপে পাঠান" চাপুন। শুধু সেভ করলে অ্যাডমিনের রেসিপি তালিকায় আসবে, সাইট ও অ্যাপে যাবে না।'
               : 'এটা আগে খসড়া করা রেসিপি। সেভ করলে আগের আইডিতেই ফিরে আসবে (রেটিং, প্রিয় তালিকা ঠিক থাকবে); তারপর "সাইট ও অ্যাপে পাঠান" চাপলে ব্লগের খসড়া পোস্টটাই আবার প্রকাশ হবে।'
           }
         />
       ) : null}
       {origin?.kind === 'repo' && origin.warnings.length ? <Note tone="warn" text={origin.warnings.join(' ')} /> : null}
+      {zipInfo?.warnings.length ? <Note tone="warn" text={zipInfo.warnings.join(' ')} /> : null}
+      {zipInfo?.frames.length ? (
+        <Card style={{ marginBottom: 12 }}>
+          <T size={14} weight="semibold">ধাপের ছবি ভিডিও থেকে কাটা বাকি</T>
+          <Muted size={12}>
+            {framesText(zipInfo.frames)}।{' '}
+            {canCutFrames()
+              ? 'রেসিপির ভিডিও ফাইলটা বেছে নিলে সফটওয়্যার নিজেই ওই সময়ের পুরো মাপের ছবি কেটে বসাবে।'
+              : 'ফোন থেকে ভিডিওর ছবি কাটা যায় না। PC সফটওয়্যারে এই খসড়া খুলে "ভিডিও থেকে ছবি কাটুন" চাপুন, অথবা এখানে নিজে ছবি বেছে দিন। এখন সেভ করলে এই ধাপগুলো ছবি ছাড়া যাবে।'}
+          </Muted>
+          {cutting ? <Muted size={12} style={{ marginTop: 6 }}>{cutting}</Muted> : null}
+          {canCutFrames() ? (
+            <Btn label="ভিডিও থেকে ছবি কাটুন" icon="film" small busy={!!cutting} disabled={saving} onPress={() => void cutFrames()} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+          ) : null}
+        </Card>
+      ) : null}
       {card?.category && cats.length > 0 && !cats.some((c) => c.name === card.category) ? (
         <Note tone="warn" text={`ক্যাটাগরি "${card.category}" অ্যাপের ক্যাটাগরি তালিকায় নেই। নিচে একটা ক্যাটাগরি বেছে নিন, নয়তো ক্যাটাগরি পাতায় এই নামে একটা বানান।`} />
       ) : null}

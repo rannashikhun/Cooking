@@ -1,5 +1,7 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { File as FsFile, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 /**
  * Lets the admin pick a picture, then shrinks it (JPEG, or PNG for a logo) step
@@ -58,15 +60,24 @@ export async function shrinkImageUrl(url: string, opts: { maxChars: number; maxS
     const ext = (url.split('?')[0].split('.').pop() || '').toLowerCase();
     data = data.replace(/^data:application\/octet-stream/i, `data:image/${ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg'}`);
   }
+  return shrinkDataUrl(data, opts, url);
+}
+
+/**
+ * A picture already held as a data: URL, shrunk the same way. fallbackSrc is opened instead when this phone can't
+ * read a data: URL (a link or a file:// path of the same picture).
+ */
+export async function shrinkDataUrl(data: string, opts: { maxChars: number; maxSide?: number }, fallbackSrc = ''): Promise<string> {
   if (!/^data:image\/(jpeg|jpg|png|webp)/i.test(data)) throw new Error('এটা ছবি নয়');
   const top = opts.maxSide ?? 1280;
-  const head = await ImageManipulator.manipulateAsync(data, [], {}).catch(() => null);
+  let head = await ImageManipulator.manipulateAsync(data, [], {}).catch(() => null);
+  if (!head && fallbackSrc) head = await ImageManipulator.manipulateAsync(fallbackSrc, [], {}).catch(() => null);
   const w = head?.width || 0;
   const h = head?.height || 0;
   // Already small enough (or this phone can't measure it): keep it as it is.
   if (data.length <= opts.maxChars && (!head || Math.max(w, h) <= top * 1.6)) return data;
-  // Some phones can't open a data: URL here, so fall back to the link itself.
-  const src = head ? data : url;
+  // Some phones can't open a data: URL here, so fall back to the link or file itself.
+  const src = fallbackSrc && Platform.OS !== 'web' ? fallbackSrc : data;
   const steps: [number, number][] = [
     [top, 0.82],
     [top, 0.7],
@@ -84,6 +95,37 @@ export async function shrinkImageUrl(url: string, opts: { maxChars: number; maxS
     if (u.length <= opts.maxChars) return u;
   }
   throw new Error('ছবিটা যথেষ্ট ছোট করা গেল না');
+}
+
+const MIME_OF: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+/** The picture type from a file name ('' when it isn't JPEG, PNG or WebP). */
+export const imageMimeOf = (name: string) => MIME_OF[(name.split('.').pop() || '').toLowerCase()] || '';
+
+/** A picture's raw bytes (from a zip file), shrunk the same way. On a phone the bytes go through a cache file. */
+export async function shrinkImageBytes(bytes: Uint8Array, mime: string, opts: { maxChars: number; maxSide?: number }): Promise<string> {
+  if (Platform.OS === 'web') {
+    const data = await blobToDataUrl(new Blob([bytes as BlobPart], { type: mime }));
+    return shrinkDataUrl(data.replace(/^data:[^;,]*/i, `data:${mime}`), opts);
+  }
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const file = new FsFile(Paths.cache, `zip-img-${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`);
+  try {
+    try {
+      file.create({ overwrite: true });
+    } catch {
+      /* write() makes it */
+    }
+    file.writeSync(bytes);
+    const data = `data:${mime};base64,${await file.base64()}`;
+    return await shrinkDataUrl(data, opts, file.uri);
+  } finally {
+    try {
+      file.delete();
+    } catch {
+      /* already gone */
+    }
+  }
 }
 
 /** Pictures saved on the site as "/Cooking/..." load from the live site. */

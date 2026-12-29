@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { appNote } from '../lib/data/appPulse';
 import { publishDrafts, type BulkResult } from '../lib/data/bulkPublish';
 import { autoRecipePushOn } from '../lib/push';
-import { listDrafts, loadHidden, loadRepoDraft, type DraftItem } from '../lib/data/draftData';
+import { deleteHidden, listDrafts, loadHidden, loadRepoDraft, type DraftItem } from '../lib/data/draftData';
 import { listCategories, type Category, type RecipeBody, type RecipeCard } from '../lib/data/recipeData';
 import { bnDate, errText, toBn } from '../lib/format';
 import { googleErrorText } from '../lib/googleAccess';
@@ -14,6 +14,8 @@ import { Badge, Btn, C, Card, Grid, IconBtn, Loading, MoreBtn, Muted, Note, Page
 import { RecipeEditor, type DraftOrigin } from './RecipesScreen';
 import { deleteHiddenFlow, dismissFlow } from './recipeActions';
 import type { SectionProps } from './Shell';
+import { ZIP_KIND_NAME, zipUploadFlow } from './zipUpload';
+import { framesText } from '../lib/zipDraft';
 
 type Seed = { card: RecipeCard; body: RecipeBody; origin: DraftOrigin };
 
@@ -52,6 +54,7 @@ export function DraftsScreen(_: SectionProps) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState('');
   const [results, setResults] = useState<BulkResult | null>(null);
+  const [zipping, setZipping] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,7 +86,7 @@ export function DraftsScreen(_: SectionProps) {
         setSeed({ card: r.card, body: r.body, origin: { kind: 'repo', slug: d.slug, warnings: r.warnings } });
       } else {
         const r = await loadHidden(d.id);
-        setSeed({ card: r.card, body: r.body, origin: { kind: 'hidden', id: d.id } });
+        setSeed({ card: r.card, body: r.body, origin: { kind: 'hidden', id: d.id, ...(r.zip ? { zip: r.zip } : {}) } });
       }
     } catch (e) {
       ui.toast(errText(e), 'error');
@@ -97,13 +100,43 @@ export function DraftsScreen(_: SectionProps) {
     const done =
       d.kind === 'repo'
         ? await dismissFlow(ui, d)
-        : await deleteHiddenFlow(ui, { id: d.id, title: d.title, isPremium: d.isPremium });
+        : d.zip
+          ? await deleteZipFlow(d.id, d.title)
+          : await deleteHiddenFlow(ui, { id: d.id, title: d.title, isPremium: d.isPremium });
     if (done) setItems((x) => x.filter((y) => keyOf(y) !== keyOf(d)));
   };
 
-  const repo = items.filter((d) => d.kind === 'repo');
-  const hidden = items.filter((d) => d.kind === 'hidden');
-  const busy = !!opening || !!publishing;
+  /** A draft made from a zip was never on the site or the app: just remove it. */
+  const deleteZipFlow = async (id: string, title: string) => {
+    const ok = await ui.confirm({ title: 'খসড়াটি মুছে ফেলবেন?', message: `"${title}" স্থায়ীভাবে মুছে যাবে। সাইট বা অ্যাপে কিছু বদলাবে না।`, ok: 'মুছে ফেলুন', danger: true });
+    if (!ok) return false;
+    try {
+      await deleteHidden(id);
+      ui.toast('খসড়া মুছে ফেলা হয়েছে।');
+      return true;
+    } catch (e) {
+      ui.toast(errText(e), 'error');
+      return false;
+    }
+  };
+
+  const uploadZip = async () => {
+    setResults(null);
+    const r = await zipUploadFlow(ui, cats, setZipping);
+    if (!r) return;
+    if (r.kind === 'recipe') {
+      ui.toast(`"${r.card.title}" খসড়া হিসেবে রাখা হয়েছে। দেখে নিয়ে প্রকাশ করুন।`);
+      void load();
+      setSeed({ card: r.card, body: r.body, origin: { kind: 'hidden', id: r.id, zip: r.zip } });
+    } else {
+      ui.toast(`জিপটা ${ZIP_KIND_NAME[r.kind]}-এর। "${r.draft.title}" খসড়া টিপস ও ব্লগ পাতায় রাখা হয়েছে।`);
+    }
+  };
+
+  const fresh = items.filter((d) => d.kind === 'repo' || !!d.zip);
+  const hidden = items.filter((d) => d.kind === 'hidden' && !d.zip);
+  const repo = fresh;
+  const busy = !!opening || !!publishing || !!zipping;
 
   const toggle = (d: DraftItem) =>
     setPicked((p) => {
@@ -165,7 +198,7 @@ export function DraftsScreen(_: SectionProps) {
     <Card key={keyOf(d)} pad={12}>
       <Row style={{ alignItems: 'flex-start' }}>
         <Tick on={picked.has(keyOf(d))} onPress={() => toggle(d)} disabled={busy} label="বেছে নিন" />
-        <Thumb uri={d.kind === 'repo' ? d.coverUrl : ''} size={72} />
+        <Thumb uri={d.kind === 'repo' ? d.coverUrl : d.zip?.thumb || ''} size={72} />
         <View style={{ flex: 1 }}>
           <T size={15} weight="semibold" numberOfLines={2}>
             {d.title || '(নাম নেই)'}
@@ -173,12 +206,20 @@ export function DraftsScreen(_: SectionProps) {
           <Muted size={12}>
             {d.kind === 'repo'
               ? `নতুন খসড়া${d.addedAt ? ` · ${bnDate(Date.parse(d.addedAt))}` : ''}`
-              : `সাইট ও অ্যাপ থেকে সরানো · ${bnDate(d.hiddenAt)}${d.category ? ` · ${d.category}` : ''}`}
+              : d.zip
+                ? `জিপ থেকে নতুন খসড়া · ${bnDate(d.hiddenAt)}${d.category ? ` · ${d.category}` : ''}`
+                : `সাইট ও অ্যাপ থেকে সরানো · ${bnDate(d.hiddenAt)}${d.category ? ` · ${d.category}` : ''}`}
           </Muted>
           <Row wrap gap={6} style={{ marginTop: 6 }}>
             <Badge label={d.isPremium ? 'প্রিমিয়াম' : 'ফ্রি'} tone={d.isPremium ? 'gold' : 'green'} />
             <Badge label="খসড়া" tone="gray" />
+            {d.kind === 'hidden' && d.zip?.frames.length ? <Badge label="ধাপের ছবি কাটা বাকি" tone="gold" /> : null}
           </Row>
+          {d.kind === 'hidden' && d.zip?.frames.length ? (
+            <Muted size={11} style={{ marginTop: 4 }}>
+              {framesText(d.zip.frames)}: PC সফটওয়্যারে খুলে ভিডিও থেকে ছবি কাটুন।
+            </Muted>
+          ) : null}
         </View>
       </Row>
       {opening === keyOf(d) && progress ? <Muted size={12} style={{ marginTop: 6 }}>{progress}</Muted> : null}
@@ -194,8 +235,14 @@ export function DraftsScreen(_: SectionProps) {
     <Page
       title="খসড়া রেসিপি"
       subtitle={'ভিডিও থেকে লেখা নতুন রেসিপি আর সাইট ও অ্যাপ থেকে সরিয়ে রাখা রেসিপি। "প্রকাশ করুন" চাপলে এক চাপে সাইট ও অ্যাপে যাবে, অথবা কয়েকটা বেছে নিয়ে বা সব একসাথে প্রকাশ করুন।'}
-      right={<Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" disabled={busy} onPress={() => void load()} />}
+      right={
+        <Row gap={8} wrap>
+          {isAdmin ? <Btn label="জিপ আপলোড" icon="upload" busy={!!zipping} disabled={busy && !zipping} onPress={() => void uploadZip()} /> : null}
+          <Btn label="আবার দেখুন" icon="refresh-cw" kind="secondary" disabled={busy} onPress={() => void load()} />
+        </Row>
+      }
     >
+      {zipping ? <Note text={zipping} /> : null}
       {loading ? (
         <Loading />
       ) : (
@@ -251,7 +298,7 @@ export function DraftsScreen(_: SectionProps) {
           ) : null}
           <Card>
             <T size={15} weight="semibold">নতুন খসড়া ({toBn(repo.length)})</T>
-            <Muted size={12}>ভিডিও থেকে লেখা রেসিপি। একবার রেসিপি হিসেবে সেভ করলে বা মুছে ফেললে এখানে আর দেখাবে না।</Muted>
+            <Muted size={12}>ভিডিও থেকে লেখা রেসিপি আর জিপ আপলোড করে বানানো খসড়া। একবার রেসিপি হিসেবে সেভ করলে বা মুছে ফেললে এখানে আর দেখাবে না।</Muted>
           </Card>
           {repoError ? <Note tone="error" text={`নতুন খসড়ার তালিকা আনা যায়নি: ${repoError}`} /> : null}
           {repo.length ? (

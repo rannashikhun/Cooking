@@ -18,6 +18,7 @@ import { signalApp } from './appPulse';
 import { readAppConfig } from './appConfigData';
 import { dismissRepoDraft, loadHidden, loadRepoDraft, removeHiddenInto, type DraftItem } from './draftData';
 import { checkRecipe, saveRecipe, type RecipeBody, type RecipeCard } from './recipeData';
+import { framesText } from '../zipDraft';
 
 export type PublishOutcome =
   | { ok: true; title: string; url?: string; warning?: string }
@@ -35,8 +36,9 @@ export interface BulkResult {
 /** What a live recipe needs for the notification. */
 /** The English link name for a draft's post: its folder name when that works, else one made from the title. */
 function slugFor(d: DraftItem, title: string): string {
-  if (d.kind === 'repo') {
-    const s = normalizeSlug(d.slug);
+  const draftName = d.kind === 'repo' ? d.slug : d.zip?.slug || '';
+  if (draftName) {
+    const s = normalizeSlug(draftName);
     if (s && !slugProblem(s) && !/^r-/.test(s)) return s;
   }
   const t = slugFromTitle(title);
@@ -55,6 +57,8 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
   }
   const title = card.title || title0;
   const premium = card.isPremium;
+  if (d.kind === 'hidden' && d.zip?.frames.length)
+    return { ok: false, title, reason: `${framesText(d.zip.frames)}-এর ছবি ভিডিও থেকে কাটা বাকি। PC সফটওয়্যারে খসড়াটি খুলে "ভিডিও থেকে ছবি কাটুন" চাপুন।`, premium };
   const problems = [...new Set([...checkRecipe(card, body), ...postProblems(card, body)])];
   if (problems.length) return { ok: false, title, reason: `খুলে ঠিক করতে হবে: ${problems.join(' ')}`, premium };
 
@@ -85,7 +89,7 @@ async function publishOne(d: DraftItem, blogId: string, step: (t: string) => voi
   let existing = null;
   try {
     // A new draft never had a post. A recipe that was taken off may still have one (as a draft) on the blog.
-    if (d.kind === 'hidden') {
+    if (d.kind === 'hidden' && !d.zip) {
       step('ব্লগে আগের পোস্ট খোঁজা হচ্ছে…');
       existing = await findPost(blogId, rsId);
     }

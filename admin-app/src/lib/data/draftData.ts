@@ -51,6 +51,27 @@ export interface RepoDraft {
   coverUrl: string;
 }
 
+/** A step picture still to be cut from the video at this time (a zip draft written by an AI that can't cut frames). */
+export interface FrameNeed {
+  /** Step index (0-based). */
+  step: number;
+  /** As written in the zip, e.g. "02:15". */
+  time: string;
+  seconds: number;
+}
+
+/** What a draft that came from a zip file ("জিপ আপলোড") keeps besides the recipe itself. */
+export interface ZipInfo {
+  /** English link name for the blog post ('' = make one from the title). */
+  slug: string;
+  /** Step pictures still to cut from the video (PC software). */
+  frames: FrameNeed[];
+  /** Small list picture (data: URL) or ''. */
+  thumb: string;
+  /** Notes from reading the zip, shown in the editor. */
+  warnings: string[];
+}
+
 export interface HiddenRecipe {
   kind: 'hidden';
   id: string;
@@ -58,6 +79,8 @@ export interface HiddenRecipe {
   category: string;
   isPremium: boolean;
   hiddenAt: unknown;
+  /** Set when this is a new draft made from a zip file, not a recipe taken off the app. */
+  zip?: ZipInfo;
 }
 
 export type DraftItem = RepoDraft | HiddenRecipe;
@@ -143,6 +166,7 @@ export async function listDrafts(isAdmin: boolean): Promise<{ items: DraftItem[]
           category: String(d.get('category') || ''),
           isPremium: meta.isPremium === true,
           hiddenAt: d.get('deletedAt'),
+          ...(meta.kind === 'zip-draft' ? { zip: zipInfoOf(meta) } : {}),
         };
       });
       hidden.sort((a, b) => ((b.hiddenAt as Timestamp)?.toMillis?.() || 0) - ((a.hiddenAt as Timestamp)?.toMillis?.() || 0));
@@ -241,23 +265,20 @@ export async function dismissRepoDraft(slug: string, title: string, why: 'delete
 
 // ---------- Taking a recipe off the app and the site, and back ----------
 
-/** Moves a recipe (all of it) into the admin-only store and removes it from recipes/, in one go. */
-export async function hideRecipe(id: string): Promise<{ title: string }> {
-  const r = await getRecipe(id);
-  if (!r) throw new Error('এই রেসিপি আর নেই।');
+/** Adds a whole recipe (card + text + pictures) to the admin-only store under hide-<id>, split into parts. */
+function writeHidden(b: WriteBatch, id: string, card: RecipeCard, body: RecipeBody, extraMeta: Record<string, unknown> = {}) {
   const { db, paths, auth } = fb();
-  const json = JSON.stringify({ v: 1, card: { ...r.card, createdAt: null }, body: r.body });
+  const json = JSON.stringify({ v: 1, card: { ...card, createdAt: null }, body });
   const parts = Math.max(1, Math.ceil(json.length / PART_CHARS));
   const size = Math.ceil(json.length / parts);
   const who = { deletedByUid: auth.currentUser?.uid || '', deletedByName: (auth.currentUser?.displayName || 'অ্যাডমিন').slice(0, 100) };
-  const b = writeBatch(db);
   b.set(doc(db, paths.recycleBin, HIDE + id), {
     itemType: 'recipe',
     originalId: id,
-    title: (r.card.title || id).slice(0, 160),
-    subtitle: r.card.subtitle.slice(0, 320),
-    category: r.card.category.slice(0, 60),
-    payloadJson: JSON.stringify({ v: 1, kind: 'hidden-recipe', parts, isPremium: r.card.isPremium }),
+    title: (card.title || id).slice(0, 160),
+    subtitle: card.subtitle.slice(0, 320),
+    category: card.category.slice(0, 60),
+    payloadJson: JSON.stringify({ v: 1, kind: 'hidden-recipe', parts, isPremium: card.isPremium, ...extraMeta }),
     ...who,
     deletedAt: serverTimestamp(),
     expiresAt: FOREVER(),
@@ -266,31 +287,89 @@ export async function hideRecipe(id: string): Promise<{ title: string }> {
     b.set(doc(db, paths.recycleBin, `${PART}${id}-${i}`), {
       itemType: 'recipe',
       originalId: id,
-      title: `অংশ ${i + 1}/${parts}: ${r.card.title}`.slice(0, 160),
+      title: `অংশ ${i + 1}/${parts}: ${card.title || id}`.slice(0, 160),
       payloadJson: json.slice(i * size, (i + 1) * size),
       ...who,
       deletedAt: serverTimestamp(),
       expiresAt: FOREVER(),
     });
   }
+}
+
+/** Moves a recipe (all of it) into the admin-only store and removes it from recipes/, in one go. */
+export async function hideRecipe(id: string): Promise<{ title: string }> {
+  const r = await getRecipe(id);
+  if (!r) throw new Error('এই রেসিপি আর নেই।');
+  const { db, paths } = fb();
+  const b = writeBatch(db);
+  writeHidden(b, id, r.card, r.body);
   b.delete(doc(db, paths.recipes, id, paths.recipeContent[0], paths.recipeContent[1]));
   b.delete(doc(db, paths.recipes, id));
   await b.commit();
   return { title: r.card.title };
 }
 
-async function hiddenParts(id: string): Promise<{ parts: number }> {
+function zipInfoOf(meta: Record<string, unknown>): ZipInfo {
+  const frames = (Array.isArray(meta.frames) ? meta.frames : [])
+    .map((f: any) => ({ step: Number(f?.step), time: String(f?.time || ''), seconds: Number(f?.seconds) }))
+    .filter((f) => Number.isInteger(f.step) && f.step >= 0 && Number.isFinite(f.seconds) && f.seconds >= 0);
+  return {
+    slug: typeof meta.slug === 'string' ? meta.slug : '',
+    frames,
+    thumb: typeof meta.thumb === 'string' && /^data:image\//.test(meta.thumb) ? meta.thumb : '',
+    warnings: Array.isArray(meta.warnings) ? meta.warnings.map(String).slice(0, 30) : [],
+  };
+}
+
+/**
+ * Saves a recipe read from a zip file as a new draft (admin-only store, same place as recipes taken off the app,
+ * so opening, saving and one-press publishing work the same). replaceId: an earlier copy of the same zip draft
+ * to remove in the same write (after step pictures were cut). Returns the new draft's id.
+ */
+export async function saveZipDraft(card: RecipeCard, body: RecipeBody, zip: ZipInfo, replaceId = ''): Promise<string> {
+  const { db, paths } = fb();
+  const id = doc(collection(db, paths.recipes)).id;
+  const remove = replaceId ? await removeHiddenInto(replaceId).catch(() => null) : null;
+  const b = writeBatch(db);
+  writeHidden(b, id, { ...card, id: '', isFeatured: false }, body, {
+    kind: 'zip-draft',
+    slug: zip.slug,
+    frames: zip.frames,
+    thumb: zip.thumb,
+    warnings: zip.warnings.slice(0, 30),
+  });
+  if (remove) remove(b);
+  await b.commit();
+  return id;
+}
+
+/** Slugs of the zip drafts in the list now (so a new zip doesn't reuse one). */
+export async function zipDraftSlugs(): Promise<Set<string>> {
+  const out = new Set<string>();
+  const h = await idRange(HIDE);
+  h.docs.forEach((d) => {
+    try {
+      const m = JSON.parse(String(d.get('payloadJson') || '{}'));
+      if (m.kind === 'zip-draft' && typeof m.slug === 'string' && m.slug) out.add(m.slug);
+    } catch {
+      /* skip */
+    }
+  });
+  return out;
+}
+
+async function hiddenParts(id: string): Promise<{ parts: number; zip?: ZipInfo }> {
   const { db, paths } = fb();
   const snap = await getDoc(doc(db, paths.recycleBin, HIDE + id));
   if (!snap.exists()) throw new Error('এই খসড়া আর নেই।');
-  const meta = JSON.parse(String(snap.get('payloadJson') || '{}')) as { parts?: number };
-  return { parts: Math.max(1, Number(meta.parts) || 1) };
+  const meta = JSON.parse(String(snap.get('payloadJson') || '{}')) as Record<string, unknown>;
+  return { parts: Math.max(1, Number(meta.parts) || 1), ...(meta.kind === 'zip-draft' ? { zip: zipInfoOf(meta) } : {}) };
 }
 
 /** The hidden recipe, ready for the editor (same id, rating and author). */
-export async function loadHidden(id: string): Promise<{ card: RecipeCard; body: RecipeBody }> {
+export async function loadHidden(id: string): Promise<{ card: RecipeCard; body: RecipeBody; zip?: ZipInfo }> {
   const { db, paths } = fb();
-  const { parts } = await hiddenParts(id);
+  const { parts, zip } = await hiddenParts(id);
   let json = '';
   for (let i = 0; i < parts; i++) {
     const p = await getDoc(doc(db, paths.recycleBin, `${PART}${id}-${i}`));
@@ -298,7 +377,7 @@ export async function loadHidden(id: string): Promise<{ card: RecipeCard; body: 
     json += String(p.get('payloadJson') || '');
   }
   const data = JSON.parse(json) as { card: RecipeCard; body: RecipeBody };
-  return { card: { ...emptyRecipe().card, ...data.card, id }, body: data.body };
+  return { card: { ...emptyRecipe().card, ...data.card, id }, body: data.body, ...(zip ? { zip } : {}) };
 }
 
 /** Adds "remove the hidden copy" to a batch (used when the recipe is saved back, so both happen together). */

@@ -11,7 +11,7 @@
  * which is what the phone app reads. The slug is the document id, so a draft that was published once
  * is not shown again, and publishing twice can't make two copies.
  */
-import { Timestamp, collection, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { fb } from '../firebase';
 import { errText } from '../format';
 import { shrinkImageUrl } from '../image';
@@ -24,6 +24,8 @@ const POST_FILE: Record<PostKind, string> = { tip: 'tip.json', blog: 'post.json'
 /** recycleBin ids that remember a dismissed draft. Not 'skip-…' (that is the recipe drafts' range). */
 const SKIP: Record<PostKind, string> = { tip: 'skiptip-', blog: 'skipblog-' };
 const FOREVER = () => Timestamp.fromDate(new Date('2100-01-01T00:00:00Z'));
+/** recycleBin ids of drafts made from a zip file ("জিপ আপলোড"); the whole draft is kept in the one entry. */
+const ZIP: Record<PostKind, string> = { tip: 'ztip-', blog: 'zblog-' };
 
 /** Firestore's limits for these documents (mobile/firebase/firestore.rules: isValidTip, isValidBlogPost). */
 export const POST_LIMITS = {
@@ -42,6 +44,8 @@ export interface PostDraftRow {
   category: string;
   addedAt: string;
   coverUrl: string;
+  /** Made from a zip file: kept in the app's own store, not on GitHub. */
+  zip?: boolean;
 }
 
 /** One draft, opened: what goes into tips/<slug> or blogPosts/<slug>. `summary` is the blog's excerpt. */
@@ -82,12 +86,98 @@ async function existing(kind: PostKind, slugs: string[]): Promise<Set<string>> {
   return out;
 }
 
-async function skippedSlugs(kind: PostKind): Promise<Set<string>> {
+function binRange(p: string) {
   const { db, paths } = fb();
+  // The recycleBin list is admin-only. '.' comes right after '-'.
+  return getDocs(query(collection(db, paths.recycleBin), where(documentId(), '>=', p), where(documentId(), '<', p.slice(0, -1) + '.')));
+}
+
+async function skippedSlugs(kind: PostKind): Promise<Set<string>> {
   const p = SKIP[kind];
-  // The recycleBin list is admin-only; a moderator just sees every draft. '.' comes right after '-'.
-  const snap = await getDocs(query(collection(db, paths.recycleBin), where(documentId(), '>=', p), where(documentId(), '<', p.slice(0, -1) + '.')));
+  const snap = await binRange(p);
   return new Set(snap.docs.map((d) => d.id.slice(p.length)));
+}
+
+function zipEntry(kind: PostKind, data: Record<string, unknown>): { draft: PostDraft; warnings: string[]; addedAt: string } | null {
+  try {
+    const p = JSON.parse(String(data.payloadJson || '{}')) as { draft?: PostDraft; warnings?: unknown; addedAt?: unknown };
+    if (!p.draft || typeof p.draft !== 'object') return null;
+    const d = p.draft;
+    const s = (v: unknown) => (typeof v === 'string' ? v : '');
+    return {
+      draft: {
+        kind,
+        slug: s(d.slug),
+        title: s(d.title),
+        category: s(d.category),
+        summary: s(d.summary),
+        content: s(d.content),
+        readTime: s(d.readTime),
+        authorName: s(d.authorName),
+        imageUrl: /^data:image\//.test(s(d.imageUrl)) || /^https:\/\//.test(s(d.imageUrl)) ? s(d.imageUrl) : '',
+      },
+      warnings: Array.isArray(p.warnings) ? p.warnings.map(String) : [],
+      addedAt: s(p.addedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Drafts of this kind made from zip files (admin only). */
+async function listZipPostDrafts(kind: PostKind): Promise<PostDraftRow[]> {
+  const snap = await binRange(ZIP[kind]);
+  const out: PostDraftRow[] = [];
+  snap.docs.forEach((doc) => {
+    const e = zipEntry(kind, doc.data());
+    if (!e || !SLUG_RE.test(e.draft.slug)) return;
+    out.push({ kind, slug: e.draft.slug, title: e.draft.title || e.draft.slug, category: e.draft.category, addedAt: e.addedAt, coverUrl: e.draft.imageUrl, zip: true });
+  });
+  return out;
+}
+
+/** A zip draft, ready for the editor. */
+export async function loadZipPostDraft(kind: PostKind, slug: string): Promise<{ draft: PostDraft; warnings: string[] }> {
+  const { db, paths } = fb();
+  const snap = await getDoc(doc(db, paths.recycleBin, ZIP[kind] + slug));
+  const e = snap.exists() ? zipEntry(kind, snap.data()) : null;
+  if (!e) throw new Error('এই খসড়া আর নেই।');
+  return { draft: e.draft, warnings: e.warnings };
+}
+
+/** Keeps a tip / blog post read from a zip file as a draft (admin only). The slug must be new. */
+export async function saveZipPostDraft(d: PostDraft, warnings: string[]): Promise<void> {
+  if (!SLUG_RE.test(d.slug)) throw new Error('খসড়ার নাম (slug) ঠিক নেই।');
+  const { db, paths, auth } = fb();
+  await setDoc(doc(db, paths.recycleBin, ZIP[d.kind] + d.slug), {
+    itemType: d.kind,
+    originalId: d.slug,
+    title: (d.title || d.slug).slice(0, 160),
+    category: d.category.slice(0, 60),
+    payloadJson: JSON.stringify({ v: 1, kind: 'zip-post-draft', draft: d, warnings: warnings.slice(0, 30), addedAt: new Date().toISOString() }),
+    deletedByUid: auth.currentUser?.uid || '',
+    deletedByName: (auth.currentUser?.displayName || 'অ্যাডমিন').slice(0, 100),
+    deletedAt: serverTimestamp(),
+    expiresAt: FOREVER(),
+  });
+}
+
+/** Removes a zip draft (after it was published, or when the admin deletes it). */
+export async function deleteZipPostDraft(kind: PostKind, slug: string): Promise<void> {
+  if (!SLUG_RE.test(slug)) return;
+  const { db, paths } = fb();
+  await deleteDoc(doc(db, paths.recycleBin, ZIP[kind] + slug));
+}
+
+/** Whether a slug is already used: published, a zip draft, or a draft on GitHub that was dismissed or published. */
+export async function postSlugTaken(kind: PostKind, slug: string): Promise<boolean> {
+  const { db, paths } = fb();
+  const [pub, zip, skip] = await Promise.all([
+    getDoc(doc(db, colOf(kind), slug)),
+    getDoc(doc(db, paths.recycleBin, ZIP[kind] + slug)),
+    getDoc(doc(db, paths.recycleBin, SKIP[kind] + slug)).catch(() => null),
+  ]);
+  return pub.exists() || zip.exists() || !!skip?.exists();
 }
 
 /** The draft list of one kind, newest first, minus published and dismissed ones. */
@@ -96,7 +186,8 @@ export async function listPostDrafts(kind: PostKind, isAdmin: boolean, base = DR
   try {
     raw = await getJson(`${base}/${POST_DIR[kind]}/index.json`);
   } catch (e) {
-    return { items: [], error: errText(e) };
+    const zip = isAdmin ? await listZipPostDrafts(kind).catch(() => []) : [];
+    return { items: zip, error: errText(e) };
   }
   const arr = Array.isArray(raw) ? raw : [];
   const seen = new Set<string>();
@@ -122,6 +213,13 @@ export async function listPostDrafts(kind: PostKind, isAdmin: boolean, base = DR
     items = items.filter((d) => !done.has(d.slug) && !skipped.has(d.slug));
   } catch (e) {
     error = `কোনগুলো আগেই প্রকাশ হয়েছে, তা দেখা যায়নি: ${errText(e)}`;
+  }
+  if (isAdmin) {
+    try {
+      items = [...(await listZipPostDrafts(kind)), ...items];
+    } catch (e) {
+      error = [error, `জিপ থেকে বানানো খসড়া আনা যায়নি: ${errText(e)}`].filter(Boolean).join(' ');
+    }
   }
   items.sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
   return { items, error };
